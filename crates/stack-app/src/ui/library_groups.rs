@@ -1,7 +1,7 @@
 //! The library's grouped file list: focus stacks, single images and unreadable files.
 
 use eframe::egui;
-use egui::{Color32, RichText, ScrollArea, Sense, Shape};
+use egui::{RichText, ScrollArea, Sense};
 use egui_phosphor::regular as icons;
 use stack_core::{CaptureInfo, FocusStack, Frame, ShotNumber, UnreadableFile};
 
@@ -10,19 +10,13 @@ use crate::scanned_folder::ScannedFolder;
 use crate::selection::Selection;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
+use crate::ui::library_row::{self, RowSelection};
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::widgets;
 
-/// Whether a library entry is the selected one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RowSelection {
-    Selected,
-    NotSelected,
-}
-
 /// Shows the stacks, single images and unreadable files.
-/// Returns the entry the user clicked, if any.
+/// Returns what the user asked for with a click or a context menu, if anything.
 pub fn show(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
@@ -36,37 +30,51 @@ pub fn show(
         if !folder.unreadable.is_empty() {
             unreadable_section(ui, &folder.unreadable);
         }
-        let stack = stack.map(LibraryAction::SelectStack);
         stack.or(single.map(LibraryAction::SelectSingle))
     });
     scroll.inner
 }
 
+/// Shows the stacks. Returns the action the user picked on one, by click or context menu.
 fn stacks_section(
     ui: &mut egui::Ui,
     stacks: &[FocusStack],
     thumbnails: &Thumbnails,
     selection: Option<Selection>,
-) -> Option<usize> {
+) -> Option<LibraryAction> {
     widgets::section_heading(ui, &format!("Stacks ({})", stacks.len()));
     if stacks.is_empty() {
         ui.weak("No focus-bracketed frames in this folder.");
         return None;
     }
-    let mut clicked = None;
+    let mut action = None;
     for (index, stack) in stacks.iter().enumerate() {
-        let is_selected =
-            matches!(selection, Some(Selection::StackFrame { stack, .. }) if stack == index);
-        let row = if is_selected {
-            RowSelection::Selected
-        } else {
-            RowSelection::NotSelected
+        let row = match selection {
+            Some(Selection::StackFrame { stack, .. }) if stack == index => RowSelection::Selected,
+            _ => RowSelection::NotSelected,
         };
-        if stack_row(ui, index + 1, stack, thumbnails, row).clicked() {
-            clicked = Some(index);
+        let response = stack_row(ui, index + 1, stack, thumbnails, row);
+        if response.clicked() {
+            action = Some(LibraryAction::SelectStack(index));
+        }
+        if let Some(picked) = stack_context_menu(&response, index) {
+            action = Some(picked);
         }
     }
-    clicked
+    action
+}
+
+/// The right-click menu of the stack at `index`. Returns the action picked from it, if any.
+fn stack_context_menu(response: &egui::Response, index: usize) -> Option<LibraryAction> {
+    let mut picked = None;
+    response.context_menu(|ui| {
+        let label = widgets::icon_and_text(icons::TRASH, "Move to Trash…", theme::ERROR);
+        if ui.button(label).clicked() {
+            picked = Some(LibraryAction::DeleteStack(index));
+            ui.close();
+        }
+    });
+    picked
 }
 
 fn stack_row(
@@ -78,7 +86,7 @@ fn stack_row(
 ) -> egui::Response {
     let first_frame = stack.frames.first();
     let thumbnail = first_frame.and_then(|frame| thumbnails.get(&frame.path));
-    selectable_row(ui, selection, |ui| {
+    library_row::show(ui, selection, |ui| {
         thumbnail_view::show(ui, thumbnail, theme::LIBRARY_THUMBNAIL_SIZE, Sense::hover());
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
@@ -93,31 +101,6 @@ fn stack_row(
             }
         });
     })
-}
-
-/// Lays out a library entry in a row, with a clickable highlight behind it.
-fn selectable_row(
-    ui: &mut egui::Ui,
-    selection: RowSelection,
-    add_contents: impl FnOnce(&mut egui::Ui),
-) -> egui::Response {
-    // The highlight's size is known only after layout, so reserve its place behind the contents.
-    let background = ui.painter().add(Shape::Noop);
-    let contents = ui.horizontal(add_contents).response;
-    let rect = contents.rect.expand(theme::ROW_PADDING);
-    // Not focusable, so ← / → keep stepping through frames after a row is clicked.
-    let response = ui.interact(rect, contents.id.with("row"), Sense::CLICK);
-
-    let fill = match selection {
-        RowSelection::Selected => theme::SELECTION_FILL,
-        RowSelection::NotSelected if response.hovered() => theme::ROW_HOVER_FILL,
-        RowSelection::NotSelected => Color32::TRANSPARENT,
-    };
-    let highlight = Shape::rect_filled(rect, theme::THUMBNAIL_CORNER_RADIUS, fill);
-    ui.painter().set(background, highlight);
-    // Keeps neighbouring highlights from touching.
-    ui.add_space(theme::ROW_PADDING);
-    response
 }
 
 /// A warning icon for a stack whose first frames are missing, e.g. deleted on the camera.
@@ -144,10 +127,9 @@ fn singles_section(
     }
     let mut clicked = None;
     for (index, frame) in singles.iter().enumerate() {
-        let row = if selection == Some(Selection::Single(index)) {
-            RowSelection::Selected
-        } else {
-            RowSelection::NotSelected
+        let row = match selection {
+            Some(Selection::Single(selected)) if selected == index => RowSelection::Selected,
+            _ => RowSelection::NotSelected,
         };
         if single_row(ui, frame, thumbnails, row).clicked() {
             clicked = Some(index);
@@ -162,7 +144,7 @@ fn single_row(
     thumbnails: &Thumbnails,
     selection: RowSelection,
 ) -> egui::Response {
-    selectable_row(ui, selection, |ui| {
+    library_row::show(ui, selection, |ui| {
         let thumbnail = thumbnails.get(&frame.path);
         thumbnail_view::show(ui, thumbnail, theme::LIBRARY_THUMBNAIL_SIZE, Sense::hover());
         ui.vertical(|ui| {

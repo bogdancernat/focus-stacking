@@ -30,6 +30,9 @@ thiserror = "2"
 tiff = { version = "0.11", default-features = false, features = ["deflate"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Moves deleted stacks to the macOS Trash, so they can be put back from Finder.
+# Default features only serve Linux and Windows.
+trash = { version = "5", default-features = false }
 # Must match the version eframe uses (`cargo tree -i wgpu`), so the GPU device can be shared.
 wgpu = "30.0.2"
 

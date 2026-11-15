@@ -10,6 +10,7 @@ pub mod glass;
 pub mod inspector;
 pub mod library;
 mod library_groups;
+mod library_row;
 mod side_grip;
 mod slider;
 pub mod stack_controls;

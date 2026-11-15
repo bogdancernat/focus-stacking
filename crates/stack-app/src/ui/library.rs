@@ -25,6 +25,8 @@ pub enum LibraryAction {
     SelectStack(usize),
     /// Show the single image at this index in the viewer.
     SelectSingle(usize),
+    /// Move the files of the stack at this index to the Trash, once the user confirms.
+    DeleteStack(usize),
 }
 
 pub fn show(
@@ -69,7 +71,7 @@ fn no_folder_hint(ui: &mut egui::Ui) {
     ui.weak("None");
 }
 
-/// Shows the folder's groups. Returns the entry the user clicked, if any.
+/// Shows the folder's groups. Returns what the user asked for in them, if anything.
 fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<LibraryAction> {
     ui.add_space(theme::SECTION_GAP);
     let name = display_name(&folder.path);

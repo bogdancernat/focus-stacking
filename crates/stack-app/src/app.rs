@@ -1,5 +1,6 @@
 //! Top-level application state and the per-frame UI entry point.
 
+mod deleting;
 mod exporting;
 mod folder;
 mod stacking;

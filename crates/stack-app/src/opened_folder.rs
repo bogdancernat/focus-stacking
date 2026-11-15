@@ -115,6 +115,50 @@ impl OpenedFolder {
         Some((scanned.groups.stacks.get(stack)?, frame))
     }
 
+    /// The files of the stack at `index`, in shot order, or `None` if there is no such stack.
+    pub fn stack_paths(&self, index: usize) -> Option<Vec<PathBuf>> {
+        let FolderContents::Scanned(scanned) = &self.contents else {
+            return None;
+        };
+        let stack = scanned.groups.stacks.get(index)?;
+        Some(
+            stack
+                .frames
+                .iter()
+                .map(|frame| frame.path.clone())
+                .collect(),
+        )
+    }
+
+    /// Forgets the stack at `index`, e.g. after its files were moved to the Trash.
+    ///
+    /// If it was selected, the stack that takes its place in the list is selected instead.
+    pub fn remove_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
+        let FolderContents::Scanned(scanned) = &mut self.contents else {
+            return;
+        };
+        if index >= scanned.groups.stacks.len() {
+            return;
+        }
+        scanned.groups.stacks.remove(index);
+        let remaining = scanned.groups.stacks.len();
+
+        let Some(selection) = self.selection else {
+            return;
+        };
+        if let Some(shifted) = selection.after_stack_removed(index) {
+            self.selection = Some(shifted);
+            return;
+        }
+        // Show nothing rather than a file that is gone.
+        self.selection = None;
+        self.preview = FramePreview::new();
+        // The next stack has moved up into this place; past the end, take the new last one.
+        if let Some(last) = remaining.checked_sub(1) {
+            self.select_stack(index.min(last), egui_ctx);
+        }
+    }
+
     /// Selects `selection` and starts loading its preview, if it points at a frame.
     fn select(&mut self, selection: Selection, egui_ctx: &egui::Context) {
         let FolderContents::Scanned(scanned) = &self.contents else {
