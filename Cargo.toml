@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/stack-core", "crates/stack-app"]
+members = ["crates/stack-core", "crates/stack-app", "crates/stack-cli"]
 
 [workspace.package]
 edition = "2024"
@@ -12,6 +12,7 @@ rust-version = "1.100"
 [workspace.dependencies]
 stack-core = { path = "crates/stack-core" }
 anyhow = "1"
+clap = { version = "4", features = ["derive"] }
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "accesskit"] }
 # 0.14 is built against egui 0.36. We only use its icon constants and font bytes,
 # so the duplicate egui never reaches our UI types. Bump once a 0.37 release ships.

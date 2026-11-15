@@ -75,7 +75,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M2 — CPU reference stacker (no alignment)
 
-- [ ] **2.1 Command-line mode** (S). New crate: `clap` (derive).
+- [x] **2.1 Command-line mode** (S). New crate: `clap` (derive).
   - Add a `stack-cli` binary. Its `list <folder>` command prints the stacks and single images.
   - ✔ Check: `cargo run --bin stack-cli -- list test-images` prints 2 stacks and 1 single.
 - [ ] **2.2 16-bit TIFF export** (S). New crate: `tiff`.

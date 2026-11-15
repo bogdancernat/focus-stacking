@@ -7,6 +7,7 @@ Full plan, milestones and decisions: `PLAN.md`. Read the relevant section before
 
 - `crates/stack-core`: the engine (RAW decoding, grouping, alignment, GPU stacking, export). It has **no GUI dependencies**.
 - `crates/stack-app`: the eframe/egui GUI. There is one panel per file in `src/ui/`.
+- `crates/stack-cli`: the `stack-cli` binary, for running engine steps without the GUI. One subcommand per file.
 - `test-images/`: real ORF files. They are git-ignored; only `.gitkeep` is committed. Do not read them in bulk.
 
 ## Building blocks (reuse these, don't reinvent them)

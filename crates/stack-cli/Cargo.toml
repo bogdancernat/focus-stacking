@@ -1,0 +1,17 @@
+[package]
+name = "stack-cli"
+description = "Command-line tool for testing and debugging the focus stacking engine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+stack-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
