@@ -18,32 +18,41 @@ const DECODE_AHEAD: usize = 2;
 
 /// A frame's decoded image, and how long decoding it took on its worker.
 pub(crate) struct DecodedFrame {
+    /// The frame's position in the stack.
+    pub(crate) index: usize,
     /// The decoded image.
     pub(crate) image: LinearImage,
     /// Time spent decoding, which overlapped earlier frames' processing.
     pub(crate) decode_time: Duration,
 }
 
-/// Hands out a stack's frames decoded and in shot order, while the next
+/// Hands out a stack's frames decoded, in a given order, while the next
 /// [`DECODE_AHEAD`] frames decode in the background on rayon's thread pool.
 pub(crate) struct DecodeQueue<'a> {
     frames: &'a [Frame],
     job: &'a JobContext,
-    /// Decodes started but not handed out yet, in shot order.
-    pending: VecDeque<Receiver<Result<DecodedFrame, DecodeError>>>,
+    /// Indices into `frames`, in the order to hand them out.
+    order: Vec<usize>,
+    /// Decodes started but not handed out yet, in order, with their frame's index.
+    pending: VecDeque<(usize, Receiver<Result<DecodedFrame, DecodeError>>)>,
+    /// The position in `order` of the next frame to start decoding.
     next_to_start: usize,
-    next_to_hand_out: usize,
 }
 
 impl<'a> DecodeQueue<'a> {
-    /// Prepares to decode `frames`. Nothing starts until the first [`DecodeQueue::next`].
-    pub(crate) fn new(frames: &'a [Frame], job: &'a JobContext) -> Self {
+    /// Prepares to decode `frames` in `order`, a list of indices into `frames`.
+    /// Nothing starts until the first [`DecodeQueue::next`].
+    ///
+    /// # Panics
+    ///
+    /// [`DecodeQueue::next`] panics if `order` holds an index outside `frames`.
+    pub(crate) fn new(frames: &'a [Frame], order: Vec<usize>, job: &'a JobContext) -> Self {
         Self {
             frames,
             job,
+            order,
             pending: VecDeque::new(),
             next_to_start: 0,
-            next_to_hand_out: 0,
         }
     }
 
@@ -56,20 +65,20 @@ impl<'a> DecodeQueue<'a> {
     /// Returns [`StackError::Decode`] when the frame cannot be decoded, and
     /// [`StackError::Cancelled`] when the job was cancelled before it was.
     pub(crate) fn next(&mut self) -> Option<Result<DecodedFrame, StackError>> {
-        while self.pending.len() <= DECODE_AHEAD && self.next_to_start < self.frames.len() {
-            self.start(self.next_to_start);
+        while self.pending.len() <= DECODE_AHEAD
+            && let Some(&index) = self.order.get(self.next_to_start)
+        {
+            self.start(index);
             self.next_to_start += 1;
         }
-        let receiver = self.pending.pop_front()?;
-        let frame = &self.frames[self.next_to_hand_out];
-        self.next_to_hand_out += 1;
+        let (index, receiver) = self.pending.pop_front()?;
         // decode_raw catches decoder panics, so a worker only drops its sender
         // without sending when it skipped a cancelled job's decode.
         let Ok(result) = receiver.recv() else {
             return Some(Err(StackError::Cancelled(Cancelled)));
         };
         Some(result.map_err(|source| StackError::Decode {
-            path: frame.path.clone(),
+            path: self.frames[index].path.clone(),
             source: Box::new(source),
         }))
     }
@@ -84,16 +93,17 @@ impl<'a> DecodeQueue<'a> {
                 return;
             }
             // A send error means stacking stopped early, so nobody needs this frame.
-            let _ = sender.send(decode_timed(&path));
+            let _ = sender.send(decode_timed(index, &path));
         });
-        self.pending.push_back(receiver);
+        self.pending.push_back((index, receiver));
     }
 }
 
-fn decode_timed(path: &Path) -> Result<DecodedFrame, DecodeError> {
+fn decode_timed(index: usize, path: &Path) -> Result<DecodedFrame, DecodeError> {
     let started = Instant::now();
     let image = decode_raw(path)?;
     Ok(DecodedFrame {
+        index,
         image,
         decode_time: started.elapsed(),
     })

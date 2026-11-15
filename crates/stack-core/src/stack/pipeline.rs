@@ -34,6 +34,9 @@ pub enum StackError {
     /// The stack has no frames.
     #[error("the stack has no frames")]
     NoFrames,
+    /// After alignment, no pixel is covered by every frame, so there's nothing to crop to.
+    #[error("the aligned frames share no common area")]
+    NoCommonArea,
     /// The GPU failed, or the frames don't fit in its memory.
     #[error("GPU stacking failed")]
     Gpu(#[from] GpuError),

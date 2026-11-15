@@ -25,6 +25,13 @@ impl GrayImage {
     /// # Errors
     ///
     /// Returns [`PixelBufferLengthError`] when the length doesn't match `size`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "frames come from `from_linear`; tests build images by hand"
+        )
+    )]
     pub(crate) fn new(size: ImageSize, values: Vec<f32>) -> Result<Self, PixelBufferLengthError> {
         if values.len() != size.pixel_count() {
             return Err(PixelBufferLengthError {

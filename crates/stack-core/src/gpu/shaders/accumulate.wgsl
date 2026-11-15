@@ -1,6 +1,6 @@
 // Blends one frame into the running per-pixel sums, weighted by its sharpness.
 // Matches `Accumulator::add` in `stack/accumulator.rs`, plus the sharpness power
-// that the CPU's `FocusMeasure::measure` applies.
+// that the CPU's `FocusMeasure::measure` applies. Frames may come in any order.
 
 // Matches `AccumulateParams` in `gpu_accumulator.rs`.
 struct Params {
@@ -40,7 +40,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     weighted_sum[index] += vec4<f32>(weight * frame[index].rgb, 0.0);
     total_weight[index] += weight;
-    if weight > max_weight[index] {
+    // Equal weights keep the lower frame index, like the CPU, which adds frames in order.
+    let current_max = max_weight[index];
+    if weight > current_max || (weight == current_max && params.frame_index < sharpest[index]) {
         max_weight[index] = weight;
         sharpest[index] = params.frame_index;
     }

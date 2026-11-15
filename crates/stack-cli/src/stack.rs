@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::Context as _;
 use clap::Args;
-use stack_core::{FocusSettings, FocusStack, GpuContext, JobContext, StackOutput};
+use stack_core::{Alignment, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput};
 
 use crate::scanned_folder::ScannedFolder;
 
@@ -29,7 +29,11 @@ pub struct StackArgs {
     /// Power sharpness is raised to before blending, 1 to 8. Higher favours the sharpest frame.
     #[arg(long, default_value_t = FocusSettings::default().sharpness_power)]
     power: f32,
+    /// Stack the frames as shot, without correcting focus breathing or movement.
+    #[arg(long)]
+    no_align: bool,
     /// Stack on the CPU with the reference implementation instead of the GPU.
+    /// It never aligns, so compare it with a `--no-align` GPU stack.
     #[arg(long)]
     cpu: bool,
 }
@@ -61,10 +65,18 @@ fn stack_on_chosen_device(
 ) -> anyhow::Result<StackOutput> {
     let job = JobContext::detached();
     let output = if args.cpu {
+        if !args.no_align {
+            tracing::warn!("the CPU reference doesn't align: stacking the frames as shot");
+        }
         stack_core::stack_frames(stack, settings, &job)?
     } else {
         let gpu = GpuContext::headless()?;
-        stack_core::stack_frames_on_gpu(&gpu, stack, settings, &job)?
+        let alignment = if args.no_align {
+            Alignment::Off
+        } else {
+            Alignment::Similarity
+        };
+        stack_core::stack_frames_on_gpu(&gpu, stack, settings, alignment, &job)?
     };
     Ok(output)
 }

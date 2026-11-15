@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::raster::ImageSize;
+use crate::raster::{ImageSize, PixelRect, crop_in_place};
 
 /// For each pixel, the index of the frame that was sharpest there.
 ///
@@ -19,6 +19,19 @@ impl DepthMap {
             size,
             frame_count,
             sharpest,
+        }
+    }
+
+    /// The indices inside `rect`, in this map's buffer.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `rect` doesn't fit inside the map.
+    pub(crate) fn cropped(mut self, rect: PixelRect) -> Self {
+        crop_in_place(&mut self.sharpest, self.size, rect, 1);
+        Self {
+            size: rect.size,
+            ..self
         }
     }
 

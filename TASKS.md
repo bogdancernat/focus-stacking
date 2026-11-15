@@ -147,7 +147,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **4.4 Warp shader** (M)
   - Bilinear warp on the GPU, plus a mask of the valid area.
   - ✔ Check: none.
-- [ ] **4.5 Alignment in the pipeline** (M)
+- [x] **4.5 Alignment in the pipeline** (M)
   - Reference frame = the middle frame.
   - Neighbour-chained transforms give the starting guess, then each frame is refined against the reference.
   - The result is cropped to the area every frame covers.

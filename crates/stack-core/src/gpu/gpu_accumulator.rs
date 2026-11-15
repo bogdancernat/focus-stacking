@@ -54,6 +54,7 @@ pub(crate) struct GpuAccumulator {
     max_weight: GpuScalarImage,
     /// The index of the frame with the highest weight so far, one `u32` per pixel.
     sharpest: Buffer,
+    /// One more than the highest frame index added, so every index in the depth map is below it.
     frame_count: u16,
 }
 
@@ -86,13 +87,16 @@ impl GpuAccumulator {
         })
     }
 
-    /// Records blending `frame` into the sums, weighting each pixel by its
-    /// `sharpness` raised to the settings' power.
+    /// Records blending `frame`, number `frame_index` in the stack, into the sums,
+    /// weighting each pixel by its `sharpness` raised to the settings' power.
+    ///
+    /// Frames may come in any order: where two frames are equally sharp, the depth
+    /// map keeps the lower index, as the CPU's `Accumulator` does.
     ///
     /// # Errors
     ///
     /// Returns [`AccumulateError`] when the frame's size differs from the stack's,
-    /// or the stack already holds the most frames it can.
+    /// or its index is beyond the most frames a stack can hold.
     ///
     /// # Panics
     ///
@@ -101,6 +105,7 @@ impl GpuAccumulator {
         &mut self,
         gpu: &GpuContext,
         encoder: &mut CommandEncoder,
+        frame_index: usize,
         frame: &GpuImage,
         sharpness: &GpuScalarImage,
     ) -> Result<(), AccumulateError> {
@@ -116,16 +121,20 @@ impl GpuAccumulator {
             size,
             "the sharpness map must match the frame size"
         );
-        if self.frame_count == u16::MAX {
+        // Index u16::MAX is left out, so the frame count still fits in a u16.
+        let Some(index) = u16::try_from(frame_index)
+            .ok()
+            .filter(|&index| index < u16::MAX)
+        else {
             return Err(AccumulateError::TooManyFrames {
                 max: usize::from(u16::MAX),
             });
-        }
+        };
 
         let params = AccumulateParams {
             width: size.width,
             height: size.height,
-            frame_index: u32::from(self.frame_count),
+            frame_index: u32::from(index),
             sharpness_power: self.sharpness_power,
             weight_floor: WEIGHT_FLOOR,
             _padding: [0; 3],
@@ -140,7 +149,7 @@ impl GpuAccumulator {
         ];
         self.accumulate
             .encode(gpu, encoder, size, &params, &buffers);
-        self.frame_count += 1;
+        self.frame_count = self.frame_count.max(index + 1);
         Ok(())
     }
 

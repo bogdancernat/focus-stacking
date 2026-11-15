@@ -3,6 +3,7 @@
 use std::fmt;
 
 use super::ImageSize;
+use super::pixel_rect::{PixelRect, crop_in_place};
 
 /// An image in linear light (no gamma curve), stored as interleaved RGBA `f32` values.
 ///
@@ -64,6 +65,19 @@ impl LinearImage {
     /// Consumes the image and returns its buffer, so the memory can be reused.
     pub fn into_pixels(self) -> Vec<f32> {
         self.pixels
+    }
+
+    /// The pixels inside `rect`, in this image's buffer, so no second buffer is needed.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `rect` doesn't fit inside the image.
+    pub(crate) fn cropped(mut self, rect: PixelRect) -> Self {
+        crop_in_place(&mut self.pixels, self.size, rect, Self::CHANNELS);
+        Self {
+            size: rect.size,
+            pixels: self.pixels,
+        }
     }
 
     fn value_count(size: ImageSize) -> usize {

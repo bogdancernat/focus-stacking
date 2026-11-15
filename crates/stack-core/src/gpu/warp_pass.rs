@@ -1,15 +1,14 @@
-//! Warping a frame onto the reference's pixel grid on the GPU, with a mask of where it covers.
+//! Warping a frame onto the reference's pixel grid on the GPU.
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::CommandEncoder;
 
 use super::gpu_context::GpuContext;
 use super::gpu_image::GpuImage;
-use super::gpu_scalar_image::GpuScalarImage;
 use super::image_shader::ImageShader;
 use crate::align::Homography;
 
-/// The shader: bilinear sampling through a homography, plus a coverage mask.
+/// The shader: bilinear sampling through a homography.
 const SHADER: &str = include_str!("shaders/warp.wgsl");
 
 /// Matches `Params` in `warp.wgsl`. A WGSL `mat3x3<f32>` stores each column in
@@ -39,14 +38,14 @@ impl WarpPass {
     }
 
     /// Records the warp into `encoder`. For each pixel of `warped`, samples `frame`
-    /// at the point `reference_to_frame` maps it to, and sets `valid` to 1.0 where
-    /// that point lies inside `frame`, 0.0 where it doesn't.
+    /// at the point `reference_to_frame` maps it to. Points outside `frame` repeat
+    /// its edge pixels.
     ///
     /// Coordinates are continuous, with pixel `(x, y)` centred at `(x + 0.5, y + 0.5)`.
     ///
     /// # Panics
     ///
-    /// Panics if the three images differ in size, which is a bug in the caller.
+    /// Panics if the two images differ in size, which is a bug in the caller.
     pub(crate) fn encode(
         &self,
         gpu: &GpuContext,
@@ -54,12 +53,12 @@ impl WarpPass {
         frame: &GpuImage,
         reference_to_frame: &Homography,
         warped: &GpuImage,
-        valid: &GpuScalarImage,
     ) {
         let size = frame.size();
-        assert!(
-            warped.size() == size && valid.size() == size,
-            "the warped image and mask must match the frame size"
+        assert_eq!(
+            warped.size(),
+            size,
+            "the warped image must match the frame size"
         );
         let params = WarpParams {
             reference_to_frame: shader_columns(reference_to_frame),
@@ -67,7 +66,7 @@ impl WarpPass {
             height: size.height,
             _padding: [0; 2],
         };
-        let buffers = [frame.buffer(), warped.buffer(), valid.buffer()];
+        let buffers = [frame.buffer(), warped.buffer()];
         self.shader.encode(gpu, encoder, size, &params, &buffers);
     }
 }

@@ -83,3 +83,13 @@ fn homography_sends_points_on_the_horizon_to_infinity() {
     assert_eq!(perspective.apply(Point2::new(-100.0, 5.0)), None);
     assert!(perspective.apply(Point2::new(100.0, 5.0)).is_some());
 }
+
+#[test]
+fn rescaled_maps_scaled_points_to_scaled_points() {
+    let half_size = breathing();
+    let full_size = half_size.rescaled(2.0);
+    for point in sample_points() {
+        let expected = Point2::from(half_size.apply(point).coords * 2.0);
+        assert_close(full_size.apply(Point2::from(point.coords * 2.0)), expected);
+    }
+}

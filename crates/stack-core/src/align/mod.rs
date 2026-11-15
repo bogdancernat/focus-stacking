@@ -1,18 +1,20 @@
 //! Aligning frames: the transforms between them, and estimating those transforms.
 
 mod align_error;
-// Only the unit tests use these until alignment joins the pipeline (task 4.5).
-#[cfg_attr(not(test), expect(dead_code, reason = "first used in task 4.5"))]
+mod alignment;
+mod common_area;
 mod ecc_sums;
-#[cfg_attr(not(test), expect(dead_code, reason = "first used in task 4.5"))]
 mod gray_image;
-#[cfg_attr(not(test), expect(dead_code, reason = "first used in task 4.5"))]
 mod gray_pyramid;
 mod homography;
+mod middle_out;
 mod similarity;
-#[cfg_attr(not(test), expect(dead_code, reason = "first used in task 4.5"))]
 mod similarity_estimation;
+mod stack_aligner;
 
 pub use align_error::AlignError;
+pub use alignment::Alignment;
 pub use homography::Homography;
+pub(crate) use middle_out::middle_out_order;
 pub use similarity::Similarity;
+pub(crate) use stack_aligner::StackAligner;

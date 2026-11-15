@@ -99,6 +99,15 @@ impl Similarity {
         ))
     }
 
+    /// The same transform in coordinates multiplied by `factor`, e.g. from a half-size
+    /// image (`factor` 2) to full size: the shift scales, while scale and rotation stay.
+    pub(crate) fn rescaled(&self, factor: f64) -> Self {
+        Self {
+            shift: self.shift * factor,
+            ..*self
+        }
+    }
+
     /// The four parameters `[a, b, shift x, shift y]` of `[a −b; b a]·p + shift`.
     pub(crate) fn params(&self) -> [f64; 4] {
         [self.a, self.b, self.shift.x, self.shift.y]
