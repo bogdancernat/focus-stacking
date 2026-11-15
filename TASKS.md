@@ -261,7 +261,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - <kbd>Esc</kbd> cancels the rest of the queue, and the files already written stay.
     A stack that fails is logged and skipped. The status bar ends with a summary, e.g. "6 stacked, 1 failed".
   - ✔ Check: Stack All on `test-images/` writes 2 TIFFs to `Stacked/`. Memory stays flat. Cancelling midway keeps the first TIFF.
-- [ ] **7.4 More capture metadata** (S)
+- [x] **7.4 More capture metadata** (S)
   - Add to `CaptureInfo`:
     - camera make and model (IFD0),
     - focal length (EXIF),

@@ -24,6 +24,10 @@ fn frame(name: &str, second: u8, drive_mode: DriveMode) -> Frame {
             f_number: None,
             iso: None,
             drive_mode,
+            make: None,
+            model: None,
+            lens: None,
+            focal_length_mm: None,
         },
     }
 }

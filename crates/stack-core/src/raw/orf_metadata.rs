@@ -1,4 +1,5 @@
-//! Finds the Exif IFD and the Olympus maker note's `CameraSettings` IFD in an ORF.
+//! Finds the Exif IFD and the Olympus maker note's `CameraSettings` and `Equipment`
+//! IFDs in an ORF.
 
 use std::io::{Read, Seek};
 
@@ -21,6 +22,10 @@ const HEADER_LEN: u64 = 12;
 /// `CameraSettings` sub-IFD of the maker note (ExifTool's Olympus tags).
 const CAMERA_SETTINGS_TAG: u16 = 0x2020;
 
+/// `Equipment` sub-IFD of the maker note, describing camera body and lens
+/// (ExifTool's Olympus tags).
+const EQUIPMENT_TAG: u16 = 0x2010;
+
 /// Error returned when an ORF's Exif IFD or maker note cannot be found or read.
 #[derive(Debug, thiserror::Error)]
 pub enum OrfMetadataError {
@@ -37,31 +42,31 @@ pub enum OrfMetadataError {
     UnsupportedMakerNote,
 }
 
-/// Reads IFD 0, then the Exif IFD it points to.
+/// Reads the Exif IFD that `ifd0`, the file's first IFD, points to.
 ///
 /// # Errors
 ///
-/// Returns an error if the file is not a TIFF or ORF, has no Exif IFD, or is corrupt.
+/// Returns an error if there is no Exif IFD, or it is corrupt.
 pub(crate) fn read_exif_ifd<R: Read + Seek>(
     tiff: &mut TiffReader<R>,
+    ifd0: &Ifd,
 ) -> Result<Ifd, OrfMetadataError> {
-    let ifd0 = tiff.read_first_ifd()?;
     let exif_entry = ifd0
         .entry(EXIF_IFD_TAG)
         .ok_or(OrfMetadataError::MissingTag("Exif IFD"))?;
     Ok(tiff.read_sub_ifd(exif_entry)?)
 }
 
-/// Reads the Olympus maker note that `exif` points to, then its `CameraSettings` IFD.
+/// Reads the main IFD of the Olympus maker note that `exif` points to.
 ///
 /// Offsets inside the returned IFD count from the maker-note start.
 ///
 /// # Errors
 ///
 /// Returns [`OrfMetadataError::UnsupportedMakerNote`] if it is not a new-style
-/// Olympus maker note, [`OrfMetadataError::MissingTag`] if a tag on the way is
-/// missing, or [`OrfMetadataError::Tiff`] if it is corrupt.
-pub(crate) fn read_camera_settings<R: Read + Seek>(
+/// Olympus maker note, [`OrfMetadataError::MissingTag`] if there is none, or
+/// [`OrfMetadataError::Tiff`] if it is corrupt.
+pub(crate) fn read_maker_note<R: Read + Seek>(
     tiff: &mut TiffReader<R>,
     exif: &Ifd,
 ) -> Result<Ifd, OrfMetadataError> {
@@ -80,14 +85,41 @@ pub(crate) fn read_camera_settings<R: Read + Seek>(
         byte_order,
         offset_base: start,
     };
-    let maker_note_ifd = tiff.read_ifd(IfdLocation {
+    Ok(tiff.read_ifd(IfdLocation {
         position: start.saturating_add(HEADER_LEN),
         layout,
-    })?;
-    let settings_entry = maker_note_ifd
+    })?)
+}
+
+/// Reads the `CameraSettings` IFD of `maker_note`, from [`read_maker_note`].
+///
+/// # Errors
+///
+/// Returns [`OrfMetadataError::MissingTag`] if there is none, or
+/// [`OrfMetadataError::Tiff`] if it is corrupt.
+pub(crate) fn read_camera_settings<R: Read + Seek>(
+    tiff: &mut TiffReader<R>,
+    maker_note: &Ifd,
+) -> Result<Ifd, OrfMetadataError> {
+    let settings_entry = maker_note
         .entry(CAMERA_SETTINGS_TAG)
         .ok_or(OrfMetadataError::MissingTag("CameraSettings"))?;
     Ok(tiff.read_sub_ifd(settings_entry)?)
+}
+
+/// Reads the `Equipment` IFD of `maker_note`, from [`read_maker_note`], if it has one.
+///
+/// # Errors
+///
+/// Returns an error if the IFD is corrupt.
+pub(crate) fn read_equipment<R: Read + Seek>(
+    tiff: &mut TiffReader<R>,
+    maker_note: &Ifd,
+) -> Result<Option<Ifd>, TiffError> {
+    let Some(equipment_entry) = maker_note.entry(EQUIPMENT_TAG) else {
+        return Ok(None);
+    };
+    tiff.read_sub_ifd(equipment_entry).map(Some)
 }
 
 /// Checks the maker-note signature and returns the byte order the header names.

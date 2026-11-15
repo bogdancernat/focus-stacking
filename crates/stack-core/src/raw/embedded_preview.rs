@@ -59,8 +59,10 @@ pub fn read_embedded_preview(path: &Path) -> Result<PreviewImage, PreviewError> 
 
 fn read_preview_jpeg<R: Read + Seek>(source: R) -> Result<Vec<u8>, PreviewError> {
     let mut tiff = TiffReader::new(source)?;
-    let exif = orf_metadata::read_exif_ifd(&mut tiff)?;
-    let camera_settings = orf_metadata::read_camera_settings(&mut tiff, &exif)?;
+    let ifd0 = tiff.read_first_ifd()?;
+    let exif = orf_metadata::read_exif_ifd(&mut tiff, &ifd0)?;
+    let maker_note = orf_metadata::read_maker_note(&mut tiff, &exif)?;
+    let camera_settings = orf_metadata::read_camera_settings(&mut tiff, &maker_note)?;
     let (Some(start_entry), Some(length_entry)) = (
         camera_settings.entry(PREVIEW_START_TAG),
         camera_settings.entry(PREVIEW_LENGTH_TAG),

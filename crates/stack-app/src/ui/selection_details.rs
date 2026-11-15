@@ -55,9 +55,20 @@ pub fn show(ui: &mut egui::Ui, details: &Details) {
     }
 }
 
-/// When the frame was taken and its exposure. Settings the camera did not record are left out.
+/// When and with what the frame was taken, and its exposure. Anything the camera did
+/// not record is left out.
 fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
     widgets::labeled_value(ui, "Taken", format_capture_time(info.capture_time));
+    // The model alone names the camera; the maker is the fallback.
+    if let Some(camera) = info.model.as_ref().or(info.make.as_ref()) {
+        widgets::labeled_value(ui, "Camera", camera.as_str());
+    }
+    if let Some(lens) = &info.lens {
+        widgets::labeled_value(ui, "Lens", lens.as_str());
+    }
+    if let Some(focal_length) = info.focal_length_mm {
+        widgets::labeled_value(ui, "Focal length", format!("{focal_length:.0} mm"));
+    }
     if let Some(exposure) = info.exposure_time {
         widgets::labeled_value(ui, "Shutter", format_exposure(exposure));
     }
