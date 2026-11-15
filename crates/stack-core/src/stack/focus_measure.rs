@@ -6,10 +6,7 @@ use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelI
 use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
 use super::gaussian_blur::GaussianKernel;
-use crate::raster::LinearImage;
-
-/// Weights that turn linear RGB with sRGB primaries into luminance (ITU-R BT.709).
-const LUMINANCE_WEIGHTS: [f32; 3] = [0.2126, 0.7152, 0.0722];
+use crate::raster::{LinearImage, luminance};
 
 /// Default blur, in pixels: the "Blur 3" shown in the inspector mockup (`PLAN.md` §7).
 const DEFAULT_BLUR_SIGMA: f32 = 3.0;
@@ -97,7 +94,7 @@ impl FocusMeasure {
             return &self.sharpness;
         }
 
-        luminance(image.pixels(), &mut self.scratch);
+        write_luminance(image.pixels(), &mut self.scratch);
         abs_laplacian(&self.scratch, &mut self.sharpness, width);
         self.blur
             .blur_rows(&self.sharpness, &mut self.scratch, width);
@@ -116,16 +113,11 @@ impl FocusMeasure {
 }
 
 /// Writes the luminance of each RGBA pixel of `rgba` into `luma`.
-fn luminance(rgba: &[f32], luma: &mut [f32]) {
+fn write_luminance(rgba: &[f32], luma: &mut [f32]) {
     luma.par_iter_mut()
         .zip(rgba.par_chunks_exact(LinearImage::CHANNELS))
         .for_each(|(luma, pixel)| {
-            // `zip` stops after red, green and blue, skipping alpha.
-            *luma = pixel
-                .iter()
-                .zip(LUMINANCE_WEIGHTS)
-                .map(|(value, weight)| value * weight)
-                .sum();
+            *luma = luminance(pixel);
         });
 }
 

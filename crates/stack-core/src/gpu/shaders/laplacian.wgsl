@@ -1,5 +1,5 @@
 // Unblurred sharpness: the absolute 4-neighbour Laplacian of each pixel's luminance.
-// Matches `abs_laplacian` and `luminance` in `stack/focus_measure.rs`, the CPU reference.
+// Matches `abs_laplacian` in `stack/focus_measure.rs`, the CPU reference.
 // Pixels past the edge repeat the edge pixel.
 
 // Matches `LaplacianParams` in `laplacian_pass.rs`.
@@ -10,6 +10,7 @@ struct Params {
 }
 
 // ITU-R BT.709 luminance weights for linear RGB with sRGB primaries.
+// Matches `LUMINANCE_WEIGHTS` in `raster/luminance.rs`.
 const LUMINANCE_WEIGHTS = vec3<f32>(0.2126, 0.7152, 0.0722);
 
 @group(0) @binding(0) var<uniform> params: Params;

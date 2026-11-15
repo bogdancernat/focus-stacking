@@ -136,7 +136,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - `Similarity` and `Homography` types with compose, invert and apply.
   - Unit tests.
   - ✔ Check: none.
-- [ ] **4.2 Grayscale pyramid** (S)
+- [x] **4.2 Grayscale pyramid** (S)
   - Downscaled grayscale levels for coarse-to-fine alignment.
   - Unit tests.
   - ✔ Check: none.
