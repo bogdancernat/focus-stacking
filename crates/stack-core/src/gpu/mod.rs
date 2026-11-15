@@ -11,6 +11,7 @@ mod gpu_scalar_image;
 mod gpu_stacker;
 mod image_shader;
 mod laplacian_pass;
+mod live_result_pass;
 mod read_back;
 mod warp_pass;
 mod workgroups;

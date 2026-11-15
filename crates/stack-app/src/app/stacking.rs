@@ -56,8 +56,11 @@ impl StackerApp {
     }
 
     /// Picks up the running stack's progress, and its outcome once it ends.
-    pub(super) fn poll_stack_run(&mut self) {
-        let Some(outcome) = self.stack_run.as_mut().and_then(StackRun::poll) else {
+    pub(super) fn poll_stack_run(&mut self, egui_ctx: &egui::Context) {
+        let Some(run) = &mut self.stack_run else {
+            return;
+        };
+        let Some(outcome) = run.poll(egui_ctx) else {
             return;
         };
         self.stack_run = None;

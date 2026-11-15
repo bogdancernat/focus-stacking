@@ -164,7 +164,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Shows progress (stage + n/total) in the inspector and the status bar.
   - Cancel button. Shortcuts: <kbd>Cmd</kbd>+<kbd>Enter</kbd> to stack, <kbd>Esc</kbd> to cancel.
   - ✔ Check: stacking A shows progress, Cancel stops it, and the UI stays responsive.
-- [ ] **5.3 Live result** (M)
+- [x] **5.3 Live result** (M)
   - Every few frames (at most about twice per second), the pipeline sends a downscaled, normalized copy of the running result.
   - The viewer shows it while stacking.
   - ✔ Check: sharpness visibly spreads through the image during stacking.

@@ -82,7 +82,7 @@ fn stack_on_chosen_device(
             alignment,
             focus: *settings,
         };
-        stack_core::stack_frames_on_gpu(&gpu, stack, &settings, &job)?
+        stack_core::stack_frames_on_gpu(&gpu, stack, &settings, &job, None)?
     };
     Ok(output)
 }

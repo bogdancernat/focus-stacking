@@ -1,7 +1,7 @@
 //! The GPU stacking loop: decode and align each frame on the CPU, then warp, measure
 //! and blend it on the GPU.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use nalgebra::Point2;
 use wgpu::PollType;
@@ -12,8 +12,12 @@ use super::gpu_stacker::GpuStacker;
 use crate::align::{Alignment, Similarity, StackAligner, middle_out_order};
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
-use crate::raster::{ImageSize, LinearImage};
+use crate::raster::{ImageSize, LinearImage, PreviewImage};
 use crate::stack::{DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings};
+
+/// Live results are sent at most this often: about twice a second, often enough to
+/// watch sharpness spread without slowing stacking down.
+const LIVE_RESULT_INTERVAL: Duration = Duration::from_millis(500);
 
 /// What stacking keeps from the first frame on.
 struct Stacking {
@@ -67,6 +71,9 @@ impl Stacking {
 /// [`Stage::Stacking`]. Without alignment, the result matches the CPU reference
 /// [`stack_frames`](crate::stack_frames) up to float rounding.
 ///
+/// When `on_live_result` is given, it receives a downscaled copy of the blend so far
+/// after a frame, at most every half second, on the calling thread. It is uncropped.
+///
 /// # Errors
 ///
 /// Returns [`StackError`] when a frame cannot be decoded, its size differs from the
@@ -77,8 +84,10 @@ pub fn stack_frames_on_gpu(
     stack: &FocusStack,
     settings: &StackSettings,
     job: &JobContext,
+    on_live_result: Option<&dyn Fn(PreviewImage)>,
 ) -> Result<StackOutput, StackError> {
     let started = Instant::now();
+    let mut last_live_result: Option<Instant> = None;
     let total = stack.frames.len();
     let mut stacking: Option<Stacking> = None;
     job.report(Progress::new(Stage::Stacking, 0, total));
@@ -127,6 +136,19 @@ pub fn stack_frames_on_gpu(
             gpu_started.elapsed()
         );
         job.report(Progress::new(Stage::Stacking, done, total));
+
+        // The last frame's result follows right away, so it needs no live copy.
+        let due = last_live_result.is_none_or(|sent| sent.elapsed() >= LIVE_RESULT_INTERVAL);
+        if let Some(send) = on_live_result
+            && due
+            && done < total
+        {
+            match stacking.stacker.live_result(gpu) {
+                Ok(preview) => send(preview),
+                Err(error) => tracing::warn!("cannot show the live result: {error}"),
+            }
+            last_live_result = Some(Instant::now());
+        }
     }
 
     let Some(stacking) = stacking else {

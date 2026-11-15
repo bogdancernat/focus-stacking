@@ -153,6 +153,11 @@ impl GpuAccumulator {
         Ok(())
     }
 
+    /// The running sums: Σ weight × color, and Σ weight, per pixel.
+    pub(crate) fn sums(&self) -> (&GpuImage, &GpuScalarImage) {
+        (&self.weighted_sum, &self.total_weight)
+    }
+
     /// Divides each pixel's color sum by its total weight and copies the stacked image
     /// and the depth map back to the CPU. Blocks until done.
     ///

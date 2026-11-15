@@ -1,7 +1,7 @@
 //! Central area: a source frame, the live result while stacking, or the final result.
 //!
-//! For now it shows the selected file fitted to the window: its embedded JPEG,
-//! then its decoded RAW.
+//! Shows the live result while a stack runs, otherwise the selected file fitted to
+//! the window: its embedded JPEG, then its decoded RAW.
 
 use eframe::egui;
 use egui::{Frame, Sense, TextureHandle};
@@ -15,12 +15,16 @@ use crate::ui::thumbnail_view;
 use crate::ui::viewer_toolbar;
 use crate::ui::widgets;
 
-pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) {
+pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>, live_result: Option<&TextureHandle>) {
     egui::CentralPanel::default()
         .frame(Frame::new().fill(theme::CANVAS))
         .show(ui, |ui| {
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             viewer_toolbar::show(ui, raw_decode);
+            if let Some(texture) = live_result {
+                fitted_image(ui, texture);
+                return;
+            }
             match folder {
                 Some(folder) => selected_file(ui, folder),
                 None => widgets::empty_state(

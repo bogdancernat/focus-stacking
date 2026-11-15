@@ -9,10 +9,11 @@ use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
 use super::gpu_scalar_image::GpuScalarImage;
 use super::laplacian_pass::LaplacianPass;
+use super::live_result_pass::LiveResultPass;
 use super::warp_pass::WarpPass;
 use crate::align::Homography;
 use crate::grouping::Frame;
-use crate::raster::{ImageSize, LinearImage};
+use crate::raster::{ImageSize, LinearImage, PreviewImage};
 use crate::stack::{AccumulateError, FocusSettings, StackError, StackOutput};
 
 /// The warp shader and its output, made for the first frame that is warped.
@@ -28,6 +29,8 @@ pub(crate) struct GpuStacker {
     laplacian: LaplacianPass,
     blur: BlurPass,
     warp: Option<Warp>,
+    /// Made for the first live result.
+    live_result: Option<LiveResultPass>,
     frame: GpuImage,
     sharpness: GpuScalarImage,
     blur_scratch: GpuScalarImage,
@@ -49,6 +52,7 @@ impl GpuStacker {
             laplacian: LaplacianPass::new(gpu),
             blur: BlurPass::new(gpu, settings.blur_sigma),
             warp: None,
+            live_result: None,
             frame: GpuImage::zeroed(gpu, size, "frame")?,
             sharpness: GpuScalarImage::new(gpu, size, "sharpness")?,
             blur_scratch: GpuScalarImage::new(gpu, size, "blur scratch")?,
@@ -114,6 +118,22 @@ impl GpuStacker {
             .map_err(accumulate_error)?;
         gpu.queue().submit([encoder.finish()]);
         Ok(())
+    }
+
+    /// A downscaled copy of the blend so far, for watching it build up. Blocks until done.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GpuError`] when the GPU fails, or the preview buffer doesn't fit.
+    pub(crate) fn live_result(&mut self, gpu: &GpuContext) -> Result<PreviewImage, GpuError> {
+        let pass = match &mut self.live_result {
+            Some(pass) => pass,
+            None => self
+                .live_result
+                .insert(LiveResultPass::new(gpu, self.frame.size())?),
+        };
+        let (weighted_sum, total_weight) = self.accumulator.sums();
+        pass.render(gpu, weighted_sum, total_weight)
     }
 
     /// Finishes the blend and reads the stacked image and depth map back. Blocks until done.

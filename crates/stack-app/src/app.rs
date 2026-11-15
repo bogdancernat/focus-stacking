@@ -128,7 +128,7 @@ impl StackerApp {
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_folder(ui.ctx());
-        self.poll_stack_run();
+        self.poll_stack_run(ui.ctx());
 
         let gpu_name = self
             .gpu
@@ -144,7 +144,8 @@ impl eframe::App for StackerApp {
         let library_action = ui::library::show(ui, self.folder.as_ref());
         let button = self.stack_button();
         let stack_action = ui::inspector::show(ui, &mut self.settings, &button);
-        ui::viewer::show(ui, self.folder.as_ref());
+        let live_result = self.stack_run.as_ref().and_then(StackRun::live_result);
+        ui::viewer::show(ui, self.folder.as_ref(), live_result);
 
         if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
             folder.select_frame(frame, ui.ctx());
