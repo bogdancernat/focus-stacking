@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use wgpu::{Buffer, BufferDescriptor, BufferUsages};
+use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoder};
 
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
@@ -70,6 +70,19 @@ impl GpuImage {
     /// The storage buffer, for binding to a shader.
     pub(crate) fn buffer(&self) -> &Buffer {
         &self.buffer
+    }
+
+    /// Records copying this image into `target`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `target` differs in size, which is a bug in the caller.
+    pub(crate) fn encode_copy_to(&self, encoder: &mut CommandEncoder, target: &GpuImage) {
+        assert_eq!(
+            target.size, self.size,
+            "a copy needs images of the same size"
+        );
+        encoder.copy_buffer_to_buffer(&self.buffer, 0, &target.buffer, 0, None);
     }
 
     /// Copies the image back to the CPU, after all work submitted so far has finished.

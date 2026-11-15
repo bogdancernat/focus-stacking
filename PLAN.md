@@ -89,9 +89,13 @@ for each frame (decode of frame N+1 overlaps GPU work on frame N):
     3. warp frame                           (GPU)
     4. focus measure: Laplacian energy,
        then Gaussian smoothing               (GPU)
-    5. accumulate Σ(w·rgb), Σw, argmax depth (GPU)
+    5. depth: argmax of sharpness            (GPU)
+    6. blend, by the chosen method           (GPU)
+       pyramid:  build the frame's Laplacian pyramid in place; per detail level and
+                 pixel keep the frame with the strongest 3×3 detail; average the top
+       weighted: accumulate Σ(w·rgb), Σw
 finish:
-    normalize → crop to valid area → preview texture → read back for export
+    collapse the pyramid, or normalize → crop to valid area → preview texture → read back for export
 ```
 
 GPU memory stays around 1 GB however many frames are in the stack.
@@ -245,6 +249,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | **M4a** | Similarity alignment (scale, translation, rotation) | The tripod set shows no halos from focus breathing. |
 | **M4b** | Feature-based homography, RANSAC and ECC refinement, neighbour chaining | The handheld set stacks without ghosting. |
 | **M5** | GUI wiring: run, progress bar, cancel, zoom and pan the result, depth-map view, 16-bit TIFF export | Works end to end in the app. |
+| **M6** | Pyramid fusion (PMax-style) on the GPU, as the default blend; weighted average stays as an option | In-focus edges have no blurred outline, matching Affinity's focus merge. |
 
 ### Test data
 
@@ -270,7 +275,7 @@ These files are used by the user for manual end-to-end testing (see the testing 
 | Handheld alignment isn't robust enough | Neighbour chaining plus ECC refinement. Fallback: the `opencv` crate (heavy C++ dependency, installed with Homebrew). |
 | Alignment drift over 100+ frames | Chained transforms are only a starting guess; each frame is refined against the reference. |
 | Other cameras or firmware write different bracketing tags | The MVP targets the E-M1 III only. Other cameras get their own tag readers, or the post-MVP manual grouping. |
-| Weighted-average blending gives soft edges or halos | Pyramid fusion is the first post-MVP upgrade. |
+| Weighted-average blending gives soft edges or halos | Pyramid fusion (M6) is the default blend. |
 | rawler's color differs from Olympus or Lightroom rendering | Accept it for the MVP. Later, add DNG export so the user's own RAW editor does the color work. |
 | Large stacks exceed memory | The streaming design keeps memory roughly constant. |
 
@@ -279,7 +284,6 @@ These files are used by the user for manual end-to-end testing (see the testing 
 ## 10. Nice-to-haves (post-MVP)
 
 ### Stacking quality
-- **Pyramid fusion (PMax-style)**: sharper detail and fewer halos than weighted average. Offer both methods and let the user choose.
 - **Edge-aware depth-map smoothing** (guided filter): removes speckle and halos around high-contrast edges.
 - **Retouch brush**: paint pixels from a chosen source frame onto the result. This is the killer feature of Zerene and Helicon; it fixes the halos and overlap areas that algorithms miss.
 - **Motion and ghost handling**: detect pixels that move between frames (leaves, insects) and take each one from a single frame.

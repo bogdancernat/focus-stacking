@@ -4,12 +4,31 @@
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use clap::Args;
+use clap::{Args, ValueEnum};
 use stack_core::{
-    Alignment, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput, StackSettings,
+    Alignment, BlendMethod, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput,
+    StackSettings,
 };
 
 use crate::scanned_folder::ScannedFolder;
+
+/// How the frames are blended, as `--method` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Method {
+    /// Pyramid fusion: crisp in-focus edges without halos.
+    Pyramid,
+    /// Sharpness-weighted average: smoother, but with halos around in-focus edges.
+    Weighted,
+}
+
+impl From<Method> for BlendMethod {
+    fn from(method: Method) -> Self {
+        match method {
+            Method::Pyramid => Self::Pyramid,
+            Method::Weighted => Self::WeightedAverage,
+        }
+    }
+}
 
 /// Arguments of the `stack` command.
 #[derive(Debug, Args)]
@@ -31,11 +50,15 @@ pub struct StackArgs {
     /// Power sharpness is raised to before blending, 1 to 8. Higher favours the sharpest frame.
     #[arg(long, default_value_t = FocusSettings::default().sharpness_power)]
     power: f32,
+    /// How to blend the frames.
+    #[arg(long, value_enum, default_value_t = Method::Pyramid)]
+    method: Method,
     /// Stack the frames as shot, without correcting focus breathing or movement.
     #[arg(long)]
     no_align: bool,
     /// Stack on the CPU with the reference implementation instead of the GPU.
-    /// It never aligns, so compare it with a `--no-align` GPU stack.
+    /// It never aligns and only blends with `--method weighted`, so compare it with a
+    /// `--no-align --method weighted` GPU stack.
     #[arg(long)]
     cpu: bool,
 }
@@ -47,7 +70,11 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
         blur_sigma: args.blur,
         sharpness_power: args.power,
     };
-    tracing::info!("Stacking {} frames with {settings:?}", stack.frames.len());
+    tracing::info!(
+        "Stacking {} frames with {:?} blending, {settings:?}",
+        stack.frames.len(),
+        args.method
+    );
 
     let output = stack_on_chosen_device(args, &stack, &settings)?;
     stack_core::write_tiff(&output.image, &args.out)
@@ -67,6 +94,9 @@ fn stack_on_chosen_device(
 ) -> anyhow::Result<StackOutput> {
     let job = JobContext::detached();
     let output = if args.cpu {
+        if args.method != Method::Weighted {
+            anyhow::bail!("the CPU reference only blends with --method weighted");
+        }
         if !args.no_align {
             tracing::warn!("the CPU reference doesn't align: stacking the frames as shot");
         }
@@ -81,6 +111,7 @@ fn stack_on_chosen_device(
         let settings = StackSettings {
             alignment,
             focus: *settings,
+            blend: args.method.into(),
         };
         stack_core::stack_frames_on_gpu(&gpu, stack, &settings, &job, None)?
     };

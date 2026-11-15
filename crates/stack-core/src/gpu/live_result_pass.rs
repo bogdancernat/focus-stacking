@@ -15,7 +15,7 @@ const SHADER: &str = include_str!("shaders/live_result.wgsl");
 
 /// The live result's longer edge stays at most this long: enough to fill the
 /// viewer, while reading it back each time takes milliseconds, not a full frame's 320 MB.
-const MAX_EDGE: u32 = 2048;
+pub(crate) const LIVE_RESULT_MAX_EDGE: u32 = 2048;
 
 /// Matches `Params` in `live_result.wgsl`: 16 bytes, already uniform-aligned.
 #[repr(C)]
@@ -41,7 +41,11 @@ impl LiveResultPass {
     ///
     /// Returns [`GpuError`] when the preview buffer cannot be created.
     pub(crate) fn new(gpu: &GpuContext, source: ImageSize) -> Result<Self, GpuError> {
-        let factor = source.width.max(source.height).div_ceil(MAX_EDGE).max(1);
+        let factor = source
+            .width
+            .max(source.height)
+            .div_ceil(LIVE_RESULT_MAX_EDGE)
+            .max(1);
         let size = ImageSize::new(source.width / factor, source.height / factor);
         Ok(Self {
             shader: ImageShader::new(gpu, "live result", SHADER),

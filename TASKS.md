@@ -211,10 +211,31 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Use feature matching as the starting guess when frames have moved a lot.
   - ✔ Check: the handheld set stacks without ghosting.
 
+## M6 — Pyramid fusion (halo-free blending)
+
+The weighted average lets blurred frames bleed into the background around in-focus edges as a soft halo.
+Pyramid fusion splits each frame into detail bands and keeps the strongest detail per band and pixel.
+
+- [x] **6.1 Pyramid fusion on the GPU** (L)
+  - Laplacian pyramid on the GPU: REDUCE and EXPAND shaders, levels down to about 8–16 px.
+  - Per detail level and pixel, keep the frame with the strongest 3 × 3 detail; average the top level.
+  - The depth map moves out of the accumulator, so both methods share it.
+  - A `BlendMethod` in `StackSettings` (pyramid by default) and `--method pyramid|weighted` in `stack-cli`.
+  - The live result collapses the fused pyramid to a quarter-size level.
+  - Unit test: the pyramid's level sizes.
+  - ✔ Check: stack 5 has no blurred outline around the in-focus subject; `--method weighted` still gives the old result.
+- [ ] **6.2 Blend method in the inspector** (S)
+  - Pyramid / Weighted choice. The Blur slider only shows for Weighted, which is the only method it changes.
+  - ✔ Check: switching the method and restacking changes the result as expected.
+- [ ] **6.3 Noise in flat areas** (M), only if 6.1 shows it
+  - Picking the strongest detail also picks the noisiest frame where every frame is flat.
+  - Where no frame has detail above the noise, average the finest levels instead of picking.
+  - ✔ Check: smooth backgrounds are no noisier than a single frame.
+
 ---
 
 ## Notes
 
 - **Order:** M5 comes before M4b on purpose. The full app becomes usable with tripod stacks first, and M4b waits for the handheld set.
 - **New-crate tasks cost more tokens:** the first task using `rawler`, `wgpu` or `imageproc` includes reading that crate's current API.
-- **Post-MVP features** (retouch brush, pyramid fusion, DNG export, …) stay in `PLAN.md` §10. They get tasks once the MVP is done.
+- **Post-MVP features** (retouch brush, DNG export, …) stay in `PLAN.md` §10. They get tasks once the MVP is done.

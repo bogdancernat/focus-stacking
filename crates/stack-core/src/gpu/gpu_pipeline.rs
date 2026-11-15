@@ -39,7 +39,7 @@ impl Stacking {
             Alignment::Auto => Some(StackAligner::new(index, image)),
         };
         Ok(Self {
-            stacker: GpuStacker::new(gpu, image.size(), &settings.focus)?,
+            stacker: GpuStacker::new(gpu, image.size(), settings)?,
             aligner,
         })
     }
@@ -68,8 +68,9 @@ impl Stacking {
 /// one's neighbour toward the reference was aligned before it. When aligning, the
 /// result is cropped to the area every frame covers. Frames are decoded on the CPU,
 /// the next two in the background. Progress is reported once per frame, as
-/// [`Stage::Stacking`]. Without alignment, the result matches the CPU reference
-/// [`stack_frames`](crate::stack_frames) up to float rounding.
+/// [`Stage::Stacking`]. The settings' blend method picks pyramid fusion or the
+/// weighted average; with the weighted average and no alignment, the result matches
+/// the CPU reference [`stack_frames`](crate::stack_frames) up to float rounding.
 ///
 /// When `on_live_result` is given, it receives a downscaled copy of the blend so far
 /// after a frame, at most every half second, on the calling thread. It is uncropped.
