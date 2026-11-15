@@ -251,6 +251,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | **M4b** | Feature-based homography, RANSAC and ECC refinement, neighbour chaining | The handheld set stacks without ghosting. |
 | **M5** | GUI wiring: run, progress bar, cancel, zoom and pan the result, depth-map view, 16-bit TIFF export | Works end to end in the app. |
 | **M6** | Pyramid fusion (PMax-style) on the GPU, as the default blend; weighted average stays as an option | In-focus edges have no blurred outline, matching Affinity's focus merge. |
+| **M7** | Workflow: results cached on disk, Stack All, EXIF in the exported TIFF, frame exclusion, card-dump subfolders | A card dump stacks in one click into Lightroom-ready TIFFs, and memory stays flat. |
 
 ### Test data
 

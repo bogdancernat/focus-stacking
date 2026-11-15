@@ -233,6 +233,76 @@ Pyramid fusion splits each frame into detail bands and keeps the strongest detai
     A clearly sharp frame still wins; frames holding only noise average out.
   - ✔ Check: smooth backgrounds are no noisier than a single frame, and in-focus edges stay as crisp.
 
+## M7 — Workflow: card dump to Lightroom-ready TIFFs
+
+Today each result stays in RAM (about 320 MB per stack) until the folder closes, and a restart loses it.
+Each stack takes several clicks, the TIFF carries no metadata, and every frame is always used.
+M7 makes a whole card dump stack in one click, with flat memory and Lightroom-ready output.
+
+- [ ] **7.1 Result cache on disk** (M). New crate: `half` (already in the build through wgpu).
+  - A finished result is written to `~/Library/Caches/Focus Stacker/` as linear RGB `f16`, plus its depth map.
+  - The cache is keyed by the stack's frames: file name, size and modification time.
+    The settings used are stored next to it.
+  - Only the selected stack's result stays in RAM. Selecting another stacked stack loads its result from the cache.
+  - Export reads from the cache, so it no longer needs the result in RAM.
+  - ✔ Check: stack A, then stack B. Activity Monitor's memory doesn't grow by a full result per stack.
+    Switching between A and B shows each one's result, and export still works.
+- [ ] **7.2 Results survive a restart** (S)
+  - Opening a folder looks up each stack in the cache. A cached stack gets its check badge, and its result shows when selected.
+  - The cache has a size limit (a named constant, about 10 GB). The least recently used results are deleted first.
+  - The inspector's Details section shows the settings a result was made with.
+  - ✔ Check: stack A, quit and reopen the app. A still has its badge, and its result shows without restacking.
+- [ ] **7.3 Stack all** (M)
+  - A "Stack All" button in the library header, also on <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>.
+  - It asks for an output folder once (default: `<folder>/Stacked/`).
+    Then it stacks every stack, one after another, with the current settings, and exports each one as a TIFF.
+  - Existing files are never overwritten. A clash gets a ` (2)` suffix.
+  - Progress shows the queue and the stage, e.g. "Stack 3 of 7 · Aligning 12/20". Each badge appears as its stack finishes.
+  - <kbd>Esc</kbd> cancels the rest of the queue, and the files already written stay.
+    A stack that fails is logged and skipped. The status bar ends with a summary, e.g. "6 stacked, 1 failed".
+  - ✔ Check: Stack All on `test-images/` writes 2 TIFFs to `Stacked/`. Memory stays flat. Cancelling midway keeps the first TIFF.
+- [ ] **7.4 More capture metadata** (S)
+  - Add to `CaptureInfo`:
+    - camera make and model (IFD0),
+    - focal length (EXIF),
+    - lens model (EXIF `LensModel`, or else the Olympus maker note's Equipment IFD).
+  - Unit tests with synthetic bytes.
+  - The inspector's Details section shows the camera, lens and focal length.
+  - ✔ Check: the Details section shows "E-M1MarkIII" and the right lens and focal length for a stack.
+- [ ] **7.5 EXIF in the exported TIFF** (M)
+  - Copy these from the stack's reference frame into the TIFF:
+    - capture time, make, model and lens,
+    - focal length, f-number, exposure time and ISO,
+    - software: Focus Stacker and its version.
+  - Applies to Export and Stack All.
+  - If `tiff` can't write an EXIF sub-IFD, write the IFD0 tags only (DateTime, Make, Model, Software) and say so in the task's commit.
+  - ✔ Check: in Preview's inspector or Lightroom, the exported TIFF shows the capture date, camera, lens and exposure.
+    Lightroom sorts it next to its source frames.
+- [ ] **7.6 Exclude frames** (M)
+  - Right-click a filmstrip frame for "Exclude from Stack" / "Include in Stack". <kbd>X</kbd> toggles the frame being viewed.
+  - Excluded frames are dimmed and get a crossed-out icon. The inspector shows e.g. "18 of 20 frames".
+  - Stacking uses only the included frames. The reference frame is the middle included frame.
+    At least 2 frames must stay included, or the Stack button is disabled, with a tooltip explaining why.
+  - Exclusions last while the folder is open.
+  - ✔ Check: exclude the first 5 frames of A and restack. The near part of the subject goes soft, and the log says 15 frames.
+- [ ] **7.7 Frame contribution hint** (M)
+  - After stacking, count the share of the depth map each frame wins.
+  - A thin bar under each filmstrip thumbnail shows that share.
+    Frames under a threshold (a named constant, about 0.5 %) are marked "unused".
+  - An inspector button, "Exclude Unused Frames (N)", excludes them all (7.6).
+    It's a hint only: in pyramid fusion, an "unused" frame can still add some coarse detail.
+  - Unit test: share counting and the threshold, on a tiny synthetic depth map.
+  - ✔ Check: on a stack with extra frames past the subject, those frames show as unused.
+    Excluding them and restacking gives a matching result, faster.
+- [ ] **7.8 Card-dump subfolders** (S)
+  - The folder scan goes into subfolders (e.g. `DCIM/100OLYMP`, `101OLYMP`), up to a depth limit (a named constant, about 4).
+  - It skips hidden folders and `.app` bundles.
+  - Grouping already sorts by capture time, so a stack split across two camera folders stays one stack.
+  - `stack-cli list` gets this too, through the shared scan.
+  - The number of subfolders scanned is logged.
+  - ✔ Check: copy `test-images/` into `card/DCIM/100OLYMP` and `101OLYMP`, splitting stack A across both.
+    Opening `card/` shows the same 2 stacks of 20 plus 1 single.
+
 ---
 
 ## Notes
