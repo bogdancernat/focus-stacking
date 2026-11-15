@@ -17,6 +17,9 @@ const OFFSET: f32 = 0.055;
 /// Largest 8-bit value, which encodes 1.0.
 const BYTE_MAX: f32 = 255.0;
 
+/// Largest 16-bit value, which encodes 1.0.
+const U16_MAX: f32 = 65_535.0;
+
 /// Encodes a linear value in `0.0..=1.0` with the sRGB curve.
 fn encode(linear: f32) -> f32 {
     if linear <= LINEAR_CUTOFF {
@@ -30,9 +33,18 @@ fn encode(linear: f32) -> f32 {
 ///
 /// Values outside `0.0..=1.0`, such as recovered highlights, are clipped. NaN becomes 0.
 pub(crate) fn encode_byte(linear: f32) -> u8 {
-    let display = encode(linear.clamp(0.0, 1.0)) * BYTE_MAX;
-    // In 0.0..=255.0 after clamping; NaN saturates to 0 in the cast.
-    display.round() as u8
+    // In 0.0..=255.0 after clipping; NaN saturates to 0 in the cast.
+    (encode_clipped(linear) * BYTE_MAX).round() as u8
+}
+
+/// Encodes a linear value as a 16-bit sRGB value, clipping like [`encode_byte`].
+pub(crate) fn encode_u16(linear: f32) -> u16 {
+    // In 0.0..=65535.0 after clipping; NaN saturates to 0 in the cast.
+    (encode_clipped(linear) * U16_MAX).round() as u16
+}
+
+fn encode_clipped(linear: f32) -> f32 {
+    encode(linear.clamp(0.0, 1.0))
 }
 
 /// Converts a linear alpha value to 8 bits. Alpha is not gamma-encoded.
@@ -51,6 +63,10 @@ mod tests {
         assert_eq!(encode_byte(0.18), 118);
         assert_eq!(encode_byte(0.5), 188);
         assert_eq!(encode_byte(1.0), 255);
+
+        assert_eq!(encode_u16(0.0), 0);
+        assert_eq!(encode_u16(0.5), 48_192);
+        assert_eq!(encode_u16(1.0), 65_535);
     }
 
     #[test]
@@ -65,6 +81,8 @@ mod tests {
         assert_eq!(encode_byte(-0.5), 0);
         assert_eq!(encode_byte(3.0), 255);
         assert_eq!(encode_byte(f32::NAN), 0);
+        assert_eq!(encode_u16(3.0), 65_535);
+        assert_eq!(encode_u16(f32::NAN), 0);
         assert_eq!(alpha_byte(1.0), 255);
     }
 }

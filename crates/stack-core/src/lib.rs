@@ -6,12 +6,14 @@
 //! Long-running functions take a [`JobContext`], so callers can follow their
 //! progress and cancel them.
 
+mod export;
 mod grouping;
 mod job;
 mod raster;
 mod raw;
 mod tiff_tags;
 
+pub use export::{TiffExportError, write_tiff};
 pub use grouping::{
     CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, FocusStack, Frame, FrameGroups,
     FrameScan, ShotNumber, UnreadableFile, group_frames, read_capture_info, scan_frames,

@@ -1,5 +1,6 @@
 //! Command-line entry point: runs engine steps without the GUI, for testing and debugging.
 
+mod convert;
 mod list;
 
 use std::path::PathBuf;
@@ -21,6 +22,13 @@ enum Command {
         /// The folder to scan. Subfolders are not searched.
         folder: PathBuf,
     },
+    /// Decodes a RAW file and saves it as a 16-bit sRGB TIFF.
+    Convert {
+        /// The RAW file to decode.
+        raw: PathBuf,
+        /// The TIFF file to write. An existing file is replaced.
+        tiff: PathBuf,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -28,6 +36,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::List { folder } => list::run(&folder),
+        Command::Convert { raw, tiff } => convert::run(&raw, &tiff),
     }
 }
 

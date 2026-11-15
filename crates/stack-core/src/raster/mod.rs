@@ -3,7 +3,7 @@
 mod image_size;
 mod linear_image;
 mod preview_image;
-mod srgb;
+pub(crate) mod srgb;
 
 pub use image_size::ImageSize;
 pub use linear_image::{LinearImage, PixelBufferLengthError};

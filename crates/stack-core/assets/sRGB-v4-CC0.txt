@@ -1,0 +1,8 @@
+sRGB-v4.icc
+
+Source: https://github.com/saucecontrol/Compact-ICC-Profiles (profiles/sRGB-v4.icc)
+Git blob SHA-1: d9f3c055bd4d7573124090569e1b9533932214eb
+
+The profile was released to the public domain under the Creative Commons CC0 1.0
+Universal license by its author, Clinton Ingram:
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -78,7 +78,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **2.1 Command-line mode** (S). New crate: `clap` (derive).
   - Add a `stack-cli` binary. Its `list <folder>` command prints the stacks and single images.
   - ✔ Check: `cargo run --bin stack-cli -- list test-images` prints 2 stacks and 1 single.
-- [ ] **2.2 16-bit TIFF export** (S). New crate: `tiff`.
+- [x] **2.2 16-bit TIFF export** (S). New crate: `tiff`.
   - Write a `LinearImage` as a 16-bit sRGB TIFF with lossless Deflate compression.
   - Embed a compact sRGB ICC profile (about 500 bytes, via `include_bytes!`).
     Candidate: the saucecontrol "Compact ICC Profiles". Confirm its license (public domain / CC0) before adding it.
