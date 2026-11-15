@@ -126,7 +126,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - `stack` uses the GPU by default. `--cpu` keeps the reference path.
   - Per-frame timings are logged.
   - ✔ Check: the GPU and CPU TIFFs look the same, and the GPU is much faster.
-- [ ] **3.7 Overlapped decoding** (S)
+- [x] **3.7 Overlapped decoding** (S)
   - Decode the next frames in parallel while the GPU processes the current one, with at most 2 frames waiting.
   - ✔ Check: total time drops. Compare the log timings.
 

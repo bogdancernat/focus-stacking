@@ -14,8 +14,9 @@ use super::laplacian_pass::LaplacianPass;
 use crate::grouping::{FocusStack, Frame};
 use crate::job::{JobContext, Progress, Stage};
 use crate::raster::{ImageSize, LinearImage};
-use crate::raw::decode_raw;
-use crate::stack::{AccumulateError, FocusSettings, StackError, StackOutput};
+use crate::stack::{
+    AccumulateError, DecodeQueue, DecodedFrame, FocusSettings, StackError, StackOutput,
+};
 
 /// The GPU buffers a stack needs, allocated once for the first frame's size and
 /// reused for every frame: about 1 GB for a 20 MP stack, however many frames it has.
@@ -46,9 +47,9 @@ struct Passes {
 /// Stacks the frames of `stack` on the GPU, one at a time, without aligning them.
 ///
 /// Gives the same result as [`stack_frames`](crate::stack_frames), the CPU reference,
-/// up to float rounding. Each frame is decoded on the CPU, then its sharpness is
-/// measured and its pixels blended on the GPU. Progress is reported once per frame,
-/// as [`Stage::Stacking`].
+/// up to float rounding. Frames are decoded on the CPU, the next two in the background
+/// while the GPU measures the current frame's sharpness and blends its pixels.
+/// Progress is reported once per frame, as [`Stage::Stacking`].
 ///
 /// # Errors
 ///
@@ -70,11 +71,15 @@ pub fn stack_frames_on_gpu(
     let mut buffers: Option<StackBuffers> = None;
     job.report(Progress::new(Stage::Stacking, 0, total));
 
+    let mut decoded_frames = DecodeQueue::new(&stack.frames, job);
     for (index, frame) in stack.frames.iter().enumerate() {
         job.check_cancelled()?;
         let frame_started = Instant::now();
-        let image = decode(frame)?;
-        let decoded_in = frame_started.elapsed();
+        let Some(decoded) = decoded_frames.next() else {
+            break;
+        };
+        let DecodedFrame { image, decode_time } = decoded?;
+        let waited = frame_started.elapsed();
 
         let buffers = match &mut buffers {
             Some(buffers) => buffers,
@@ -88,10 +93,10 @@ pub fn stack_frames_on_gpu(
             .map_err(GpuError::Poll)?;
 
         tracing::info!(
-            "frame {}/{total} {}: decoded in {decoded_in:.0?}, GPU in {:.0?}",
+            "frame {}/{total} {}: decoded in {decode_time:.0?} (waited {waited:.0?}), GPU in {:.0?}",
             index + 1,
             frame.path.display(),
-            frame_started.elapsed() - decoded_in
+            frame_started.elapsed() - waited
         );
         job.report(Progress::new(Stage::Stacking, index + 1, total));
     }
@@ -106,13 +111,6 @@ pub fn stack_frames_on_gpu(
         started.elapsed()
     );
     Ok(output)
-}
-
-fn decode(frame: &Frame) -> Result<LinearImage, StackError> {
-    decode_raw(&frame.path).map_err(|source| StackError::Decode {
-        path: frame.path.clone(),
-        source: Box::new(source),
-    })
 }
 
 /// Uploads `image` and submits its sharpness measure and blend as one batch of GPU work.
