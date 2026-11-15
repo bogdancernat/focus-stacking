@@ -6,9 +6,11 @@
 pub mod drop_overlay;
 pub mod filmstrip;
 mod fonts;
+pub mod glass;
 pub mod inspector;
 pub mod library;
 mod library_groups;
+mod side_grip;
 mod slider;
 pub mod stack_controls;
 pub mod status_bar;

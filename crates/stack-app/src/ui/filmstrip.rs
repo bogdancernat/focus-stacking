@@ -11,6 +11,7 @@ use stack_core::FocusStack;
 use crate::display_text::display_name;
 use crate::opened_folder::OpenedFolder;
 use crate::thumbnails::Thumbnails;
+use crate::ui::glass::{self, Glass};
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::widgets;
@@ -33,25 +34,23 @@ impl Step {
 }
 
 /// Shows the selected stack's frames. Returns the index of a frame the user picked.
-pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<usize> {
-    egui::Panel::bottom("filmstrip")
-        .exact_size(theme::FILMSTRIP_HEIGHT)
-        .frame(theme::panel_frame())
-        .show(ui, |ui| {
-            let selected = folder.and_then(|folder| {
-                let (stack, shown_frame) = folder.selected_stack()?;
-                Some((stack, shown_frame, &folder.thumbnails))
-            });
-            let Some((stack, shown_frame, thumbnails)) = selected else {
-                no_stack_hint(ui);
-                return None;
-            };
-            let stepped_to =
-                pressed_step(ui).and_then(|step| step.apply(shown_frame, stack.frames.len()));
-            let clicked = frame_strip(ui, stack, thumbnails, shown_frame, stepped_to);
-            clicked.or(stepped_to)
-        })
-        .inner
+pub fn show(ui: &mut egui::Ui, glass: &mut Glass, folder: Option<&OpenedFolder>) -> Option<usize> {
+    let panel =
+        egui::Panel::bottom("filmstrip").exact_size(glass::outer_size(theme::FILMSTRIP_HEIGHT));
+    glass.panel(ui, panel, theme::PANEL_MARGIN, |ui| {
+        let selected = folder.and_then(|folder| {
+            let (stack, shown_frame) = folder.selected_stack()?;
+            Some((stack, shown_frame, &folder.thumbnails))
+        });
+        let Some((stack, shown_frame, thumbnails)) = selected else {
+            no_stack_hint(ui);
+            return None;
+        };
+        let stepped_to =
+            pressed_step(ui).and_then(|step| step.apply(shown_frame, stack.frames.len()));
+        let clicked = frame_strip(ui, stack, thumbnails, shown_frame, stepped_to);
+        clicked.or(stepped_to)
+    })
 }
 
 fn pressed_step(ui: &egui::Ui) -> Option<Step> {

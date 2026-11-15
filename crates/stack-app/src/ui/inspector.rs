@@ -7,6 +7,8 @@ use egui::{Align, Button, Checkbox, Key, KeyboardShortcut, Layout, Modifiers, Ve
 use egui_phosphor::regular as icons;
 use stack_core::{Alignment, StackSettings};
 
+use crate::ui::glass::Glass;
+use crate::ui::side_grip::Side;
 use crate::ui::slider::Slider;
 use crate::ui::stack_controls::{self, StackAction, StackButton};
 use crate::ui::theme;
@@ -49,29 +51,24 @@ pub enum InspectorAction {
 /// for with its buttons or their shortcuts.
 pub fn show(
     ui: &mut egui::Ui,
+    glass: &mut Glass,
     settings: &mut StackSettings,
     inspector: &Inspector,
 ) -> Option<InspectorAction> {
-    egui::Panel::right("inspector")
-        .resizable(true)
-        .default_size(theme::SIDE_PANEL_WIDTH)
-        .size_range(theme::SIDE_PANEL_WIDTH_RANGE)
-        .frame(theme::panel_frame())
-        .show(ui, |ui| {
-            ui.heading("Inspector");
-            // The settings of a running stack are fixed.
-            let editable = !matches!(inspector.stack, StackButton::Running { .. });
-            ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
-            let export = output_settings(ui, &inspector.export);
+    glass.side_panel(ui, Side::Right, "inspector", |ui| {
+        ui.heading("Inspector");
+        // The settings of a running stack are fixed.
+        let editable = !matches!(inspector.stack, StackButton::Running { .. });
+        ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
+        let export = output_settings(ui, &inspector.export);
 
-            let stack = ui
-                .with_layout(Layout::bottom_up(Align::Center), |ui| {
-                    stack_controls::show(ui, &inspector.stack)
-                })
-                .inner;
-            stack.map(InspectorAction::Stack).or(export)
-        })
-        .inner
+        let stack = ui
+            .with_layout(Layout::bottom_up(Align::Center), |ui| {
+                stack_controls::show(ui, &inspector.stack)
+            })
+            .inner;
+        stack.map(InspectorAction::Stack).or(export)
+    })
 }
 
 fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {

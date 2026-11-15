@@ -4,7 +4,6 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use egui::TextureHandle;
 use stack_core::{
     Cancelled, FocusStack, GpuContext, JobContext, PreviewImage, Progress, StackError, StackOutput,
     StackSettings,
@@ -13,7 +12,7 @@ use stack_core::{
 use crate::background_job::BackgroundJob;
 use crate::export::default_file_name;
 use crate::frame_preview::max_texture_edge;
-use crate::thumbnails;
+use crate::viewer_texture::ViewerTexture;
 
 /// What a finished run hands back.
 pub struct Stacked {
@@ -47,7 +46,7 @@ pub struct StackRun {
     /// Downscaled copies of the blend so far, sent by the job while it stacks.
     live_results: Receiver<PreviewImage>,
     /// The latest live result, uploaded for the viewer.
-    live_texture: Option<TextureHandle>,
+    live_texture: Option<ViewerTexture>,
     started: Instant,
     /// The user asked to stop, and the job hasn't stopped yet.
     cancelling: bool,
@@ -105,7 +104,7 @@ impl StackRun {
     pub fn poll(&mut self, egui_ctx: &egui::Context) -> Option<RunOutcome> {
         // Only the newest live result is worth uploading.
         if let Some(preview) = self.live_results.try_iter().last() {
-            self.live_texture = Some(thumbnails::upload(egui_ctx, "live result", &preview));
+            self.live_texture = Some(ViewerTexture::upload(egui_ctx, "live result", &preview));
         }
         let result = self.job.poll()?;
         let outcome = match result {
@@ -131,7 +130,7 @@ impl StackRun {
     }
 
     /// The latest live result, once one has arrived.
-    pub fn live_result(&self) -> Option<&TextureHandle> {
+    pub fn live_result(&self) -> Option<&ViewerTexture> {
         self.live_texture.as_ref()
     }
 

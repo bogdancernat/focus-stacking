@@ -2,26 +2,36 @@
 //!
 //! In Frame mode, shows the selected file: its embedded JPEG, then its decoded RAW.
 //! In Result mode, shows the selected stack's result. Scroll zooms, dragging pans.
+//!
+//! The viewer only places the image. [`Glass`] paints it on the canvas behind the
+//! panels, so a zoomed image can be panned under them.
 
 use eframe::egui;
-use egui::{Color32, CursorIcon, Frame, Pos2, Rect, Sense, TextureHandle};
+use egui::{CursorIcon, Frame, Sense, TextureHandle};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::PreviewState;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnail;
+use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::theme;
 use crate::ui::viewer_toolbar::{self, ToolbarAction, ZoomPreset};
 use crate::ui::viewport::Viewport;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
+use crate::viewer_texture::{Backdrop, ViewerTexture};
 
 /// Scrolling zooms by e to the power of this per point: 100 points zoom about 1.65×.
 const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
 
-/// Texture coordinates that cover the whole texture.
-const FULL_TEXTURE: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+/// What the viewer did this frame.
+pub struct ViewerResponse {
+    /// A view mode the user switched to.
+    pub picked: Option<ViewMode>,
+    /// The image to paint on the canvas, if one is shown.
+    pub image: Option<PlacedImage>,
+}
 
 /// Where images are drawn, and a zoom preset picked this frame, still to apply.
 struct Canvas<'a> {
@@ -30,59 +40,75 @@ struct Canvas<'a> {
 }
 
 /// Shows the viewer in `mode`, falling back to Frame when the selected stack has no
-/// `result`, and placing images by `viewport`. Returns a mode the user switched to.
+/// `result`, and placing images by `viewport`.
 pub fn show(
     ui: &mut egui::Ui,
+    glass: &mut Glass,
     folder: Option<&OpenedFolder>,
     mode: ViewMode,
     result: Option<ResultView<'_>>,
     viewport: &mut Viewport,
-) -> Option<ViewMode> {
+) -> ViewerResponse {
+    // No fill: the canvas behind the panels shows through.
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(theme::CANVAS))
+        .frame(Frame::new())
         .show(ui, |ui| {
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             let shown = mode.shown_with(result);
-            let action = viewer_toolbar::show(ui, shown, result, raw_decode);
+            let action = viewer_toolbar::show(ui, glass, shown, result, raw_decode);
             let (picked, preset) = match action {
                 Some(ToolbarAction::Show(mode)) => (Some(mode), None),
                 Some(ToolbarAction::Zoom(preset)) => (None, Some(preset)),
                 None => (None, None),
             };
             let mut canvas = Canvas { viewport, preset };
-            match (picked.unwrap_or(shown), result, folder) {
+            let image = match (picked.unwrap_or(shown), result, folder) {
                 (ViewMode::Result, Some(result), _) => stack_result(ui, result, &mut canvas),
                 (ViewMode::Depth, Some(ResultView::Final { depth, .. }), _) => {
-                    canvas.draw(ui, depth);
+                    Some(canvas.place(ui, depth))
                 }
                 (_, _, Some(folder)) => selected_file(ui, folder, &mut canvas),
-                (_, _, None) => widgets::empty_state(
-                    ui,
-                    icons::IMAGES,
-                    "Open a folder of .ORF files to begin",
-                    "Press Cmd+O, or use Open Folder in the library",
-                ),
-            }
-            picked
+                (_, _, None) => {
+                    widgets::empty_state(
+                        ui,
+                        icons::IMAGES,
+                        "Open a folder of .ORF files to begin",
+                        "Press Cmd+O, or use Open Folder in the library",
+                    );
+                    None
+                }
+            };
+            ViewerResponse { picked, image }
         })
         .inner
 }
 
-fn stack_result(ui: &mut egui::Ui, result: ResultView<'_>, canvas: &mut Canvas<'_>) {
+fn stack_result(
+    ui: &mut egui::Ui,
+    result: ResultView<'_>,
+    canvas: &mut Canvas<'_>,
+) -> Option<PlacedImage> {
     match result {
         ResultView::Live(Some(texture)) | ResultView::Final { image: texture, .. } => {
-            canvas.draw(ui, texture);
+            Some(canvas.place(ui, texture))
         }
-        ResultView::Live(None) => widgets::empty_state(
-            ui,
-            icons::STACK,
-            "Stacking…",
-            "The result builds up here after the first frames",
-        ),
+        ResultView::Live(None) => {
+            widgets::empty_state(
+                ui,
+                icons::STACK,
+                "Stacking…",
+                "The result builds up here after the first frames",
+            );
+            None
+        }
     }
 }
 
-fn selected_file(ui: &mut egui::Ui, folder: &OpenedFolder, canvas: &mut Canvas<'_>) {
+fn selected_file(
+    ui: &mut egui::Ui,
+    folder: &OpenedFolder,
+    canvas: &mut Canvas<'_>,
+) -> Option<PlacedImage> {
     let Some((path, state)) = folder.preview.shown() else {
         widgets::empty_state(
             ui,
@@ -90,26 +116,36 @@ fn selected_file(ui: &mut egui::Ui, folder: &OpenedFolder, canvas: &mut Canvas<'
             "Nothing selected",
             "Select a stack or a single image in the library",
         );
-        return;
+        return None;
     };
     match state {
-        PreviewState::Ready(texture) => canvas.draw(ui, texture),
+        PreviewState::Ready(texture) => Some(canvas.place(ui, texture)),
         // The thumbnail stands in until the full preview is decoded, so scrubbing feels instant.
-        PreviewState::Loading => {
-            if let Some(Thumbnail::Ready(texture)) = folder.thumbnails.get(path) {
-                canvas.draw(ui, texture);
-            }
-        }
+        PreviewState::Loading => match folder.thumbnails.get(path) {
+            Some(Thumbnail::Ready(thumbnail)) => Some(canvas.place_texture(ui, thumbnail, None)),
+            _ => None,
+        },
         PreviewState::Failed(message) => {
             widgets::empty_state(ui, icons::WARNING_CIRCLE, "Cannot show this file", message);
+            None
         }
     }
 }
 
 impl Canvas<'_> {
-    /// Draws `texture` in the remaining space, zooming on scroll or pinch and panning
-    /// on drag.
-    fn draw(&mut self, ui: &mut egui::Ui, texture: &TextureHandle) {
+    /// Places `texture` and its blurred copy in the remaining space.
+    fn place(&mut self, ui: &mut egui::Ui, texture: &ViewerTexture) -> PlacedImage {
+        self.place_texture(ui, &texture.image, Some(&texture.backdrop))
+    }
+
+    /// Places `texture` in the remaining space, zooming on scroll or pinch and panning
+    /// on drag. Panels show `backdrop` where they cover it, or the bare canvas without one.
+    fn place_texture(
+        &mut self,
+        ui: &mut egui::Ui,
+        texture: &TextureHandle,
+        backdrop: Option<&Backdrop>,
+    ) -> PlacedImage {
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::drag());
         // A fitted image keeps a margin; a zoomed one may fill the whole area.
         let slot = area.shrink(f32::from(theme::PANEL_PADDING));
@@ -152,7 +188,10 @@ impl Canvas<'_> {
         }
 
         let rect = self.viewport.image_rect(image_size, slot);
-        ui.painter_at(area)
-            .image(texture.id(), rect, FULL_TEXTURE, Color32::WHITE);
+        PlacedImage {
+            texture: texture.id(),
+            rect,
+            backdrop: backdrop.map(|backdrop| backdrop.placed(rect)),
+        }
     }
 }

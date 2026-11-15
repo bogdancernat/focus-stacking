@@ -2,17 +2,18 @@
 
 use std::sync::Arc;
 
-use eframe::egui::TextureHandle;
 use stack_core::LinearImage;
+
+use crate::viewer_texture::ViewerTexture;
 
 /// The latest stack that finished, ready to show in the viewer.
 pub struct StackResult {
     /// Index of the stack in the opened folder.
     pub stack: usize,
     /// The stacked image, uploaded for display.
-    pub texture: TextureHandle,
+    pub texture: ViewerTexture,
     /// The depth map, uploaded for display.
-    pub depth: TextureHandle,
+    pub depth: ViewerTexture,
     /// The full-size stacked image, shared with an export thread while it saves.
     pub image: Arc<LinearImage>,
     /// The file name the export dialog suggests.
@@ -23,10 +24,10 @@ pub struct StackResult {
 #[derive(Clone, Copy)]
 pub enum ResultView<'a> {
     /// The stack is running: its latest live result, once one has arrived.
-    Live(Option<&'a TextureHandle>),
+    Live(Option<&'a ViewerTexture>),
     /// The stack finished: its image and its depth map.
     Final {
-        image: &'a TextureHandle,
-        depth: &'a TextureHandle,
+        image: &'a ViewerTexture,
+        depth: &'a ViewerTexture,
     },
 }

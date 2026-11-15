@@ -8,6 +8,7 @@ mod viewing;
 use std::path::Path;
 
 use eframe::egui;
+use egui::UiBuilder;
 use stack_core::{GpuContext, StackSettings};
 
 use crate::export::Export;
@@ -15,6 +16,7 @@ use crate::opened_folder::OpenedFolder;
 use crate::stack_result::StackResult;
 use crate::stack_run::StackRun;
 use crate::ui;
+use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
 use crate::ui::stack_controls::StackAction;
 use crate::ui::status_bar::{Status, StatusAction};
@@ -113,16 +115,10 @@ impl StackerApp {
             InspectorAction::Export => self.start_export(egui_ctx),
         }
     }
-}
 
-impl eframe::App for StackerApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.open_dropped_folder(ui);
-        self.poll_folder(ui.ctx());
-        self.poll_stack_run(ui.ctx());
-        self.poll_export();
-        self.switch_view_on_keys(ui);
-
+    /// Shows the panels as glass and the viewer between them, and handles what the user
+    /// did in them. Returns the image the viewer placed on the canvas.
+    fn show_panels(&mut self, ui: &mut egui::Ui, glass: &mut Glass) -> Option<PlacedImage> {
         let gpu_name = self
             .gpu
             .as_ref()
@@ -132,24 +128,32 @@ impl eframe::App for StackerApp {
             last_error: self.last_error.as_deref(),
             notice: self.notice.as_deref(),
         };
-        if let Some(StatusAction::DismissError) = ui::status_bar::show(ui, gpu_name, &status) {
+        if let Some(StatusAction::DismissError) = ui::status_bar::show(ui, glass, gpu_name, &status)
+        {
             self.last_error = None;
         }
-        let picked_frame = ui::filmstrip::show(ui, self.folder.as_ref());
-        let library_action = ui::library::show(ui, self.folder.as_ref());
+        // The side panels run from top to status bar; the filmstrip sits between them.
+        let library_action = ui::library::show(ui, glass, self.folder.as_ref());
         let inspector = Inspector {
             stack: self.stack_button(),
             export: self.export_button(),
         };
-        let inspector_action = ui::inspector::show(ui, &mut self.settings, &inspector);
+        let inspector_action = ui::inspector::show(ui, glass, &mut self.settings, &inspector);
+        let picked_frame = ui::filmstrip::show(ui, glass, self.folder.as_ref());
         // A copy, because the result view borrows the whole app.
         let mut viewport = self.viewport;
         let result = self.result_view();
-        let picked_view =
-            ui::viewer::show(ui, self.folder.as_ref(), self.view, result, &mut viewport);
+        let viewer = ui::viewer::show(
+            ui,
+            glass,
+            self.folder.as_ref(),
+            self.view,
+            result,
+            &mut viewport,
+        );
         self.viewport = viewport;
 
-        if let Some(view) = picked_view {
+        if let Some(view) = viewer.picked {
             self.view = view;
         }
         if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
@@ -163,6 +167,24 @@ impl eframe::App for StackerApp {
         if let Some(action) = inspector_action {
             self.handle_inspector_action(action, ui.ctx());
         }
+        viewer.image
+    }
+}
+
+impl eframe::App for StackerApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.open_dropped_folder(ui);
+        self.poll_folder(ui.ctx());
+        self.poll_stack_run(ui.ctx());
+        self.poll_export();
+        self.switch_view_on_keys(ui);
+
+        let mut glass = Glass::new(ui);
+        let floating_area = UiBuilder::new().max_rect(glass.floating_area());
+        let image = ui
+            .scope_builder(floating_area, |ui| self.show_panels(ui, &mut glass))
+            .inner;
+        glass.paint(image);
         ui::drop_overlay::show(ui.ctx());
     }
 

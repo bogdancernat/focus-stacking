@@ -9,6 +9,7 @@ use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
 use crate::stack_result::ResultView;
+use crate::ui::glass::Glass;
 use crate::ui::theme;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
@@ -35,28 +36,27 @@ pub enum ToolbarAction {
 /// `result` allows. Returns what the user picked with a button or a shortcut.
 pub fn show(
     ui: &mut egui::Ui,
+    glass: &mut Glass,
     shown: ViewMode,
     result: Option<ResultView<'_>>,
     raw_decode: Option<&RawDecode>,
 ) -> Option<ToolbarAction> {
-    egui::Panel::top("viewer_toolbar")
-        .frame(theme::bar_frame())
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let zoom = zoom_buttons(ui).map(ToolbarAction::Zoom);
-                ui.separator();
-                let picked = view_switch(ui, shown, result).map(ToolbarAction::Show);
-                // The RAW status is about the frame, so it hides with the frame.
-                if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        raw_status(ui, raw_decode);
-                    });
-                }
-                zoom.or(picked)
-            })
-            .inner
+    let panel = egui::Panel::top("viewer_toolbar");
+    glass.panel(ui, panel, theme::TOOLBAR_MARGIN, |ui| {
+        ui.horizontal(|ui| {
+            let zoom = zoom_buttons(ui).map(ToolbarAction::Zoom);
+            ui.separator();
+            let picked = view_switch(ui, shown, result).map(ToolbarAction::Show);
+            // The RAW status is about the frame, so it hides with the frame.
+            if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    raw_status(ui, raw_decode);
+                });
+            }
+            zoom.or(picked)
         })
         .inner
+    })
 }
 
 /// Laid out right to left, so the first widget added is the rightmost.

@@ -5,6 +5,7 @@ use egui::{Align, Button, Label, Layout};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
+use crate::ui::glass::{self, Glass};
 use crate::ui::stack_controls;
 use crate::ui::theme;
 use crate::ui::widgets;
@@ -33,43 +34,46 @@ pub struct Status<'a> {
 }
 
 /// Shows the bar. A long error is cut short, with the full text on hover.
-pub fn show(ui: &mut egui::Ui, gpu_name: &str, status: &Status<'_>) -> Option<StatusAction> {
-    egui::Panel::bottom("status_bar")
-        .exact_size(theme::STATUS_BAR_HEIGHT)
-        .frame(theme::bar_frame())
-        .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.label(widgets::icon_and_text(
-                    icons::GRAPHICS_CARD,
-                    gpu_name,
-                    theme::TEXT,
-                ));
+pub fn show(
+    ui: &mut egui::Ui,
+    glass: &mut Glass,
+    gpu_name: &str,
+    status: &Status<'_>,
+) -> Option<StatusAction> {
+    let panel =
+        egui::Panel::bottom("status_bar").exact_size(glass::outer_size(theme::STATUS_BAR_HEIGHT));
+    glass.panel(ui, panel, theme::STATUS_BAR_MARGIN, |ui| {
+        ui.horizontal_centered(|ui| {
+            ui.label(widgets::icon_and_text(
+                icons::GRAPHICS_CARD,
+                gpu_name,
+                theme::TEXT,
+            ));
 
-                if let Some(progress) = status.progress {
-                    ui.separator();
-                    ui.scope(|ui| {
-                        ui.set_width(PROGRESS_WIDTH);
-                        stack_controls::progress_bar(ui, Some(progress));
-                    });
-                }
-                if let Some(notice) = status.notice {
-                    ui.separator();
-                    ui.label(widgets::icon_and_text(
-                        icons::INFO,
-                        notice,
-                        theme::TEXT_WEAK,
-                    ));
-                }
-                let action = status.last_error.and_then(|error| error_message(ui, error));
-
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.weak(format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION));
+            if let Some(progress) = status.progress {
+                ui.separator();
+                ui.scope(|ui| {
+                    ui.set_width(PROGRESS_WIDTH);
+                    stack_controls::progress_bar(ui, Some(progress));
                 });
-                action
-            })
-            .inner
+            }
+            if let Some(notice) = status.notice {
+                ui.separator();
+                ui.label(widgets::icon_and_text(
+                    icons::INFO,
+                    notice,
+                    theme::TEXT_WEAK,
+                ));
+            }
+            let action = status.last_error.and_then(|error| error_message(ui, error));
+
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.weak(format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION));
+            });
+            action
         })
         .inner
+    })
 }
 
 /// The error, cut to the room left, and a button that dismisses it.

@@ -174,23 +174,27 @@ Local or mesh warping is a post-MVP item.
 
 ### Layout: a single workspace
 
-Everything is on one screen, like Helicon Focus:
+Everything is on one screen, like Helicon Focus. The image fills the whole window as a
+canvas; the panels float over it as rounded glass, clear of the window's edges, and a
+zoomed image can be panned under them, blurred through the glass:
 
 ```
-┌ Library ─────┬──────── Viewer ──────────┬ Inspector ───┐
-│ ▾ Stack A 20 │ [Fit][100%] Frame│Result │ Align   [✓]  │
-│ ▸ Stack B 20 │                          │ Blur    [3]  │
-│ ─ Singles  1 │                          │              │
-│              │          image           │ Output       │
-│              │                          │ 16-bit TIFF  │
-│              │                          │              │
-│              │                          │ [  Stack  ]  │
-├──────────────┴──────────────────────────┴──────────────┤
-│ ▢▢▢▣▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢   filmstrip: frames of the stack  │
-├────────────────────────────────────────────────────────┤
-│ GPU: M1 Max · Stacking 12/20 ███████░░░ · errors       │
-└────────────────────────────────────────────────────────┘
+╭ Library ─────╮ ╭──── Viewer toolbar ────╮ ╭ Inspector ───╮
+│ ▾ Stack A 20 │ │[Fit][100%] Frame│Result│ │ Align   [✓]  │
+│ ▸ Stack B 20 │ ╰────────────────────────╯ │ Blur    [3]  │
+│ ─ Singles  1 │                            │              │
+│              │           image            │ Output       │
+│              │                            │ 16-bit TIFF  │
+│              │ ╭────────────────────────╮ │              │
+│              │ │ ▢▢▢▣▢▢▢▢▢  filmstrip   │ │ [  Stack  ]  │
+╰──────────────╯ ╰────────────────────────╯ ╰──────────────╯
+╭─────────────────────────────────────────────────────────╮
+│ GPU: M1 Max · Stacking 12/20 ███████░░░ · errors        │
+╰─────────────────────────────────────────────────────────╯
 ```
+
+egui cannot blur what is already drawn, but only the image lies under a panel, so each
+panel draws a small, pre-blurred copy of the image lined up with it, under a translucent tint.
 
 | Area | Contents |
 |---|---|

@@ -5,12 +5,11 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use egui::TextureHandle;
 use stack_core::{CancelToken, PreviewImage};
 
 use crate::display_text::display_name;
 use crate::preview_source::PreviewSource;
-use crate::thumbnails;
+use crate::viewer_texture::ViewerTexture;
 
 /// How long a file must stay shown before its RAW is decoded.
 /// Holding an arrow key steps faster than this, so scrubbing through a stack
@@ -29,7 +28,7 @@ pub enum PreviewState {
     /// Nothing is decoded yet.
     Loading,
     /// Uploaded to the GPU and ready to draw: the embedded JPEG, or the RAW once decoded.
-    Ready(TextureHandle),
+    Ready(ViewerTexture),
     /// The embedded preview could not be read, for this reason.
     Failed(String),
 }
@@ -129,7 +128,7 @@ impl FramePreview {
         self.state = match result {
             Ok(preview) => {
                 tracing::debug!("{name}: embedded preview is {}", preview.size());
-                PreviewState::Ready(thumbnails::upload(egui_ctx, name, &preview))
+                PreviewState::Ready(ViewerTexture::upload(egui_ctx, name, &preview))
             }
             Err(error) => {
                 tracing::warn!("{name}: {error:#}");
@@ -149,7 +148,7 @@ impl FramePreview {
         match result {
             Ok(preview) => {
                 tracing::debug!("{name}: RAW preview is {}", preview.size());
-                self.state = PreviewState::Ready(thumbnails::upload(egui_ctx, name, &preview));
+                self.state = PreviewState::Ready(ViewerTexture::upload(egui_ctx, name, &preview));
                 self.raw = RawDecode::Done;
             }
             Err(error) => {

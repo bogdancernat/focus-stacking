@@ -2,6 +2,7 @@
 
 mod app;
 mod background_job;
+mod blurred_copy;
 mod display_text;
 mod export;
 mod frame_preview;
@@ -14,6 +15,7 @@ mod stack_run;
 mod thumbnails;
 mod ui;
 mod view_mode;
+mod viewer_texture;
 
 use std::sync::Arc;
 

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use eframe::egui;
 use egui::style::{WidgetVisuals, Widgets};
 use egui::{
-    Color32, CornerRadius, FontFamily, FontId, Frame, Margin, Stroke, TextStyle, Theme, Vec2,
+    Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle, Theme, Vec2,
 };
 
 use crate::ui::fonts;
@@ -18,14 +18,14 @@ use crate::ui::fonts;
 
 /// Behind the image in the viewer. The darkest surface, so the image stands out.
 pub const CANVAS: Color32 = Color32::from_gray(22);
-/// Viewer toolbar and status bar: a step between the canvas and the panels.
-pub const TOOLBAR: Color32 = Color32::from_gray(30);
-/// Library, inspector and filmstrip backgrounds.
-pub const PANEL: Color32 = Color32::from_gray(36);
-/// Lines between panels.
-pub const SEPARATOR: Color32 = Color32::from_gray(18);
-/// Band behind a section heading, a step lighter than [`PANEL`].
-pub const SECTION_BAND: Color32 = Color32::from_gray(46);
+/// Faint backgrounds, a step between the canvas and the panels.
+const TOOLBAR: Color32 = Color32::from_gray(30);
+/// Menus and windows, and what the glass panels look like over the bare canvas.
+const PANEL: Color32 = Color32::from_gray(36);
+/// Separator lines inside panels.
+const SEPARATOR: Color32 = Color32::from_gray(18);
+/// Band behind a section heading: a faint white wash, so the glass shows through.
+pub const SECTION_BAND: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 10);
 /// Buttons and other controls at rest.
 const WIDGET: Color32 = Color32::from_gray(54);
 /// Controls under the mouse pointer.
@@ -60,8 +60,22 @@ pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
 pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 /// Background of the selected library entry: a dark shade of the accent.
 pub const SELECTION_FILL: Color32 = Color32::from_rgb(38, 62, 96);
-/// Background of a library entry under the pointer.
-pub const ROW_HOVER_FILL: Color32 = Color32::from_gray(44);
+/// Background of a library entry under the pointer, translucent like [`SECTION_BAND`].
+pub const ROW_HOVER_FILL: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 9);
+/// Tint of the glass panels over their blurred backdrop. Over the bare canvas it comes
+/// out close to [`PANEL`]; over a bright image, some of the image's light shows through.
+pub const GLASS_TINT: Color32 = Color32::from_rgba_unmultiplied_const(40, 40, 40, 184);
+/// Hairline around each glass panel, catching the light like a glass edge.
+pub const GLASS_EDGE: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 18);
+/// Soft shadow under each glass panel, lifting it off the canvas.
+pub const GLASS_SHADOW: Shadow = Shadow {
+    offset: [0, 2],
+    blur: 16,
+    spread: 0,
+    color: Color32::from_black_alpha(45),
+};
+/// The pill in the gap beside a side panel, shown while hovered to resize the panel.
+pub const GRIP: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 140);
 
 /// Body and button text size, in points.
 pub const BODY_SIZE: f32 = 13.0;
@@ -85,8 +99,12 @@ const BUTTON_PADDING: Vec2 = Vec2::new(10.0, 5.0);
 const CORNER_RADIUS: CornerRadius = CornerRadius::same(4);
 /// Space between a panel's edge and its contents.
 pub const PANEL_PADDING: i8 = 12;
-/// Space inside the viewer toolbar and the status bar.
-const BAR_MARGIN: Margin = Margin::symmetric(10, 4);
+/// [`PANEL_PADDING`] on every side of a panel.
+pub const PANEL_MARGIN: Margin = Margin::same(PANEL_PADDING);
+/// Space inside the viewer toolbar: even on all sides, since its buttons carry their own padding.
+pub const TOOLBAR_MARGIN: Margin = Margin::same(4);
+/// Space inside the status bar, wider at the ends so its text clears the rounded corners.
+pub const STATUS_BAR_MARGIN: Margin = Margin::symmetric(10, 4);
 /// Extra space above each section heading in a panel.
 pub const SECTION_GAP: f32 = 14.0;
 /// Height of the band behind a section heading.
@@ -111,7 +129,12 @@ pub const ROW_PADDING: f32 = 4.0;
 /// Width of the accent outline around the filmstrip frame shown in the viewer.
 pub const SELECTION_STROKE_WIDTH: f32 = 2.0;
 /// Height of the status bar.
-pub const STATUS_BAR_HEIGHT: f32 = 26.0;
+pub const STATUS_BAR_HEIGHT: f32 = 28.0;
+/// Space around each floating panel. The panels sit in a window inset by the same
+/// amount, so neighbours and the window's edges are all two of these apart.
+pub const FLOAT_MARGIN: i8 = 6;
+/// Rounding of the floating glass panels.
+pub const GLASS_CORNER_RADIUS: CornerRadius = CornerRadius::same(10);
 /// Height of the inspector's Stack button.
 pub const PRIMARY_BUTTON_HEIGHT: f32 = 32.0;
 
@@ -127,18 +150,6 @@ pub fn apply(ctx: &egui::Context) {
         style.spacing.item_spacing = ITEM_SPACING;
         style.spacing.button_padding = BUTTON_PADDING;
     });
-}
-
-/// Frame of the library, inspector and filmstrip.
-pub fn panel_frame() -> Frame {
-    Frame::new()
-        .fill(PANEL)
-        .inner_margin(Margin::same(PANEL_PADDING))
-}
-
-/// Frame of the viewer toolbar and the status bar.
-pub fn bar_frame() -> Frame {
-    Frame::new().fill(TOOLBAR).inner_margin(BAR_MARGIN)
 }
 
 fn visuals() -> egui::Visuals {

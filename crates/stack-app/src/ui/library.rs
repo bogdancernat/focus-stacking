@@ -7,7 +7,9 @@ use stack_core::Progress;
 
 use crate::display_text::display_name;
 use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::ui::glass::Glass;
 use crate::ui::library_groups;
+use crate::ui::side_grip::Side;
 use crate::ui::theme;
 use crate::ui::widgets;
 
@@ -25,30 +27,28 @@ pub enum LibraryAction {
     SelectSingle(usize),
 }
 
-pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryAction> {
+pub fn show(
+    ui: &mut egui::Ui,
+    glass: &mut Glass,
+    folder: Option<&OpenedFolder>,
+) -> Option<LibraryAction> {
     let shortcut_pressed = ui.input_mut(|input| input.consume_shortcut(&OPEN_FOLDER_SHORTCUT));
 
-    let panel_action = egui::Panel::left("library")
-        .resizable(true)
-        .default_size(theme::SIDE_PANEL_WIDTH)
-        .size_range(theme::SIDE_PANEL_WIDTH_RANGE)
-        .frame(theme::panel_frame())
-        .show(ui, |ui| {
-            ui.heading("Library");
-            ui.add_space(theme::SECTION_GAP);
-            let open_clicked = open_folder_button(ui).clicked();
+    let panel_action = glass.side_panel(ui, Side::Left, "library", |ui| {
+        ui.heading("Library");
+        ui.add_space(theme::SECTION_GAP);
+        let open_clicked = open_folder_button(ui).clicked();
 
-            let selected = match folder {
-                Some(folder) => folder_contents(ui, folder),
-                None => {
-                    no_folder_hint(ui);
-                    None
-                }
-            };
-            let open_folder = open_clicked.then_some(LibraryAction::OpenFolder);
-            open_folder.or(selected)
-        })
-        .inner;
+        let selected = match folder {
+            Some(folder) => folder_contents(ui, folder),
+            None => {
+                no_folder_hint(ui);
+                None
+            }
+        };
+        let open_folder = open_clicked.then_some(LibraryAction::OpenFolder);
+        open_folder.or(selected)
+    });
 
     let shortcut_action = shortcut_pressed.then_some(LibraryAction::OpenFolder);
     shortcut_action.or(panel_action)

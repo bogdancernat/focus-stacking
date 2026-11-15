@@ -9,9 +9,9 @@ use super::StackerApp;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
 use crate::stack_run::{RunOutcome, StackRun};
-use crate::thumbnails;
 use crate::ui::stack_controls::StackButton;
 use crate::view_mode::ViewMode;
+use crate::viewer_texture::ViewerTexture;
 
 impl StackerApp {
     /// What the Stack button can do, given the selection and any running stack.
@@ -106,8 +106,8 @@ impl StackerApp {
         self.stack_run = None;
         match outcome {
             RunOutcome::Finished { stacked, took } => {
-                let texture = thumbnails::upload(egui_ctx, "stack result", &stacked.preview);
-                let depth = thumbnails::upload(egui_ctx, "depth map", &stacked.depth_preview);
+                let texture = ViewerTexture::upload(egui_ctx, "stack result", &stacked.preview);
+                let depth = ViewerTexture::upload(egui_ctx, "depth map", &stacked.depth_preview);
                 let size = stacked.output.image.size();
                 self.result = Some(StackResult {
                     stack,

@@ -188,6 +188,11 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Remember the last folder and the window size.
   - Clear error messages.
   - ✔ Check: dropping a folder opens it, and a restart reopens the last folder.
+- [x] **5.9 Floating glass panels** (M)
+  - The image fills the window as a canvas; panels float over it as rounded glass, clear of the edges.
+  - A zoomed image pans under the panels, showing blurred through them.
+  - Side panels resize from a small grip in the gap beside them.
+  - ✔ Check: panning under a panel shows the image blurred and lined up; the grips resize the side panels.
 
 ## M4b — Handheld alignment (needs the handheld test set)
 
