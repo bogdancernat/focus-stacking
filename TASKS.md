@@ -224,7 +224,7 @@ Pyramid fusion splits each frame into detail bands and keeps the strongest detai
   - The live result collapses the fused pyramid to a quarter-size level.
   - Unit test: the pyramid's level sizes.
   - ✔ Check: stack 5 has no blurred outline around the in-focus subject; `--method weighted` still gives the old result.
-- [ ] **6.2 Blend method in the inspector** (S)
+- [x] **6.2 Blend method in the inspector** (S)
   - Pyramid / Weighted choice. The Blur slider only shows for Weighted, which is the only method it changes.
   - ✔ Check: switching the method and restacking changes the result as expected.
 - [ ] **6.3 Noise in flat areas** (M), only if 6.1 shows it

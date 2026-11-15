@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 use eframe::egui;
 use egui::{Align, Button, Checkbox, Key, KeyboardShortcut, Layout, Modifiers, Vec2};
 use egui_phosphor::regular as icons;
-use stack_core::{Alignment, StackSettings};
+use stack_core::{Alignment, BlendMethod, StackSettings};
 
 use crate::ui::glass::Glass;
 use crate::ui::side_grip::Side;
@@ -13,6 +13,22 @@ use crate::ui::slider::Slider;
 use crate::ui::stack_controls::{self, StackAction, StackButton};
 use crate::ui::theme;
 use crate::ui::widgets;
+
+/// The blend methods the inspector offers: each one's button label and tooltip.
+const BLEND_METHODS: [(BlendMethod, &str, &str); 2] = [
+    (
+        BlendMethod::Pyramid,
+        "Pyramid",
+        "Keeps the sharpest detail at every scale: crisp edges without halos. \
+        Best for most stacks.",
+    ),
+    (
+        BlendMethod::WeightedAverage,
+        "Weighted",
+        "Averages the frames, weighted by sharpness: smoother and lower in noise, \
+        but blurred frames show as a soft outline around in-focus edges.",
+    ),
+];
 
 /// Blur of the sharpness map, in pixels (the Gaussian's sigma). 0 turns it off;
 /// past 10, transitions between frames turn soft.
@@ -89,6 +105,11 @@ fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
         };
     }
 
+    blend_method_switch(ui, &mut settings.blend);
+    // Pyramid fusion picks detail per band, without the sharpness map the blur smooths.
+    if settings.blend != BlendMethod::WeightedAverage {
+        return;
+    }
     let blur = &mut settings.focus.blur_sigma;
     labeled_value(ui, "Blur", &format!("{blur:.1} px"));
     let blur_hint = "How far sharpness spreads to neighbouring pixels. \
@@ -100,6 +121,21 @@ fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
     {
         *blur = (*blur / BLUR_STEP).round() * BLUR_STEP;
     }
+}
+
+/// A label above one button per blend method, sharing the width, the chosen one selected.
+fn blend_method_switch(ui: &mut egui::Ui, blend: &mut BlendMethod) {
+    ui.label("Method");
+    let gap = ui.spacing().item_spacing.x;
+    let button_size = Vec2::new((ui.available_width() - gap) / 2.0, 0.0);
+    ui.horizontal(|ui| {
+        for (method, label, hint) in BLEND_METHODS {
+            let button = Button::selectable(*blend == method, label).min_size(button_size);
+            if ui.add(button).on_hover_text(hint).clicked() {
+                *blend = method;
+            }
+        }
+    });
 }
 
 /// A label on the left with its current value on the right, above a slider.
