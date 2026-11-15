@@ -8,11 +8,16 @@ mod opened_folder;
 mod preview_source;
 mod scanned_folder;
 mod selection;
+mod stack_run;
 mod thumbnails;
 mod ui;
 
+use std::sync::Arc;
+
 use app::StackerApp;
 use eframe::egui;
+use eframe::egui_wgpu::wgpu::DeviceDescriptor;
+use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetupCreateNew};
 
 fn main() -> eframe::Result {
     init_logging();
@@ -23,8 +28,9 @@ fn main() -> eframe::Result {
             .with_title(stack_core::APP_NAME)
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([900.0, 600.0]),
-        // wgpu uses Metal on macOS. We will reuse the same GPU device for stacking.
+        // wgpu uses Metal on macOS. Stacking shares the same GPU device.
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: wgpu_options(),
         // The bundled fonts cover all UI text. Without the `system_fonts` feature the
         // fallback finds nothing and only logs once, at egui's ⌥ probe for shortcut labels.
         system_font_fallback: false,
@@ -36,6 +42,23 @@ fn main() -> eframe::Result {
         options,
         Box::new(|creation_context| Ok(Box::new(StackerApp::new(creation_context)))),
     )
+}
+
+/// Opens the GPU device with the adapter's full limits, because stacking shares
+/// it and a 20 MP frame (320 MB) is larger than wgpu's default 256 MB buffer limit.
+fn wgpu_options() -> WgpuConfiguration {
+    let setup = WgpuSetupCreateNew {
+        device_descriptor: Arc::new(|adapter| DeviceDescriptor {
+            label: Some("focus stacker"),
+            required_limits: adapter.limits(),
+            ..Default::default()
+        }),
+        ..WgpuSetupCreateNew::without_display_handle()
+    };
+    WgpuConfiguration {
+        wgpu_setup: setup.into(),
+        ..Default::default()
+    }
 }
 
 /// Logs to stderr. Override the level with e.g. `RUST_LOG=debug`.

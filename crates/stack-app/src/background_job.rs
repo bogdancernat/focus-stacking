@@ -89,10 +89,6 @@ impl<T> BackgroundJob<T> {
     }
 
     /// Asks the job to stop at its next cancellation check.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first used by the Cancel button (task 5.2)")
-    )]
     pub fn cancel(&self) {
         self.cancel.cancel();
     }

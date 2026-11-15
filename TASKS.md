@@ -159,7 +159,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **5.1 Inspector settings** (S)
   - A `StackSettings` struct (alignment on/off, blur radius), with controls in the inspector.
   - ✔ Check: the controls show and change.
-- [ ] **5.2 Stack button** (M)
+- [x] **5.2 Stack button** (M)
   - Runs the pipeline as a `BackgroundJob`.
   - Shows progress (stage + n/total) in the inspector and the status bar.
   - Cancel button. Shortcuts: <kbd>Cmd</kbd>+<kbd>Enter</kbd> to stack, <kbd>Esc</kbd> to cancel.

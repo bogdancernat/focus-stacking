@@ -4,11 +4,10 @@ use std::ops::RangeInclusive;
 
 use eframe::egui;
 use egui::{Align, Checkbox, Layout};
-use egui_phosphor::regular as icons;
 use stack_core::{Alignment, StackSettings};
 
-use crate::selection::Selection;
 use crate::ui::slider::Slider;
+use crate::ui::stack_controls::{self, StackAction, StackButton};
 use crate::ui::theme;
 use crate::ui::widgets;
 
@@ -19,8 +18,13 @@ const BLUR_RANGE: RangeInclusive<f32> = 0.0..=10.0;
 /// The blur slider snaps to steps this large, in pixels.
 const BLUR_STEP: f32 = 0.5;
 
-/// Shows the panel, editing `settings` in place.
-pub fn show(ui: &mut egui::Ui, selection: Option<Selection>, settings: &mut StackSettings) {
+/// Shows the panel, editing `settings` in place, and returns what the user asked
+/// for with the Stack button.
+pub fn show(
+    ui: &mut egui::Ui,
+    settings: &mut StackSettings,
+    button: &StackButton,
+) -> Option<StackAction> {
     egui::Panel::right("inspector")
         .resizable(true)
         .default_size(theme::SIDE_PANEL_WIDTH)
@@ -28,13 +32,17 @@ pub fn show(ui: &mut egui::Ui, selection: Option<Selection>, settings: &mut Stac
         .frame(theme::panel_frame())
         .show(ui, |ui| {
             ui.heading("Inspector");
-            stack_settings(ui, settings);
+            // The settings of a running stack are fixed.
+            let editable = !matches!(button, StackButton::Running { .. });
+            ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
             output_settings(ui);
 
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                stack_button(ui, selection);
-            });
-        });
+                stack_controls::show(ui, button)
+            })
+            .inner
+        })
+        .inner
 }
 
 fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
@@ -82,14 +90,4 @@ fn output_settings(ui: &mut egui::Ui) {
     widgets::section_heading(ui, "Output");
     ui.label("16-bit TIFF");
     ui.weak("sRGB, lossless compression");
-}
-
-fn stack_button(ui: &mut egui::Ui, selection: Option<Selection>) {
-    let hint = match selection {
-        Some(Selection::StackFrame { .. }) => "Stacking is not available yet",
-        Some(Selection::Single(_)) => "Single images can be previewed, but not stacked",
-        None => "Select a stack in the library first",
-    };
-    ui.add_enabled(false, widgets::primary_button(ui, icons::STACK, "Stack"))
-        .on_disabled_hover_text(hint);
 }

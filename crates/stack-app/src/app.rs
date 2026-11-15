@@ -1,38 +1,66 @@
 //! Top-level application state and the per-frame UI entry point.
 
+mod stacking;
+
 use eframe::egui;
-use stack_core::StackSettings;
+use stack_core::{GpuContext, StackSettings};
 
 use crate::opened_folder::OpenedFolder;
+use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::library::LibraryAction;
+use crate::ui::stack_controls::StackAction;
+use crate::ui::status_bar::Status;
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
-    /// Name of the GPU in use, shown in the status bar.
-    gpu_name: String,
+    /// The GPU that draws the UI, shared with stacking. `None` without a wgpu renderer.
+    gpu: Option<GpuContext>,
     /// The most recent error, shown in the status bar until replaced or a new
     /// folder is opened.
     /// Errors are shown, never panicked on: one bad file must not crash the app.
     last_error: Option<String>,
+    /// The most recent notice, such as a finished or cancelled stack.
+    notice: Option<String>,
     /// The folder shown in the library, once the user has opened one.
     folder: Option<OpenedFolder>,
     /// The settings in the inspector, used for the next stack.
     settings: StackSettings,
+    /// The stack being stacked, if any.
+    stack_run: Option<StackRun>,
 }
 
 impl StackerApp {
     pub fn new(creation_context: &eframe::CreationContext<'_>) -> Self {
         ui::theme::apply(&creation_context.egui_ctx);
 
-        let gpu_name = describe_gpu(creation_context);
-        tracing::info!("Using GPU: {gpu_name}");
+        let gpu = creation_context
+            .wgpu_render_state
+            .as_ref()
+            .map(|render_state| {
+                let info = render_state.adapter.get_info();
+                GpuContext::from_device(
+                    render_state.device.clone(),
+                    render_state.queue.clone(),
+                    &info,
+                )
+            });
+        match &gpu {
+            Some(gpu) => tracing::info!(
+                "Using GPU {}, max buffer {}",
+                gpu.name(),
+                gpu.max_buffer_size()
+            ),
+            None => tracing::warn!("No wgpu renderer: stacking is unavailable"),
+        }
 
         Self {
-            gpu_name,
+            gpu,
             last_error: None,
+            notice: None,
             folder: None,
             settings: StackSettings::default(),
+            stack_run: None,
         }
     }
 
@@ -59,9 +87,12 @@ impl StackerApp {
 
         match OpenedFolder::open(path, egui_ctx) {
             Ok(folder) => {
-                // Replacing the old folder drops its scan job, which cancels it.
+                // Replacing the old folder drops its scan job and its stack run,
+                // which cancels them.
                 self.folder = Some(folder);
+                self.stack_run = None;
                 self.last_error = None;
+                self.notice = None;
             }
             Err(error) => self.show_error(&error),
         }
@@ -85,18 +116,34 @@ impl StackerApp {
     fn show_error(&mut self, error: &anyhow::Error) {
         tracing::error!("{error:#}");
         self.last_error = Some(format!("{error:#}"));
+        self.notice = None;
+    }
+
+    fn show_notice(&mut self, notice: String) {
+        tracing::info!("{notice}");
+        self.notice = Some(notice);
     }
 }
 
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_folder(ui.ctx());
-        let selection = self.folder.as_ref().and_then(|folder| folder.selection);
+        self.poll_stack_run();
 
-        ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
+        let gpu_name = self
+            .gpu
+            .as_ref()
+            .map_or("No GPU renderer", GpuContext::name);
+        let status = Status {
+            progress: self.stack_run.as_ref().and_then(StackRun::progress),
+            last_error: self.last_error.as_deref(),
+            notice: self.notice.as_deref(),
+        };
+        ui::status_bar::show(ui, gpu_name, &status);
         let picked_frame = ui::filmstrip::show(ui, self.folder.as_ref());
         let library_action = ui::library::show(ui, self.folder.as_ref());
-        ui::inspector::show(ui, selection, &mut self.settings);
+        let button = self.stack_button();
+        let stack_action = ui::inspector::show(ui, &mut self.settings, &button);
         ui::viewer::show(ui, self.folder.as_ref());
 
         if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
@@ -105,15 +152,10 @@ impl eframe::App for StackerApp {
         if let Some(action) = library_action {
             self.handle_library_action(action, ui.ctx());
         }
+        match stack_action {
+            Some(StackAction::Start) => self.start_stacking(ui.ctx()),
+            Some(StackAction::Cancel) => self.cancel_stacking(),
+            None => {}
+        }
     }
-}
-
-/// Returns a short description such as "Apple M1 Max (Metal)".
-fn describe_gpu(creation_context: &eframe::CreationContext<'_>) -> String {
-    let Some(render_state) = &creation_context.wgpu_render_state else {
-        return "No GPU renderer".to_owned();
-    };
-
-    let info = render_state.adapter.get_info();
-    format!("{} ({:?})", info.name, info.backend)
 }

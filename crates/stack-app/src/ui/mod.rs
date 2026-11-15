@@ -9,6 +9,7 @@ pub mod inspector;
 pub mod library;
 mod library_groups;
 mod slider;
+pub mod stack_controls;
 pub mod status_bar;
 pub mod theme;
 mod thumbnail_view;
