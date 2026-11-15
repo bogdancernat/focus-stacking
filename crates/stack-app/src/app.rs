@@ -2,15 +2,20 @@
 
 use eframe::egui;
 
+use crate::opened_folder::OpenedFolder;
 use crate::ui;
+use crate::ui::library::LibraryAction;
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
     /// Name of the GPU in use, shown in the status bar.
     gpu_name: String,
-    /// The most recent error, shown in the status bar until replaced.
+    /// The most recent error, shown in the status bar until replaced or a new
+    /// folder is opened.
     /// Errors are shown, never panicked on: one bad file must not crash the app.
     last_error: Option<String>,
+    /// The folder shown in the library, once the user has opened one.
+    folder: Option<OpenedFolder>,
 }
 
 impl StackerApp {
@@ -23,17 +28,61 @@ impl StackerApp {
         Self {
             gpu_name,
             last_error: None,
+            folder: None,
         }
+    }
+
+    fn poll_folder_scan(&mut self) {
+        let Some(folder) = &mut self.folder else {
+            return;
+        };
+        if let Err(error) = folder.poll() {
+            self.folder = None;
+            self.show_error(&error);
+        }
+    }
+
+    fn pick_and_open_folder(&mut self, egui_ctx: &egui::Context) {
+        let mut dialog = rfd::FileDialog::new().set_title("Open Folder");
+        if let Some(folder) = &self.folder {
+            dialog = dialog.set_directory(&folder.path);
+        }
+
+        // The native dialog is modal, so blocking this frame until it closes is fine.
+        let Some(path) = dialog.pick_folder() else {
+            return;
+        };
+
+        match OpenedFolder::open(path, egui_ctx) {
+            Ok(folder) => {
+                // Replacing the old folder drops its scan job, which cancels it.
+                self.folder = Some(folder);
+                self.last_error = None;
+            }
+            Err(error) => self.show_error(&error),
+        }
+    }
+
+    fn show_error(&mut self, error: &anyhow::Error) {
+        tracing::error!("{error:#}");
+        self.last_error = Some(format!("{error:#}"));
     }
 }
 
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.poll_folder_scan();
+
         ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
         ui::filmstrip::show(ui);
-        ui::library::show(ui);
+        let library_action = ui::library::show(ui, self.folder.as_ref());
         ui::inspector::show(ui);
         ui::viewer::show(ui);
+
+        match library_action {
+            Some(LibraryAction::OpenFolder) => self.pick_and_open_folder(ui.ctx()),
+            None => {}
+        }
     }
 }
 

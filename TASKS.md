@@ -23,7 +23,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
     - filmstrip,
     - status bar.
   - ✔ Check: the app matches the layout sketch, in the dark theme.
-- [ ] **1.1 Open folder** (S). New crate: `rfd`.
+- [x] **1.1 Open folder** (S). New crate: `rfd`.
   - An "Open Folder…" button and <kbd>Cmd</kbd>+<kbd>O</kbd> open the folder picker.
   - A `BackgroundJob` finds the `.ORF` files (top level only), and the left panel lists their names.
   - ✔ Check: open `test-images/`. 41 files are listed.

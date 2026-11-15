@@ -8,9 +8,11 @@
 
 mod job;
 mod raster;
+mod raw;
 
 pub use job::{CancelToken, Cancelled, JobContext, Progress, Stage};
 pub use raster::{ImageSize, LinearImage, PixelBufferLengthError};
+pub use raw::{FolderScanError, find_raw_files};
 
 /// Human-readable application name, shared by the GUI and the CLI.
 pub const APP_NAME: &str = "Focus Stacker";

@@ -1,11 +1,8 @@
 //! Desktop entry point: sets up logging and opens the main window.
 
 mod app;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "first used by M1 folder scanning; remove then")
-)]
 mod background_job;
+mod opened_folder;
 mod ui;
 
 use app::StackerApp;

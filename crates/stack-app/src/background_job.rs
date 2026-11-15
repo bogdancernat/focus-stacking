@@ -84,11 +84,19 @@ impl<T> BackgroundJob<T> {
     }
 
     /// The most recent progress report, if one has arrived.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "first shown by the status bar during stacking")
+    )]
     pub fn progress(&self) -> Option<Progress> {
         self.progress
     }
 
     /// Asks the job to stop at its next cancellation check.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "first used by the Cancel button (task 5.2)")
+    )]
     pub fn cancel(&self) {
         self.cancel.cancel();
     }
