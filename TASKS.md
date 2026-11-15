@@ -92,7 +92,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Uses `rayon`.
   - Unit test: a sharp edge scores higher than a flat area.
   - ✔ Check: none.
-- [ ] **2.4 Accumulator (CPU)** (S)
+- [x] **2.4 Accumulator (CPU)** (S)
   - A streaming accumulator. Per pixel it keeps the weighted RGB sum, the total weight, and the index of the sharpest frame (for the depth map).
   - Unit test with tiny synthetic frames: the sharper frame wins.
   - ✔ Check: none.
