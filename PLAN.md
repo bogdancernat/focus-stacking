@@ -48,18 +48,20 @@ focus-stacking/
 ├─ crates/
 │  ├─ stack-core/            # Library. No GUI. Testable and usable from a CLI.
 │  │  └─ src/
+│  │     ├─ job/             cancel_token.rs, progress.rs, job_context.rs   ✅ foundation
+│  │     ├─ raster/          image_size.rs, linear_image.rs                 ✅ foundation
 │  │     ├─ raw/             decode.rs, thumbnail.rs
 │  │     ├─ grouping/        metadata.rs, olympus_makernote.rs, detect.rs
 │  │     ├─ gpu/             context.rs, focus_measure.rs, blend.rs, warp.rs, shaders/*.wgsl
 │  │     ├─ align/           features.rs, ransac.rs, refine.rs, transform.rs
-│  │     ├─ stack/           pipeline.rs, progress.rs
+│  │     ├─ stack/           pipeline.rs
 │  │     └─ export/          tiff.rs
 │  └─ stack-app/             # Binary. eframe GUI plus a small CLI mode.
 │     └─ src/
 │        ├─ main.rs
 │        ├─ app.rs           app state
-│        ├─ worker.rs        background job, progress channel, cancel
-│        └─ ui/              file_list.rs, preview.rs, settings.rs
+│        ├─ background_job.rs  runs work off the UI thread: progress, result, cancel   ✅ foundation
+│        └─ ui/              file_list.rs, preview.rs, settings.rs, status_bar.rs
 └─ PLAN.md
 ```
 

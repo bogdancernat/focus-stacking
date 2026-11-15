@@ -1,0 +1,7 @@
+//! In-memory image types shared by every pipeline stage.
+
+mod image_size;
+mod linear_image;
+
+pub use image_size::ImageSize;
+pub use linear_image::{LinearImage, PixelBufferLengthError};

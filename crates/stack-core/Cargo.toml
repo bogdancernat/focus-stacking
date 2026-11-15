@@ -4,6 +4,10 @@ description = "Focus stacking engine: RAW decoding, alignment, GPU stacking, exp
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
 
 [lints]
 workspace = true

@@ -9,6 +9,18 @@ Full plan, milestones and decisions: `PLAN.md`. Read the relevant section before
 - `crates/stack-app`: the eframe/egui GUI. There is one panel per file in `src/ui/`.
 - `test-images/`: real ORF files. They are git-ignored; only `.gitkeep` is committed. Do not read them in bulk.
 
+## Building blocks (reuse these, don't reinvent them)
+
+- **`stack_core::LinearImage`** is the single in-memory image format: linear RGBA `f32`, sized by `ImageSize`.
+  It deliberately has no `Clone`.
+- **`stack_core::JobContext`** is passed to every long-running core function.
+  - Call `report(Progress::new(stage, done, total))` as work advances.
+  - Call `check_cancelled()?` between frames.
+- **`BackgroundJob<T>`** (`stack-app/src/background_job.rs`) runs such a function on its own thread.
+  - The UI calls `poll()` once per frame and drops the job when it returns `Some`.
+  - A `Cancelled` error means the user stopped the job. Show it as information, not as an error.
+- **Errors in the UI** go into `StackerApp::last_error`, which the status bar displays.
+
 ## Code style
 
 Follow the `beautiful-rust:rust-best-practices` skill. The rules below are this project's specifics.
@@ -105,7 +117,10 @@ A 20 MP frame is about 320 MB, so memory discipline matters.
   No glob imports, except `use super::*` in tests.
 - **Logging:** use `tracing` only. No `println!` or `dbg!` in committed code.
 - **Iterators:** use iterator chains for short pipelines, and plain `for` loops when the body is long.
-- **Dependencies:** use the crates listed in `PLAN.md`. Ask before adding any other.
+- **Dependencies:**
+  - Use the crates listed in `PLAN.md`. Ask before adding any other.
+  - Declare each version once, in the root `[workspace.dependencies]`. Crates then use `name.workspace = true`.
+  - When `stack-core` adds `wgpu`, use the exact version eframe uses (`cargo tree -i wgpu`), so the GPU device can be shared.
 - **Lint suppression:** use `#[expect(clippy::name, reason = "...")]` on the narrowest item. Never use `#[allow]`.
 
 ## Testing policy: keep it minimal

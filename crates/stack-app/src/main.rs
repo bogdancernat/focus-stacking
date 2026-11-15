@@ -1,6 +1,11 @@
 //! Desktop entry point: sets up logging and opens the main window.
 
 mod app;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "first used by M1 folder scanning; remove then")
+)]
+mod background_job;
 mod ui;
 
 use app::StackerApp;
@@ -8,6 +13,7 @@ use eframe::egui;
 
 fn main() -> eframe::Result {
     init_logging();
+    tracing::info!("{} v{} starting", stack_core::APP_NAME, stack_core::VERSION);
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
