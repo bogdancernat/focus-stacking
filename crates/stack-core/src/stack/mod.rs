@@ -9,4 +9,5 @@ mod pipeline;
 pub use accumulator::{AccumulateError, Accumulator, StackOutput};
 pub use depth_map::DepthMap;
 pub use focus_measure::{FocusMeasure, FocusSettings};
+pub(crate) use gaussian_blur::GaussianKernel;
 pub use pipeline::{StackError, stack_frames};

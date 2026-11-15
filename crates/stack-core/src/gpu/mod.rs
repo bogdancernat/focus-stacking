@@ -1,10 +1,14 @@
 //! GPU compute with wgpu: the shared device, images in GPU memory, and the stacking shaders.
 
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod blur_pass;
 mod gpu_context;
 mod gpu_error;
 mod gpu_image;
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
 mod gpu_scalar_image;
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod image_shader;
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
 mod laplacian_pass;
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]

@@ -36,6 +36,11 @@ impl GaussianKernel {
         Self { weights }
     }
 
+    /// The `2 × radius + 1` weights, centre in the middle, for uploading to the GPU.
+    pub(crate) fn weights(&self) -> &[f32] {
+        &self.weights
+    }
+
     fn radius(&self) -> usize {
         self.weights.len() / 2
     }

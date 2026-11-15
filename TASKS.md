@@ -116,7 +116,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **3.3 Focus measure shader** (M)
   - WGSL shader for luminance + Laplacian, plus its Rust wrapper.
   - ✔ Check: none.
-- [ ] **3.4 Blur shader** (S)
+- [x] **3.4 Blur shader** (S)
   - Separable Gaussian blur in WGSL.
   - ✔ Check: none.
 - [ ] **3.5 Accumulate and finish shaders** (M)

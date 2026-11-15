@@ -1,16 +1,12 @@
 //! The GPU's first focus-measure step: luminance, then the absolute Laplacian.
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::{BufferInitDescriptor, DeviceExt};
-use wgpu::{
-    BindGroupDescriptor, BindGroupEntry, BufferUsages, CommandEncoder, ComputePassDescriptor,
-    ComputePipeline, ComputePipelineDescriptor, ShaderModuleDescriptor, ShaderSource,
-};
+use wgpu::CommandEncoder;
 
 use super::gpu_context::GpuContext;
 use super::gpu_image::GpuImage;
 use super::gpu_scalar_image::GpuScalarImage;
-use super::workgroups::workgroups_for;
+use super::image_shader::ImageShader;
 
 /// The shader, matching the CPU reference's luminance and Laplacian.
 const SHADER: &str = include_str!("shaders/laplacian.wgsl");
@@ -29,28 +25,15 @@ struct LaplacianParams {
 ///
 /// Create it once; the compiled shader is reused for every frame.
 pub(crate) struct LaplacianPass {
-    pipeline: ComputePipeline,
+    shader: ImageShader,
 }
 
 impl LaplacianPass {
     /// Compiles the shader.
     pub(crate) fn new(gpu: &GpuContext) -> Self {
-        let module = gpu.device().create_shader_module(ShaderModuleDescriptor {
-            label: Some("laplacian"),
-            source: ShaderSource::Wgsl(SHADER.into()),
-        });
-        let pipeline = gpu
-            .device()
-            .create_compute_pipeline(&ComputePipelineDescriptor {
-                label: Some("laplacian"),
-                // Derived from the shader's bindings.
-                layout: None,
-                module: &module,
-                entry_point: Some("main"),
-                compilation_options: Default::default(),
-                cache: None,
-            });
-        Self { pipeline }
+        Self {
+            shader: ImageShader::new(gpu, "laplacian", SHADER),
+        }
     }
 
     /// Records the pass into `encoder`: reads `image`, writes `sharpness`.
@@ -76,37 +59,7 @@ impl LaplacianPass {
             height: size.height,
             _padding: [0; 2],
         };
-        let params = gpu.device().create_buffer_init(&BufferInitDescriptor {
-            label: Some("laplacian params"),
-            contents: bytemuck::bytes_of(&params),
-            usage: BufferUsages::UNIFORM,
-        });
-        let bind_group = gpu.device().create_bind_group(&BindGroupDescriptor {
-            label: Some("laplacian"),
-            layout: &self.pipeline.get_bind_group_layout(0),
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: params.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: image.buffer().as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: sharpness.buffer().as_entire_binding(),
-                },
-            ],
-        });
-
-        let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-            label: Some("laplacian"),
-            timestamp_writes: None,
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &bind_group, &[]);
-        let (groups_x, groups_y) = workgroups_for(size);
-        pass.dispatch_workgroups(groups_x, groups_y, 1);
+        let buffers = [image.buffer(), sharpness.buffer()];
+        self.shader.encode(gpu, encoder, size, &params, &buffers);
     }
 }
