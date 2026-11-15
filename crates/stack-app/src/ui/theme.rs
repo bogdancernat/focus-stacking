@@ -56,6 +56,10 @@ pub const SLIDER_THUMB: Color32 = Color32::from_gray(235);
 pub const WARNING: Color32 = Color32::from_rgb(232, 168, 56);
 /// Errors in the status bar.
 pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
+/// Background of the selected library entry: a dark shade of the accent.
+pub const SELECTION_FILL: Color32 = Color32::from_rgb(38, 62, 96);
+/// Background of a library entry under the pointer.
+pub const ROW_HOVER_FILL: Color32 = Color32::from_gray(44);
 
 /// Body and button text size, in points.
 pub const BODY_SIZE: f32 = 13.0;
@@ -94,6 +98,14 @@ pub const SIDE_PANEL_WIDTH: f32 = 260.0;
 pub const SIDE_PANEL_WIDTH_RANGE: std::ops::RangeInclusive<f32> = 200.0..=420.0;
 /// Height of the filmstrip, sized for one row of thumbnails.
 pub const FILMSTRIP_HEIGHT: f32 = 112.0;
+/// Width-to-height ratio of a thumbnail slot: the 4:3 Micro Four Thirds sensor.
+pub const THUMBNAIL_ASPECT: f32 = 4.0 / 3.0;
+/// Size of the thumbnail beside each library entry.
+pub const LIBRARY_THUMBNAIL_SIZE: Vec2 = Vec2::new(48.0, 36.0);
+/// Rounding of thumbnail slots and of the highlight behind library entries.
+pub const THUMBNAIL_CORNER_RADIUS: CornerRadius = CornerRadius::same(3);
+/// Space between a library entry's contents and the edge of its highlight.
+pub const ROW_PADDING: f32 = 4.0;
 /// Height of the status bar.
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 /// Height of the inspector's Stack button.

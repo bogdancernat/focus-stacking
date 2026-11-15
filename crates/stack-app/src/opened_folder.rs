@@ -1,15 +1,13 @@
-//! The folder the user opened, and its RAW files grouped into focus stacks.
+//! The folder the user opened: its grouped RAW files, the selected stack and thumbnails.
 
-use std::borrow::Cow;
-use std::error::Error;
-use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::path::PathBuf;
 
-use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{Frame, FrameGroups, JobContext, UnreadableFile};
+use stack_core::FocusStack;
 
 use crate::background_job::BackgroundJob;
+use crate::scanned_folder::ScannedFolder;
+use crate::thumbnails::Thumbnails;
 
 /// What is known so far about the files in the opened folder.
 pub enum FolderContents {
@@ -19,27 +17,13 @@ pub enum FolderContents {
     Scanned(ScannedFolder),
 }
 
-/// The RAW files of a folder, grouped into focus stacks by their metadata.
-pub struct ScannedFolder {
-    /// Focus stacks and single images.
-    pub groups: FrameGroups,
-    /// Files whose metadata could not be read.
-    pub unreadable: Vec<UnreadableFile>,
-}
-
-impl ScannedFolder {
-    /// Whether the folder holds no RAW files at all.
-    pub fn is_empty(&self) -> bool {
-        self.groups.stacks.is_empty()
-            && self.groups.singles.is_empty()
-            && self.unreadable.is_empty()
-    }
-}
-
 /// A folder opened from the library panel.
 pub struct OpenedFolder {
     pub path: PathBuf,
     pub contents: FolderContents,
+    /// Index into the scanned stacks of the stack shown in the filmstrip.
+    pub selected_stack_index: Option<usize>,
+    pub thumbnails: Thumbnails,
 }
 
 impl OpenedFolder {
@@ -49,89 +33,59 @@ impl OpenedFolder {
 
         let folder = path.clone();
         let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
-            scan_folder(&folder, job)
+            ScannedFolder::scan(&folder, job)
         })?;
 
         Ok(Self {
             path,
             contents: FolderContents::Scanning(job),
+            selected_stack_index: None,
+            thumbnails: Thumbnails::new(),
         })
     }
 
-    /// Picks up the scan result once the background job has finished.
+    /// Picks up the scan result and finished thumbnails. Call once per frame.
     ///
-    /// Call once per frame. After an error the folder has no usable contents.
-    pub fn poll(&mut self) -> anyhow::Result<()> {
+    /// When the scan finishes, the first stack is selected. After an error the
+    /// folder has no usable contents.
+    pub fn poll(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
+        self.thumbnails.poll(egui_ctx);
+
         let FolderContents::Scanning(job) = &mut self.contents else {
             return Ok(());
         };
         let Some(result) = job.poll() else {
             return Ok(());
         };
-        self.contents = FolderContents::Scanned(result?);
+        let scanned = result?;
+        self.thumbnails
+            .request(scanned.library_entry_paths(), egui_ctx);
+        let has_stacks = !scanned.groups.stacks.is_empty();
+        self.contents = FolderContents::Scanned(scanned);
+        if has_stacks {
+            self.select_stack(0, egui_ctx);
+        }
         Ok(())
     }
-}
 
-/// Lists the folder's RAW files, reads their metadata in parallel and groups them.
-fn scan_folder(folder: &Path, job: &JobContext) -> anyhow::Result<ScannedFolder> {
-    let started = Instant::now();
-    let raw_files = stack_core::find_raw_files(folder).context("listing RAW files")?;
-    let file_count = raw_files.len();
-    tracing::info!("Found {file_count} RAW files in {:.0?}", started.elapsed());
-
-    let started = Instant::now();
-    let scan = stack_core::scan_frames(raw_files, job)?;
-    tracing::info!(
-        "Read metadata of {file_count} files in {:.0?}",
-        started.elapsed()
-    );
-
-    let scanned = ScannedFolder {
-        groups: stack_core::group_frames(scan.frames),
-        unreadable: scan.unreadable,
-    };
-    log_groups(&scanned);
-    Ok(scanned)
-}
-
-/// Logs what grouping found, so the user can paste it into a bug report.
-fn log_groups(folder: &ScannedFolder) {
-    for (index, stack) in folder.groups.stacks.iter().enumerate() {
-        let first_shot = stack.first_shot().map(|shot| shot.0);
-        tracing::info!(
-            "Stack {}: {} frames, first shot {first_shot:?}",
-            index + 1,
-            stack.frames.len()
-        );
-        log_frames(&stack.frames);
+    /// Shows the stack at `index` in the filmstrip and starts loading its thumbnails.
+    pub fn select_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
+        let FolderContents::Scanned(scanned) = &self.contents else {
+            return;
+        };
+        let Some(stack) = scanned.groups.stacks.get(index) else {
+            return;
+        };
+        let paths = stack.frames.iter().map(|frame| frame.path.as_path());
+        self.thumbnails.request(paths, egui_ctx);
+        self.selected_stack_index = Some(index);
     }
 
-    tracing::info!("{} single images", folder.groups.singles.len());
-    log_frames(&folder.groups.singles);
-
-    for file in &folder.unreadable {
-        let name = display_name(&file.path);
-        let message = error_message(&file.error);
-        tracing::warn!("{name}: cannot read metadata: {message}");
+    /// The stack shown in the filmstrip, if any.
+    pub fn selected_stack(&self) -> Option<&FocusStack> {
+        let FolderContents::Scanned(scanned) = &self.contents else {
+            return None;
+        };
+        scanned.groups.stacks.get(self.selected_stack_index?)
     }
-}
-
-fn log_frames(frames: &[Frame]) {
-    for frame in frames {
-        tracing::debug!("  {}: {:?}", display_name(&frame.path), frame.info);
-    }
-}
-
-/// An error followed by all its causes, on one line.
-pub fn error_message(error: &(dyn Error + 'static)) -> String {
-    let messages: Vec<String> = anyhow::Chain::new(error).map(ToString::to_string).collect();
-    messages.join(": ")
-}
-
-/// The last component of `path`, or the whole path for a root such as `/`.
-pub fn display_name(path: &Path) -> Cow<'_, str> {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
 }

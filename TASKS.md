@@ -53,7 +53,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **1.6 Embedded preview extraction** (S). New crate: `image` (JPEG only).
   - Read the preview JPEG embedded in the ORF maker note (preview offset and length tags) and decode it.
   - ✔ Check: none.
-- [ ] **1.7 Filmstrip** (M)
+- [x] **1.7 Filmstrip** (M)
   - Selecting a stack fills the bottom filmstrip with its frames' thumbnails, in shot order.
   - Each library entry also shows its first frame's thumbnail.
   - Thumbnails load in the background and appear as they are ready.

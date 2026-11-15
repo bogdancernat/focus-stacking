@@ -5,7 +5,8 @@ use egui::{Button, Key, KeyboardShortcut, Modifiers, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
-use crate::opened_folder::{self, FolderContents, OpenedFolder};
+use crate::display_text::display_name;
+use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::ui::library_groups;
 use crate::ui::theme;
 use crate::ui::widgets;
@@ -18,12 +19,14 @@ const OPEN_FOLDER_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::
 pub enum LibraryAction {
     /// Pick a folder and open it.
     OpenFolder,
+    /// Show the stack at this index in the filmstrip.
+    SelectStack(usize),
 }
 
 pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryAction> {
     let shortcut_pressed = ui.input_mut(|input| input.consume_shortcut(&OPEN_FOLDER_SHORTCUT));
 
-    let button_clicked = egui::Panel::left("library")
+    let panel_action = egui::Panel::left("library")
         .resizable(true)
         .default_size(theme::SIDE_PANEL_WIDTH)
         .size_range(theme::SIDE_PANEL_WIDTH_RANGE)
@@ -31,17 +34,22 @@ pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryA
         .show(ui, |ui| {
             ui.heading("Library");
             ui.add_space(theme::SECTION_GAP);
-            let clicked = open_folder_button(ui).clicked();
+            let open_clicked = open_folder_button(ui).clicked();
 
-            match folder {
+            let selected_stack = match folder {
                 Some(folder) => folder_contents(ui, folder),
-                None => no_folder_hint(ui),
-            }
-            clicked
+                None => {
+                    no_folder_hint(ui);
+                    None
+                }
+            };
+            let open_folder = open_clicked.then_some(LibraryAction::OpenFolder);
+            open_folder.or(selected_stack.map(LibraryAction::SelectStack))
         })
         .inner;
 
-    (button_clicked || shortcut_pressed).then_some(LibraryAction::OpenFolder)
+    let shortcut_action = shortcut_pressed.then_some(LibraryAction::OpenFolder);
+    shortcut_action.or(panel_action)
 }
 
 fn open_folder_button(ui: &mut egui::Ui) -> egui::Response {
@@ -59,19 +67,26 @@ fn no_folder_hint(ui: &mut egui::Ui) {
     ui.weak("None");
 }
 
-fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) {
+/// Shows the folder's groups. Returns the index of a stack the user clicked.
+fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<usize> {
     ui.add_space(theme::SECTION_GAP);
-    let name = opened_folder::display_name(&folder.path);
+    let name = display_name(&folder.path);
     ui.label(widgets::icon_and_text(icons::FOLDER, &name, theme::TEXT))
         .on_hover_text(folder.path.display().to_string());
 
     match &folder.contents {
-        FolderContents::Scanning(job) => scanning_hint(ui, job.progress()),
+        FolderContents::Scanning(job) => {
+            scanning_hint(ui, job.progress());
+            None
+        }
         FolderContents::Scanned(scanned) if scanned.is_empty() => {
             widgets::section_heading(ui, "Stacks");
             ui.weak("No .ORF files in this folder.");
+            None
         }
-        FolderContents::Scanned(scanned) => library_groups::show(ui, scanned),
+        FolderContents::Scanned(scanned) => {
+            library_groups::show(ui, scanned, &folder.thumbnails, folder.selected_stack_index)
+        }
     }
 }
 

@@ -11,6 +11,7 @@ mod library_groups;
 mod slider;
 pub mod status_bar;
 pub mod theme;
+mod thumbnail_view;
 pub mod viewer;
 mod viewer_toolbar;
 mod widgets;

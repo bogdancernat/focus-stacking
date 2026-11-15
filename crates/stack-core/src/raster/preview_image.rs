@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use image::{ImageBuffer, Rgba, imageops};
+
 use super::{ImageSize, PixelBufferLengthError};
 
 /// An 8-bit sRGB image stored as interleaved RGBA bytes, for display only.
@@ -49,6 +51,38 @@ impl PreviewImage {
     pub fn into_pixels(self) -> Vec<u8> {
         self.pixels
     }
+
+    /// Shrinks the image to fit within `max_edge` × `max_edge` pixels, keeping its aspect ratio.
+    ///
+    /// An image that already fits is returned unchanged, without copying.
+    pub fn into_thumbnail(self, max_edge: u32) -> Self {
+        let size = fitted_size(self.size, max_edge);
+        if size == self.size {
+            return self;
+        }
+        let ImageSize { width, height } = self.size;
+        let full = ImageBuffer::<Rgba<u8>, &[u8]>::from_raw(width, height, &self.pixels)
+            .expect("a PreviewImage always holds width × height × 4 bytes");
+        let small = imageops::thumbnail(&full, size.width, size.height);
+        Self {
+            size,
+            pixels: small.into_raw(),
+        }
+    }
+}
+
+/// The largest size with the aspect ratio of `size` that fits within `max_edge` × `max_edge`.
+fn fitted_size(size: ImageSize, max_edge: u32) -> ImageSize {
+    let longest = size.width.max(size.height);
+    if longest <= max_edge {
+        return size;
+    }
+    let scale = |edge: u32| {
+        let scaled = u64::from(edge) * u64::from(max_edge) / u64::from(longest);
+        // At most `max_edge`, since `edge <= longest`; at least 1 so the image never vanishes.
+        u32::try_from(scaled).unwrap_or(max_edge).max(1)
+    };
+    ImageSize::new(scale(size.width), scale(size.height))
 }
 
 // Hand-written so debug output never dumps millions of pixel values.
@@ -58,5 +92,19 @@ impl fmt::Debug for PreviewImage {
             .field("size", &self.size)
             .field("format", &"sRGB RGBA u8")
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fitted_size_keeps_aspect_ratio_and_never_upscales() {
+        let fit = |width, height| fitted_size(ImageSize::new(width, height), 256);
+        assert_eq!(fit(4000, 3000), ImageSize::new(256, 192));
+        assert_eq!(fit(3000, 4000), ImageSize::new(192, 256));
+        assert_eq!(fit(100, 50), ImageSize::new(100, 50));
+        assert_eq!(fit(9000, 1), ImageSize::new(256, 1));
     }
 }

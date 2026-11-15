@@ -2,7 +2,10 @@
 
 mod app;
 mod background_job;
+mod display_text;
 mod opened_folder;
+mod scanned_folder;
+mod thumbnails;
 mod ui;
 
 use app::StackerApp;

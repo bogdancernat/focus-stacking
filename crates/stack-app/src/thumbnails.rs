@@ -1,0 +1,122 @@
+//! Thumbnails of RAW files, made from their embedded previews on rayon's thread pool.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+
+use eframe::egui;
+use egui::{ColorImage, TextureHandle, TextureOptions};
+use stack_core::{CancelToken, PreviewError, PreviewImage};
+
+use crate::display_text::{display_name, error_message};
+
+/// Longest edge of a thumbnail, in pixels: sharp in the filmstrip on a 2× display.
+const THUMBNAIL_EDGE: u32 = 256;
+
+/// A thumbnail made on a worker thread, on its way to the UI thread.
+struct LoadedThumbnail {
+    path: PathBuf,
+    result: Result<PreviewImage, PreviewError>,
+}
+
+/// The state of one file's thumbnail.
+pub enum Thumbnail {
+    /// A worker is still decoding it.
+    Loading,
+    /// Uploaded to the GPU and ready to draw.
+    Ready(TextureHandle),
+    /// The embedded preview could not be read; the reason was logged.
+    Failed,
+}
+
+/// The thumbnails of one folder's files, loaded in the background on request.
+///
+/// Dropping it skips the loads that have not started yet.
+pub struct Thumbnails {
+    thumbnails: HashMap<PathBuf, Thumbnail>,
+    sender: Sender<LoadedThumbnail>,
+    receiver: Receiver<LoadedThumbnail>,
+    cancel: CancelToken,
+}
+
+impl Thumbnails {
+    pub fn new() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self {
+            thumbnails: HashMap::new(),
+            sender,
+            receiver,
+            cancel: CancelToken::new(),
+        }
+    }
+
+    /// Starts loading the thumbnails of `paths` that were not requested before.
+    ///
+    /// They load in request order, so request the most visible ones first.
+    pub fn request<'a>(
+        &mut self,
+        paths: impl IntoIterator<Item = &'a Path>,
+        egui_ctx: &egui::Context,
+    ) {
+        for path in paths {
+            if self.thumbnails.contains_key(path) {
+                continue;
+            }
+            self.thumbnails.insert(path.to_owned(), Thumbnail::Loading);
+            self.spawn_load(path.to_owned(), egui_ctx.clone());
+        }
+    }
+
+    /// Uploads the thumbnails that finished loading. Call once per frame.
+    pub fn poll(&mut self, egui_ctx: &egui::Context) {
+        for loaded in self.receiver.try_iter() {
+            let name = display_name(&loaded.path);
+            let thumbnail = match loaded.result {
+                Ok(preview) => Thumbnail::Ready(upload(egui_ctx, &name, &preview)),
+                Err(error) => {
+                    let message = error_message(&error);
+                    tracing::warn!("{name}: cannot make thumbnail: {message}");
+                    Thumbnail::Failed
+                }
+            };
+            self.thumbnails.insert(loaded.path, thumbnail);
+        }
+    }
+
+    /// The thumbnail of `path`, or `None` if it was never requested.
+    pub fn get(&self, path: &Path) -> Option<&Thumbnail> {
+        self.thumbnails.get(path)
+    }
+
+    fn spawn_load(&self, path: PathBuf, egui_ctx: egui::Context) {
+        let sender = self.sender.clone();
+        let cancel = self.cancel.clone();
+        rayon::spawn(move || {
+            if cancel.is_cancelled() {
+                return;
+            }
+            let result = stack_core::read_embedded_preview(&path)
+                .map(|preview| preview.into_thumbnail(THUMBNAIL_EDGE));
+            // A send error means the folder was closed meanwhile, so nobody needs it.
+            let _ = sender.send(LoadedThumbnail { path, result });
+            egui_ctx.request_repaint();
+        });
+    }
+}
+
+impl Drop for Thumbnails {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
+fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> TextureHandle {
+    let size = preview.size();
+    let pixel_size = [to_usize(size.width), to_usize(size.height)];
+    let image = ColorImage::from_rgba_unmultiplied(pixel_size, preview.pixels());
+    egui_ctx.load_texture(name, image, TextureOptions::LINEAR)
+}
+
+fn to_usize(value: u32) -> usize {
+    usize::try_from(value).expect("u32 always fits in usize on 64-bit targets")
+}

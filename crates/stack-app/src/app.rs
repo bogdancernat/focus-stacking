@@ -32,11 +32,11 @@ impl StackerApp {
         }
     }
 
-    fn poll_folder_scan(&mut self) {
+    fn poll_folder(&mut self, egui_ctx: &egui::Context) {
         let Some(folder) = &mut self.folder else {
             return;
         };
-        if let Err(error) = folder.poll() {
+        if let Err(error) = folder.poll(egui_ctx) {
             self.folder = None;
             self.show_error(&error);
         }
@@ -71,16 +71,21 @@ impl StackerApp {
 
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.poll_folder_scan();
+        self.poll_folder(ui.ctx());
 
         ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
-        ui::filmstrip::show(ui);
+        ui::filmstrip::show(ui, self.folder.as_ref());
         let library_action = ui::library::show(ui, self.folder.as_ref());
         ui::inspector::show(ui);
         ui::viewer::show(ui);
 
         match library_action {
             Some(LibraryAction::OpenFolder) => self.pick_and_open_folder(ui.ctx()),
+            Some(LibraryAction::SelectStack(index)) => {
+                if let Some(folder) = &mut self.folder {
+                    folder.select_stack(index, ui.ctx());
+                }
+            }
             None => {}
         }
     }
