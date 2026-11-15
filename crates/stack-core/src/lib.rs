@@ -14,7 +14,7 @@ mod raw;
 mod stack;
 mod tiff_tags;
 
-pub use export::{TiffExportError, write_tiff};
+pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
 pub use grouping::{
     CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, FocusStack, Frame, FrameGroups,
     FrameScan, ShotNumber, UnreadableFile, group_frames, read_capture_info, scan_frames,

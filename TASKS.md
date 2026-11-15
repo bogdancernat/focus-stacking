@@ -100,7 +100,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Loop: decode → measure → accumulate, reporting progress through `JobContext` and checking for cancellation.
   - New command: `stack-cli stack <folder> --stack 1 --out result.tif`.
   - ✔ Check: stack A's result is sharp front to back. Timing appears in the log.
-- [ ] **2.6 Depth map export** (S)
+- [x] **2.6 Depth map export** (S)
   - The `--depth depth.png` option saves the sharpest-frame map as grayscale, for debugging.
   - ✔ Check: the depth map shows a smooth front-to-back gradient.
 

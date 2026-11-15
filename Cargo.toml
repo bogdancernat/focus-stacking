@@ -17,7 +17,7 @@ eframe = { version = "0.37", default-features = false, features = ["wgpu", "defa
 # 0.14 is built against egui 0.36. We only use its icon constants and font bytes,
 # so the duplicate egui never reaches our UI types. Bump once a 0.37 release ships.
 egui-phosphor = "0.14"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 rayon = "1"
 rawler = "0.8"
 rfd = "0.18"

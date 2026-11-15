@@ -19,6 +19,9 @@ pub struct StackArgs {
     /// The 16-bit TIFF file to write. An existing file is replaced.
     #[arg(long)]
     out: PathBuf,
+    /// Also save which frame was sharpest at each pixel as a grayscale PNG, nearest white.
+    #[arg(long)]
+    depth: Option<PathBuf>,
     /// Blur of the sharpness map, in pixels. 0 turns it off.
     #[arg(long, default_value_t = FocusSettings::default().blur_sigma)]
     blur: f32,
@@ -38,7 +41,12 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
 
     let output = stack_core::stack_frames(&stack, &settings, &JobContext::detached())?;
     stack_core::write_tiff(&output.image, &args.out)
-        .with_context(|| format!("cannot save {}", args.out.display()))
+        .with_context(|| format!("cannot save {}", args.out.display()))?;
+    if let Some(depth_path) = &args.depth {
+        stack_core::write_depth_png(&output.depth, depth_path)
+            .with_context(|| format!("cannot save {}", depth_path.display()))?;
+    }
+    Ok(())
 }
 
 /// Scans the folder and takes out stack number `args.stack`.
