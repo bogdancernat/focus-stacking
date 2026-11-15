@@ -24,7 +24,7 @@ All are well-known, actively maintained crates.
 | Need | Crate | Why |
 |---|---|---|
 | GUI | `eframe` / `egui` (wgpu backend) | The simplest mature Rust GUI. It renders through Metal on macOS. |
-| Icons and font | `egui-phosphor`, Inter font (embedded) | A consistent icon set and a clean, readable UI font. Inter uses the free OFL license. |
+| Icons and font | `egui-phosphor`, Geist font (embedded) | A consistent icon set and a clean, readable UI font. Geist, by Vercel, uses the free OFL license. |
 | GPU compute | `wgpu` + WGSL shaders | Metal backend. The device can be shared with egui, so results display without a CPU round-trip. |
 | RAW decoding | `rawler` (from the dnglab project) | Pure Rust. Supports Olympus ORF, including the E-M1 III. Handles demosaic, white balance and color matrix. |
 | Images / export | `image`, `tiff` | Standard. 16-bit TIFF output. |
@@ -204,7 +204,7 @@ Everything is on one screen, like Helicon Focus:
 
 - **Dark neutral gray theme**, standard for photo editors. Gray has no color cast, so it doesn't distort how you judge color and brightness.
 - **One accent color**, used for selection, the primary button and progress.
-- **Font:** Inter (OFL license), embedded in the app.
+- **Font:** Geist by Vercel (OFL license), embedded in the app as one variable font.
 - **Icons:** Phosphor, via `egui-phosphor`.
 - All colors and spacing are named constants in a single file, `ui/theme.rs`.
 

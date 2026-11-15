@@ -13,9 +13,9 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M1 — Open a folder, group stacks, preview
 
-- [ ] **1.0 Theme and layout** (M). New crate: `egui-phosphor`. New asset: the Inter font (OFL license).
+- [x] **1.0 Theme and layout** (M). New crate: `egui-phosphor`. New asset: the Geist font by Vercel (OFL license).
   - A dark neutral theme with one accent color, defined in `ui/theme.rs`.
-  - Inter as the UI font, Phosphor for icons.
+  - Geist as the UI font, Phosphor for icons.
   - The layout from `PLAN.md` §7, all as placeholders for now:
     - library,
     - viewer with its toolbar,

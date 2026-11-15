@@ -15,6 +15,8 @@ pub struct StackerApp {
 
 impl StackerApp {
     pub fn new(creation_context: &eframe::CreationContext<'_>) -> Self {
+        ui::theme::apply(&creation_context.egui_ctx);
+
         let gpu_name = describe_gpu(creation_context);
         tracing::info!("Using GPU: {gpu_name}");
 
@@ -28,9 +30,10 @@ impl StackerApp {
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
-        ui::file_list::show(ui);
-        ui::settings::show(ui);
-        ui::preview::show(ui);
+        ui::filmstrip::show(ui);
+        ui::library::show(ui);
+        ui::inspector::show(ui);
+        ui::viewer::show(ui);
     }
 }
 

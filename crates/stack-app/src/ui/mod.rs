@@ -1,9 +1,15 @@
 //! UI panels. Each panel lives in its own file and exposes a `show` function.
 //!
-//! Panels are added in order: edge panels first, the central preview last,
+//! Panels are added in order: edge panels first, the central viewer last,
 //! because the central panel takes whatever space is left.
 
-pub mod file_list;
-pub mod preview;
-pub mod settings;
+pub mod filmstrip;
+mod fonts;
+pub mod inspector;
+pub mod library;
+mod slider;
 pub mod status_bar;
+pub mod theme;
+pub mod viewer;
+mod viewer_toolbar;
+mod widgets;
