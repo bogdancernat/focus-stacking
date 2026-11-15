@@ -1,0 +1,6 @@
+/target
+.DS_Store
+
+# Test RAW files are large and personal: keep the folder, ignore its contents.
+/test-images/*
+!/test-images/.gitkeep
