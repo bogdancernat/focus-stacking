@@ -48,6 +48,17 @@ impl Homography {
         }
     }
 
+    /// The same transform in coordinates multiplied by `factor`, e.g. from a half-size
+    /// image (`factor` 2) to full size: `D·H·D⁻¹` with `D = diag(factor, factor, 1)`.
+    pub(crate) fn rescaled(&self, factor: f64) -> Self {
+        let mut matrix = self.matrix;
+        matrix[(0, 2)] *= factor;
+        matrix[(1, 2)] *= factor;
+        matrix[(2, 0)] /= factor;
+        matrix[(2, 1)] /= factor;
+        Self { matrix }
+    }
+
     /// The transform that undoes this one, or `None` if the matrix is singular.
     pub fn inverse(&self) -> Option<Self> {
         let matrix = self.matrix.try_inverse()?;

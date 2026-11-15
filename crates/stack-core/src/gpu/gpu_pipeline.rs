@@ -3,13 +3,13 @@
 
 use std::time::{Duration, Instant};
 
-use nalgebra::Point2;
+use nalgebra::{Point2, Vector2};
 use wgpu::PollType;
 
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::gpu_stacker::GpuStacker;
-use crate::align::{Alignment, Similarity, StackAligner, middle_out_order};
+use crate::align::{Alignment, Motion, StackAligner, middle_out_order};
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
 use crate::raster::{ImageSize, LinearImage, PreviewImage};
@@ -165,23 +165,28 @@ pub fn stack_frames_on_gpu(
 
 /// The alignment part of a frame's log line: how long it took, and how the frame
 /// sits relative to the reference. Empty when not aligning.
-fn describe_alignment(
-    reference_to_frame: Option<Similarity>,
-    size: ImageSize,
-    started: Instant,
-) -> String {
-    let Some(transform) = reference_to_frame else {
+fn describe_alignment(motion: Option<Motion>, size: ImageSize, started: Instant) -> String {
+    let Some(motion) = motion else {
         return String::new();
     };
     let took = started.elapsed();
     // Reported at the image centre: the shift there doesn't depend on the scale.
     let centre = Point2::new(f64::from(size.width) / 2.0, f64::from(size.height) / 2.0);
-    let moved = transform.apply(centre) - centre;
+    let moved = motion
+        .to_homography()
+        .apply(centre)
+        // A centre mapped to infinity shows as NaN; the warp then shows black.
+        .map_or(Vector2::repeat(f64::NAN), |point| point - centre);
+    let shape = match motion {
+        Motion::Similarity(similarity) => format!(
+            "scale {:.4}, rotation {:.3}°",
+            similarity.scale(),
+            similarity.angle().to_degrees()
+        ),
+        Motion::Homography(_) => "tilted, homography".to_owned(),
+    };
     format!(
-        ", aligned in {took:.0?} (scale {:.4}, rotation {:.3}°, centre shift {:.1}, {:.1} px)",
-        transform.scale(),
-        transform.angle().to_degrees(),
-        moved.x,
-        moved.y
+        ", aligned in {took:.0?} ({shape}, centre shift {:.1}, {:.1} px)",
+        moved.x, moved.y
     )
 }

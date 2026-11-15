@@ -1,8 +1,14 @@
-//! The running sums one ECC iteration needs, gathered in a single pass over the pixels.
+//! The running sums one ECC iteration needs, gathered in a single pass over the
+//! pixels, and the parameter update they give.
+//!
+//! The update follows OpenCV's `findTransformECC`. `N` is the number of warp
+//! parameters: 4 for a similarity, 8 for a homography.
 
 use std::ops::Add;
 
-use nalgebra::{Matrix4, Vector4};
+use nalgebra::{SMatrix, SVector};
+
+use super::align_error::AlignError;
 
 /// Sums over the pixels where the warped frame is valid.
 ///
@@ -10,16 +16,16 @@ use nalgebra::{Matrix4, Vector4};
 /// So the raw sums are kept, and [`EccSums::zero_mean`] subtracts the means after,
 /// using `Σ(x − x̄)(y − ȳ) = Σxy − n·x̄·ȳ`.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct EccSums {
+pub(crate) struct EccSums<const N: usize> {
     count: f64,
     /// Σ g, where `g` is a pixel's Jacobian row (frame gradient × warp derivative).
-    jacobian: Vector4<f64>,
+    jacobian: SVector<f64, N>,
     /// Σ g·t, with `t` the reference value.
-    jacobian_reference: Vector4<f64>,
+    jacobian_reference: SVector<f64, N>,
     /// Σ g·i, with `i` the warped frame value.
-    jacobian_frame: Vector4<f64>,
+    jacobian_frame: SVector<f64, N>,
     /// Σ g·gᵀ.
-    hessian: Matrix4<f64>,
+    hessian: SMatrix<f64, N, N>,
     reference: f64,
     frame: f64,
     frame_squared: f64,
@@ -28,28 +34,28 @@ pub(crate) struct EccSums {
 
 /// The zero-mean quantities of one ECC iteration.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct ZeroMeanSums {
+struct ZeroMeanSums<const N: usize> {
     /// Σ g·gᵀ.
-    pub(crate) hessian: Matrix4<f64>,
+    hessian: SMatrix<f64, N, N>,
     /// Σ g·(t − t̄).
-    pub(crate) jacobian_reference: Vector4<f64>,
+    jacobian_reference: SVector<f64, N>,
     /// Σ g·(i − ī).
-    pub(crate) jacobian_frame: Vector4<f64>,
+    jacobian_frame: SVector<f64, N>,
     /// Σ (i − ī)².
-    pub(crate) frame_squared: f64,
+    frame_squared: f64,
     /// Σ (t − t̄)·(i − ī).
-    pub(crate) reference_frame: f64,
+    reference_frame: f64,
 }
 
-impl EccSums {
+impl<const N: usize> EccSums<N> {
     /// Sums over no pixels.
     pub(crate) fn zero() -> Self {
         Self {
             count: 0.0,
-            jacobian: Vector4::zeros(),
-            jacobian_reference: Vector4::zeros(),
-            jacobian_frame: Vector4::zeros(),
-            hessian: Matrix4::zeros(),
+            jacobian: SVector::zeros(),
+            jacobian_reference: SVector::zeros(),
+            jacobian_frame: SVector::zeros(),
+            hessian: SMatrix::zeros(),
             reference: 0.0,
             frame: 0.0,
             frame_squared: 0.0,
@@ -58,7 +64,7 @@ impl EccSums {
     }
 
     /// Adds one valid pixel: its Jacobian row, reference value and warped frame value.
-    pub(crate) fn add_pixel(&mut self, jacobian: Vector4<f64>, reference: f64, frame: f64) {
+    pub(crate) fn add_pixel(&mut self, jacobian: SVector<f64, N>, reference: f64, frame: f64) {
         self.count += 1.0;
         self.jacobian += jacobian;
         self.jacobian_reference += jacobian * reference;
@@ -75,8 +81,30 @@ impl EccSums {
         self.count
     }
 
+    /// The ECC parameter update these sums give, found at pyramid `level`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AlignError::Featureless`] when the pixels can't pin the parameters
+    /// down, and [`AlignError::Uncorrelated`] when a step would lower the correlation.
+    pub(crate) fn step(&self, level: usize) -> Result<SVector<f64, N>, AlignError> {
+        let sums = self.zero_mean();
+        let Some(hessian_inverse) = sums.hessian.try_inverse() else {
+            return Err(AlignError::Featureless { level });
+        };
+        let projected_frame = hessian_inverse * sums.jacobian_frame;
+        let numerator = sums.frame_squared - sums.jacobian_frame.dot(&projected_frame);
+        let denominator = sums.reference_frame - sums.jacobian_reference.dot(&projected_frame);
+        // A step would lower the correlation, so the frames don't match.
+        if denominator.is_nan() || denominator <= 0.0 {
+            return Err(AlignError::Uncorrelated { level });
+        }
+        let lambda = numerator / denominator;
+        Ok(hessian_inverse * (sums.jacobian_reference * lambda - sums.jacobian_frame))
+    }
+
     /// Subtracts the means, giving the quantities of the ECC update.
-    pub(crate) fn zero_mean(&self) -> ZeroMeanSums {
+    fn zero_mean(&self) -> ZeroMeanSums<N> {
         let count = self.count.max(1.0);
         let mean_reference = self.reference / count;
         let mean_frame = self.frame / count;
@@ -90,7 +118,7 @@ impl EccSums {
     }
 }
 
-impl Add for EccSums {
+impl<const N: usize> Add for EccSums<N> {
     type Output = Self;
 
     fn add(self, other: Self) -> Self {

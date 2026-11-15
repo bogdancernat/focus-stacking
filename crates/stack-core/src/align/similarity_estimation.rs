@@ -12,7 +12,7 @@ use rayon::iter::{IndexedParallelIterator, ParallelIterator};
 use rayon::slice::ParallelSlice;
 
 use super::align_error::AlignError;
-use super::ecc_sums::{EccSums, ZeroMeanSums};
+use super::ecc_sums::EccSums;
 use super::gray_image::GrayImage;
 use super::gray_pyramid::GrayPyramid;
 use super::similarity::Similarity;
@@ -99,7 +99,7 @@ fn refine_level(
         if sums.count() < MIN_OVERLAP * pixel_count {
             return Err(AlignError::NoOverlap { level });
         }
-        let step = ecc_step(&sums.zero_mean(), level)?;
+        let step = sums.step(level)?;
         params += step;
 
         let scale = params[0].hypot(params[1]);
@@ -123,7 +123,7 @@ fn gather_sums(
     (gradient_x, gradient_y): &(GrayImage, GrayImage),
     params: &CentredParams,
     centre: Vector2<f64>,
-) -> EccSums {
+) -> EccSums<4> {
     let width = reference.size().row_len();
     if width == 0 {
         return EccSums::zero();
@@ -152,22 +152,6 @@ fn gather_sums(
             sums
         })
         .reduce(EccSums::zero, |left, right| left + right)
-}
-
-/// The ECC parameter update for one iteration's sums.
-fn ecc_step(sums: &ZeroMeanSums, level: usize) -> Result<CentredParams, AlignError> {
-    let Some(hessian_inverse) = sums.hessian.try_inverse() else {
-        return Err(AlignError::Featureless { level });
-    };
-    let projected_frame = hessian_inverse * sums.jacobian_frame;
-    let numerator = sums.frame_squared - sums.jacobian_frame.dot(&projected_frame);
-    let denominator = sums.reference_frame - sums.jacobian_reference.dot(&projected_frame);
-    // A step would lower the correlation, so the frames don't match.
-    if denominator.is_nan() || denominator <= 0.0 {
-        return Err(AlignError::Uncorrelated { level });
-    }
-    let lambda = numerator / denominator;
-    Ok(hessian_inverse * (sums.jacobian_reference * lambda - sums.jacobian_frame))
 }
 
 /// `M·p + t` as `M·(p − c) + shift + c`: `shift = t + M·c − c`.

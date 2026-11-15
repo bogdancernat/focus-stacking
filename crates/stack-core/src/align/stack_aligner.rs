@@ -4,6 +4,7 @@ use super::common_area::CommonArea;
 use super::gray_image::GrayImage;
 use super::gray_pyramid::GrayPyramid;
 use super::middle_out::toward_reference;
+use super::motion::{Motion, estimate_motion};
 use super::similarity::Similarity;
 use super::similarity_estimation::estimate_similarity;
 use crate::raster::{LinearImage, PixelRect};
@@ -22,7 +23,7 @@ struct AlignedFrame {
     index: usize,
     pyramid: GrayPyramid,
     /// Maps reference points onto this frame's, in alignment-size coordinates.
-    reference_to_frame: Similarity,
+    reference_to_frame: Motion,
 }
 
 /// Aligns a stack's frames to its reference frame, one frame at a time, and tracks
@@ -55,18 +56,18 @@ impl StackAligner {
         }
     }
 
-    /// The transform that maps the reference's pixel grid onto frame `index`, in
-    /// full-size coordinates, as the warp needs it. The identity for the reference.
+    /// How frame `index` sits relative to the reference, in full-size coordinates:
+    /// a similarity for a tripod, a homography for a clear tilt. None for the reference.
     ///
     /// When a fit fails, e.g. on a featureless frame, this keeps the best guess so far
     /// and logs a warning, so one hard frame doesn't stop the stack.
-    pub(crate) fn align(&mut self, index: usize, image: &LinearImage) -> Similarity {
+    pub(crate) fn align(&mut self, index: usize, image: &LinearImage) -> Motion {
         if index == self.reference_index {
-            return Similarity::IDENTITY;
+            return Motion::NONE;
         }
         let (pyramid, _) = alignment_pyramid(image);
         let guess = self.chained_guess(index, &pyramid);
-        let reference_to_frame = estimate_similarity(&self.reference, &pyramid, &guess)
+        let reference_to_frame = estimate_motion(&self.reference, &pyramid, &guess)
             .unwrap_or_else(|error| {
                 tracing::warn!(
                     "frame {}: cannot refine against the reference ({error}), keeping the chained estimate",
@@ -80,7 +81,7 @@ impl StackAligner {
             reference_to_frame,
         });
         let full_size = reference_to_frame.rescaled(self.downscale);
-        self.common_area.include(&full_size);
+        self.common_area.include(&full_size.to_homography());
         full_size
     }
 
@@ -90,15 +91,15 @@ impl StackAligner {
     }
 
     /// The neighbour's transform, followed by the step from the neighbour to this frame.
-    fn chained_guess(&self, index: usize, pyramid: &GrayPyramid) -> Similarity {
+    fn chained_guess(&self, index: usize, pyramid: &GrayPyramid) -> Motion {
         let neighbour = toward_reference(index, self.reference_index);
         let Some(previous) = self
             .previous
             .as_ref()
             .filter(|previous| Some(previous.index) == neighbour)
         else {
-            // The neighbour is the reference itself, whose transform is the identity.
-            return Similarity::IDENTITY;
+            // The neighbour is the reference itself, which doesn't move.
+            return Motion::NONE;
         };
         match estimate_similarity(&previous.pyramid, pyramid, &Similarity::IDENTITY) {
             Ok(step) => previous.reference_to_frame.then(&step),

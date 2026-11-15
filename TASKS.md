@@ -198,7 +198,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Robust homography fit using `nalgebra`.
   - Unit test: a synthetic point set with outliers.
   - ✔ Check: none.
-- [ ] **4.8 Homography refinement** (M)
+- [x] **4.8 Homography refinement** (M)
   - ECC refinement for homographies.
   - Choose automatically between similarity (tripod) and homography (handheld).
   - ✔ Check: none.

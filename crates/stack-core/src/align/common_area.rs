@@ -2,7 +2,7 @@
 
 use nalgebra::Point2;
 
-use super::similarity::Similarity;
+use super::homography::Homography;
 use crate::raster::{ImageSize, PixelRect};
 
 /// Pixels this close outside a frame still count as covered. The warp repeats the
@@ -39,19 +39,23 @@ impl CommonArea {
     /// the frame, which has the reference's size.
     ///
     /// Keeps a rectangle inside the frame's outline as the reference sees it: exact
-    /// for shifts and scales, slightly cautious for the small rotations of a tripod.
-    pub(crate) fn include(&mut self, reference_to_frame: &Similarity) {
-        let Some(frame_to_reference) = reference_to_frame.inverse() else {
-            // A zero scale squeezes the frame into a point, which covers no pixel.
+    /// for shifts and scales, slightly cautious for small rotations and tilts.
+    pub(crate) fn include(&mut self, reference_to_frame: &Homography) {
+        let (last_x, last_y) = last_centres(self.size);
+        let corners = reference_to_frame.inverse().and_then(|frame_to_reference| {
+            let corner = |x, y| frame_to_reference.apply(Point2::new(x, y));
+            Some([
+                corner(0.5, 0.5)?,
+                corner(last_x, 0.5)?,
+                corner(0.5, last_y)?,
+                corner(last_x, last_y)?,
+            ])
+        });
+        let Some([top_left, top_right, bottom_left, bottom_right]) = corners else {
+            // The frame maps to a point or to infinity, so it covers no pixel.
             self.right = f64::NEG_INFINITY;
             return;
         };
-        let (last_x, last_y) = last_centres(self.size);
-        let corner = |x, y| frame_to_reference.apply(Point2::new(x, y));
-        let top_left = corner(0.5, 0.5);
-        let top_right = corner(last_x, 0.5);
-        let bottom_left = corner(0.5, last_y);
-        let bottom_right = corner(last_x, last_y);
 
         self.left = self.left.max(top_left.x).max(bottom_left.x);
         self.right = self.right.min(top_right.x).min(bottom_right.x);
@@ -92,13 +96,14 @@ mod tests {
     use nalgebra::Vector2;
 
     use super::*;
+    use crate::align::similarity::Similarity;
 
     const SIZE: ImageSize = ImageSize::new(100, 80);
 
     fn area_of(transforms: &[Similarity]) -> Option<PixelRect> {
         let mut area = CommonArea::new(SIZE);
         for transform in transforms {
-            area.include(transform);
+            area.include(&transform.to_homography());
         }
         area.pixels()
     }
