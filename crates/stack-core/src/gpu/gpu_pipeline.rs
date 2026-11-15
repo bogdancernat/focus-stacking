@@ -13,7 +13,7 @@ use crate::align::{Alignment, Similarity, StackAligner, middle_out_order};
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
 use crate::raster::{ImageSize, LinearImage};
-use crate::stack::{DecodeQueue, DecodedFrame, FocusSettings, StackError, StackOutput};
+use crate::stack::{DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings};
 
 /// What stacking keeps from the first frame on.
 struct Stacking {
@@ -28,15 +28,14 @@ impl Stacking {
         gpu: &GpuContext,
         index: usize,
         image: &LinearImage,
-        settings: &FocusSettings,
-        alignment: Alignment,
+        settings: &StackSettings,
     ) -> Result<Self, GpuError> {
-        let aligner = match alignment {
+        let aligner = match settings.alignment {
             Alignment::Off => None,
             Alignment::Similarity => Some(StackAligner::new(index, image)),
         };
         Ok(Self {
-            stacker: GpuStacker::new(gpu, image.size(), settings)?,
+            stacker: GpuStacker::new(gpu, image.size(), &settings.focus)?,
             aligner,
         })
     }
@@ -59,7 +58,7 @@ impl Stacking {
 }
 
 /// Stacks the frames of `stack` on the GPU, one at a time, aligning them first
-/// unless `alignment` is [`Alignment::Off`].
+/// unless the settings' alignment is [`Alignment::Off`].
 ///
 /// The middle frame is the reference; frames are processed from it outward, so each
 /// one's neighbour toward the reference was aligned before it. When aligning, the
@@ -76,8 +75,7 @@ impl Stacking {
 pub fn stack_frames_on_gpu(
     gpu: &GpuContext,
     stack: &FocusStack,
-    settings: &FocusSettings,
-    alignment: Alignment,
+    settings: &StackSettings,
     job: &JobContext,
 ) -> Result<StackOutput, StackError> {
     let started = Instant::now();
@@ -102,7 +100,7 @@ pub fn stack_frames_on_gpu(
 
         let stacking = match &mut stacking {
             Some(stacking) => stacking,
-            None => stacking.insert(Stacking::new(gpu, index, &image, settings, alignment)?),
+            None => stacking.insert(Stacking::new(gpu, index, &image, settings)?),
         };
         let align_started = Instant::now();
         let reference_to_frame = stacking

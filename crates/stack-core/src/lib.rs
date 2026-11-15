@@ -33,7 +33,7 @@ pub use raw::{
 };
 pub use stack::{
     AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, StackError, StackOutput,
-    stack_frames,
+    StackSettings, stack_frames,
 };
 pub use tiff_tags::{FieldType, TiffError};
 

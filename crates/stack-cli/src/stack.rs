@@ -5,7 +5,9 @@ use std::path::PathBuf;
 
 use anyhow::Context as _;
 use clap::Args;
-use stack_core::{Alignment, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput};
+use stack_core::{
+    Alignment, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput, StackSettings,
+};
 
 use crate::scanned_folder::ScannedFolder;
 
@@ -76,7 +78,11 @@ fn stack_on_chosen_device(
         } else {
             Alignment::Similarity
         };
-        stack_core::stack_frames_on_gpu(&gpu, stack, settings, alignment, &job)?
+        let settings = StackSettings {
+            alignment,
+            focus: *settings,
+        };
+        stack_core::stack_frames_on_gpu(&gpu, stack, &settings, &job)?
     };
     Ok(output)
 }

@@ -1,18 +1,26 @@
 //! Right panel: stack settings, output settings and the Stack button.
-//!
-//! Placeholder for now: the controls are disabled until M5 wires them to
-//! the stacking pipeline.
+
+use std::ops::RangeInclusive;
 
 use eframe::egui;
 use egui::{Align, Checkbox, Layout};
 use egui_phosphor::regular as icons;
+use stack_core::{Alignment, StackSettings};
 
 use crate::selection::Selection;
 use crate::ui::slider::Slider;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub fn show(ui: &mut egui::Ui, selection: Option<Selection>) {
+/// Blur of the sharpness map, in pixels (the Gaussian's sigma). 0 turns it off;
+/// past 10, transitions between frames turn soft.
+const BLUR_RANGE: RangeInclusive<f32> = 0.0..=10.0;
+
+/// The blur slider snaps to steps this large, in pixels.
+const BLUR_STEP: f32 = 0.5;
+
+/// Shows the panel, editing `settings` in place.
+pub fn show(ui: &mut egui::Ui, selection: Option<Selection>, settings: &mut StackSettings) {
     egui::Panel::right("inspector")
         .resizable(true)
         .default_size(theme::SIDE_PANEL_WIDTH)
@@ -20,7 +28,7 @@ pub fn show(ui: &mut egui::Ui, selection: Option<Selection>) {
         .frame(theme::panel_frame())
         .show(ui, |ui| {
             ui.heading("Inspector");
-            stack_settings(ui);
+            stack_settings(ui, settings);
             output_settings(ui);
 
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
@@ -29,17 +37,35 @@ pub fn show(ui: &mut egui::Ui, selection: Option<Selection>) {
         });
 }
 
-fn stack_settings(ui: &mut egui::Ui) {
+fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
     widgets::section_heading(ui, "Stack");
 
-    // Stand-in values until the settings exist (task 5.1).
-    let mut align = true;
-    let mut blur_radius = 3;
-    ui.add_enabled_ui(false, |ui| {
-        ui.add(Checkbox::new(&mut align, "Align frames"));
-        labeled_value(ui, "Blur radius", &blur_radius.to_string());
-        ui.add(Slider::new(&mut blur_radius, 1..=10));
-    });
+    let mut align = settings.alignment != Alignment::Off;
+    let align_hint = "Corrects focus breathing and small camera movement. \
+        The result is cropped to the area every frame covers.";
+    if ui
+        .add(Checkbox::new(&mut align, "Align frames"))
+        .on_hover_text(align_hint)
+        .changed()
+    {
+        settings.alignment = if align {
+            Alignment::Similarity
+        } else {
+            Alignment::Off
+        };
+    }
+
+    let blur = &mut settings.focus.blur_sigma;
+    labeled_value(ui, "Blur", &format!("{blur:.1} px"));
+    let blur_hint = "How far sharpness spreads to neighbouring pixels. \
+        More gives smoother transitions between frames, less keeps finer detail.";
+    if ui
+        .add(Slider::new(blur, BLUR_RANGE))
+        .on_hover_text(blur_hint)
+        .changed()
+    {
+        *blur = (*blur / BLUR_STEP).round() * BLUR_STEP;
+    }
 }
 
 /// A label on the left with its current value on the right, above a slider.

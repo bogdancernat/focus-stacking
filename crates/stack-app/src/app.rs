@@ -1,6 +1,7 @@
 //! Top-level application state and the per-frame UI entry point.
 
 use eframe::egui;
+use stack_core::StackSettings;
 
 use crate::opened_folder::OpenedFolder;
 use crate::ui;
@@ -16,6 +17,8 @@ pub struct StackerApp {
     last_error: Option<String>,
     /// The folder shown in the library, once the user has opened one.
     folder: Option<OpenedFolder>,
+    /// The settings in the inspector, used for the next stack.
+    settings: StackSettings,
 }
 
 impl StackerApp {
@@ -29,6 +32,7 @@ impl StackerApp {
             gpu_name,
             last_error: None,
             folder: None,
+            settings: StackSettings::default(),
         }
     }
 
@@ -92,7 +96,7 @@ impl eframe::App for StackerApp {
         ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
         let picked_frame = ui::filmstrip::show(ui, self.folder.as_ref());
         let library_action = ui::library::show(ui, self.folder.as_ref());
-        ui::inspector::show(ui, selection);
+        ui::inspector::show(ui, selection, &mut self.settings);
         ui::viewer::show(ui, self.folder.as_ref());
 
         if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {

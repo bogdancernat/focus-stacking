@@ -156,7 +156,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M5 — Stacking in the GUI
 
-- [ ] **5.1 Inspector settings** (S)
+- [x] **5.1 Inspector settings** (S)
   - A `StackSettings` struct (alignment on/off, blur radius), with controls in the inspector.
   - ✔ Check: the controls show and change.
 - [ ] **5.2 Stack button** (M)
