@@ -7,13 +7,18 @@
 //! gives the stacked image (Burt and Kolczynski, 1993). A blurred frame's soft edge only
 //! carries coarse detail, where the sharp frame's edge is as strong, so unlike in a
 //! weighted average it cannot spread around the edge as a halo.
+//!
+//! The finest levels are fused as a soft maximum instead of a hard pick. Picking the
+//! strongest detail where every frame holds only noise would pick the noisiest frame;
+//! weighting each frame by a high power of its strength still lets a sharp frame win,
+//! but averages the noise of frames that are alike.
 
 use std::iter;
 
 use wgpu::{CommandEncoder, CommandEncoderDescriptor};
 
 use super::frame_pyramid::FramePyramid;
-use super::fusion_pass::FusionPass;
+use super::fusion_pass::{BlendSums, FusionPass};
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
@@ -23,15 +28,28 @@ use super::pyramid_levels::{first_level_within, pyramid_level_sizes};
 use super::pyramid_pass::{Combine, PyramidPass};
 use crate::raster::{ImageSize, LinearImage, PreviewImage};
 
+/// How many of the finest detail levels are fused as a soft maximum. They hold nearly
+/// all of a sensor's pixel-level noise. Coarser levels keep the hard pick, which is
+/// what stops halos.
+const SOFT_LEVELS: usize = 2;
+
+/// Detail strength is raised to this power to weight the soft maximum. A frame with
+/// twice another's detail outweighs it 256 times, so in-focus edges stay as crisp as
+/// with the hard pick, while noise, whose strength varies far less, still averages.
+const SOFT_POWER: f32 = 8.0;
+
 /// Fuses frames one at a time into a Laplacian pyramid on the GPU.
 pub(crate) struct PyramidFusion {
     pass: PyramidPass,
     fusion: FusionPass,
     frame_pyramid: FramePyramid,
     /// The fused pyramid: detail levels, finest first, then the mean of the frames' tops.
+    /// The soft levels hold weighted sums until they are divided by their weights.
     fused: Vec<GpuImage>,
     /// Per detail level, the strongest detail fused so far at each pixel.
     strongest: Vec<GpuScalarImage>,
+    /// Per soft level, the total weight of the frames blended in at each pixel.
+    weights: Vec<GpuScalarImage>,
     /// The level the live result is rebuilt down to: small enough to read back quickly.
     live_level: usize,
     frame_count: u32,
@@ -39,7 +57,7 @@ pub(crate) struct PyramidFusion {
 
 impl PyramidFusion {
     /// Compiles the shaders and allocates the pyramids for frames of `size`: about
-    /// twice a frame's size, 640 MB for 20 MP.
+    /// 2.3 times a frame's size, 740 MB for 20 MP.
     ///
     /// # Errors
     ///
@@ -55,12 +73,18 @@ impl PyramidFusion {
             .iter()
             .map(|&size| GpuScalarImage::new(gpu, size, "strongest detail"))
             .collect::<Result<_, _>>()?;
+        let weights = detail_sizes
+            .iter()
+            .take(SOFT_LEVELS)
+            .map(|&size| GpuScalarImage::new(gpu, size, "soft level weights"))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
             pass: PyramidPass::new(gpu),
             fusion: FusionPass::new(gpu),
             frame_pyramid: FramePyramid::new(gpu, &sizes)?,
             fused,
             strongest,
+            weights,
             live_level: first_level_within(&sizes, LIVE_RESULT_MAX_EDGE),
             frame_count: 0,
         })
@@ -98,9 +122,22 @@ impl PyramidFusion {
             .split_last()
             .expect("a pyramid always has a top level");
         let details = frame_details.iter().zip(fused_details).zip(&self.strongest);
-        for ((frame_level, fused_level), strongest) in details {
-            self.fusion
-                .encode_select(gpu, encoder, frame_level, fused_level, strongest);
+        for (level, ((frame_level, fused_level), strongest)) in details.enumerate() {
+            match self.weights.get(level) {
+                Some(total_weight) => {
+                    let sums = BlendSums {
+                        weighted_sum: fused_level,
+                        total_weight,
+                        strongest,
+                    };
+                    self.fusion
+                        .encode_blend(gpu, encoder, frame_level, sums, SOFT_POWER);
+                }
+                None => {
+                    self.fusion
+                        .encode_select(gpu, encoder, frame_level, fused_level, strongest);
+                }
+            }
         }
         self.fusion
             .encode_mean(gpu, encoder, frame_top, fused_top, self.frame_count);
@@ -125,6 +162,10 @@ impl PyramidFusion {
         for level in (self.live_level..top).rev() {
             let (rebuilt_above, target) = (&scratch[level], &scratch[level - 1]);
             self.fused[level].encode_copy_to(&mut encoder, target);
+            if let Some(total_weight) = self.weights.get(level) {
+                self.fusion
+                    .encode_divide(gpu, &mut encoder, target, total_weight);
+            }
             self.pass
                 .encode_expand(gpu, &mut encoder, rebuilt_above, target, Combine::Add);
         }
@@ -145,6 +186,10 @@ impl PyramidFusion {
             .create_command_encoder(&CommandEncoderDescriptor {
                 label: Some("collapse pyramid"),
             });
+        for (weighted_sum, total_weight) in self.fused.iter().zip(&self.weights) {
+            self.fusion
+                .encode_divide(gpu, &mut encoder, weighted_sum, total_weight);
+        }
         // From the top down: each level gains the expanded, already rebuilt level above.
         for pair in self.fused.windows(2).rev() {
             self.pass

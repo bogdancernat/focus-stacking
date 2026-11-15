@@ -227,10 +227,11 @@ Pyramid fusion splits each frame into detail bands and keeps the strongest detai
 - [x] **6.2 Blend method in the inspector** (S)
   - Pyramid / Weighted choice. The Blur slider only shows for Weighted, which is the only method it changes.
   - ✔ Check: switching the method and restacking changes the result as expected.
-- [ ] **6.3 Noise in flat areas** (M), only if 6.1 shows it
+- [x] **6.3 Noise in flat areas** (M)
   - Picking the strongest detail also picks the noisiest frame where every frame is flat.
-  - Where no frame has detail above the noise, average the finest levels instead of picking.
-  - ✔ Check: smooth backgrounds are no noisier than a single frame.
+  - The two finest levels blend as a soft maximum: each frame weighted by its detail strength to the 8th power.
+    A clearly sharp frame still wins; frames holding only noise average out.
+  - ✔ Check: smooth backgrounds are no noisier than a single frame, and in-focus edges stay as crisp.
 
 ---
 

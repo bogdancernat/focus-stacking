@@ -38,7 +38,7 @@ enum Blend {
 
 /// The compiled shaders and GPU buffers for stacking frames of one size, reused for
 /// every frame, however many there are. For a 20 MP stack: about 1 GB with the
-/// weighted average, 1.3 GB with pyramid fusion, and 320 MB more when aligning.
+/// weighted average, 1.4 GB with pyramid fusion, and 320 MB more when aligning.
 pub(crate) struct GpuStacker {
     laplacian: LaplacianPass,
     blur: BlurPass,

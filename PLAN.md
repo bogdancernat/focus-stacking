@@ -92,7 +92,8 @@ for each frame (decode of frame N+1 overlaps GPU work on frame N):
     5. depth: argmax of sharpness            (GPU)
     6. blend, by the chosen method           (GPU)
        pyramid:  build the frame's Laplacian pyramid in place; per detail level and
-                 pixel keep the frame with the strongest 3×3 detail; average the top
+                 pixel keep the frame with the strongest 3×3 detail (the two finest
+                 levels: a soft maximum, so noise averages out); average the top
        weighted: accumulate Σ(w·rgb), Σw
 finish:
     collapse the pyramid, or normalize → crop to valid area → preview texture → read back for export
