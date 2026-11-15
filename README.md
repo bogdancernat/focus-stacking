@@ -18,6 +18,23 @@ RUST_LOG=debug cargo run -p stack-app        # with detailed logs
 cargo run --release -p stack-app             # fastest, for large stacks
 ```
 
+## Install as a Mac app
+
+Needs [`cargo-packager`](https://github.com/crabnebula-dev/cargo-packager): `cargo install cargo-packager --locked`.
+
+```sh
+cargo packager --release                     # builds target/release/Focus Stacker.app
+ditto "target/release/Focus Stacker.app" "/Applications/Focus Stacker.app"
+```
+
+Repeat both steps after each change. The app is unsigned, so it only runs on the Mac that built it.
+
+Logs go to stderr, which macOS discards when the app starts from Finder. To see them, start the binary directly:
+
+```sh
+RUST_LOG=debug "/Applications/Focus Stacker.app/Contents/MacOS/stack-app"
+```
+
 ## Develop
 
 ```sh
