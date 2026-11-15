@@ -7,6 +7,7 @@ use stack_core::Progress;
 
 use crate::display_text::display_name;
 use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::stack_result::StackResults;
 use crate::ui::glass::Glass;
 use crate::ui::library_groups;
 use crate::ui::side_grip::Side;
@@ -29,10 +30,13 @@ pub enum LibraryAction {
     DeleteStack(usize),
 }
 
+/// Shows the panel, marking the stacks that have one of `results`.
+/// Returns what the user asked for in it, if anything.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     folder: Option<&OpenedFolder>,
+    results: &StackResults,
 ) -> Option<LibraryAction> {
     let shortcut_pressed = ui.input_mut(|input| input.consume_shortcut(&OPEN_FOLDER_SHORTCUT));
 
@@ -42,7 +46,7 @@ pub fn show(
         let open_clicked = open_folder_button(ui).clicked();
 
         let selected = match folder {
-            Some(folder) => folder_contents(ui, folder),
+            Some(folder) => folder_contents(ui, folder, results),
             None => {
                 no_folder_hint(ui);
                 None
@@ -72,7 +76,11 @@ fn no_folder_hint(ui: &mut egui::Ui) {
 }
 
 /// Shows the folder's groups. Returns what the user asked for in them, if anything.
-fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<LibraryAction> {
+fn folder_contents(
+    ui: &mut egui::Ui,
+    folder: &OpenedFolder,
+    results: &StackResults,
+) -> Option<LibraryAction> {
     ui.add_space(theme::SECTION_GAP);
     let name = display_name(&folder.path);
     ui.label(widgets::icon_and_text(icons::FOLDER, &name, theme::TEXT))
@@ -89,7 +97,7 @@ fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<LibraryAc
             None
         }
         FolderContents::Scanned(scanned) => {
-            library_groups::show(ui, scanned, &folder.thumbnails, folder.selection)
+            library_groups::show(ui, scanned, &folder.thumbnails, folder.selection, results)
         }
     }
 }

@@ -11,6 +11,8 @@ pub mod inspector;
 pub mod library;
 mod library_groups;
 mod library_row;
+mod result_badge;
+pub mod selection_details;
 mod side_grip;
 mod slider;
 pub mod stack_controls;

@@ -1,0 +1,51 @@
+//! What the inspector shows about the selected library entry.
+
+use super::StackerApp;
+use crate::display_text::display_name;
+use crate::opened_folder::FolderContents;
+use crate::selection::Selection;
+use crate::ui::selection_details::{Details, ResultState};
+
+impl StackerApp {
+    /// The details of the selected stack or single image, if one is selected.
+    pub(super) fn selection_details(&self) -> Option<Details> {
+        let folder = self.folder.as_ref()?;
+        let FolderContents::Scanned(scanned) = &folder.contents else {
+            return None;
+        };
+        match folder.selection? {
+            Selection::StackFrame { stack, .. } => {
+                let frames = &scanned.groups.stacks.get(stack)?.frames;
+                // A bracket keeps exposure fixed, so the first frame speaks for all of them.
+                let first = frames.first()?;
+                Some(Details::Stack {
+                    frame_count: frames.len(),
+                    info: first.info.clone(),
+                    result: self.result_state(stack),
+                })
+            }
+            Selection::Single(index) => {
+                let frame = scanned.groups.singles.get(index)?;
+                Some(Details::Single {
+                    name: display_name(&frame.path).into_owned(),
+                    info: frame.info.clone(),
+                })
+            }
+        }
+    }
+
+    /// Whether the stack at `stack` is being stacked, or has a result.
+    fn result_state(&self, stack: usize) -> ResultState {
+        if self
+            .stack_run
+            .as_ref()
+            .is_some_and(|run| run.stack == stack)
+        {
+            return ResultState::Stacking;
+        }
+        match self.results.get(stack) {
+            Some(result) => ResultState::Stacked(result.image.size()),
+            None => ResultState::NotStacked,
+        }
+    }
+}

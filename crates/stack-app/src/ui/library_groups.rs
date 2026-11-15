@@ -1,16 +1,18 @@
 //! The library's grouped file list: focus stacks, single images and unreadable files.
 
 use eframe::egui;
-use egui::{RichText, ScrollArea, Sense};
+use egui::{ScrollArea, Sense};
 use egui_phosphor::regular as icons;
-use stack_core::{CaptureInfo, FocusStack, Frame, ShotNumber, UnreadableFile};
+use stack_core::{FocusStack, Frame, ShotNumber, UnreadableFile};
 
-use crate::display_text::{display_name, error_message, format_exposure};
+use crate::display_text::{display_name, error_message};
 use crate::scanned_folder::ScannedFolder;
 use crate::selection::Selection;
+use crate::stack_result::{StackResult, StackResults};
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, RowSelection};
+use crate::ui::result_badge;
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::widgets;
@@ -22,10 +24,11 @@ pub fn show(
     folder: &ScannedFolder,
     thumbnails: &Thumbnails,
     selection: Option<Selection>,
+    results: &StackResults,
 ) -> Option<LibraryAction> {
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         let groups = &folder.groups;
-        let stack = stacks_section(ui, &groups.stacks, thumbnails, selection);
+        let stack = stacks_section(ui, &groups.stacks, thumbnails, selection, results);
         let single = singles_section(ui, &groups.singles, thumbnails, selection);
         if !folder.unreadable.is_empty() {
             unreadable_section(ui, &folder.unreadable);
@@ -41,6 +44,7 @@ fn stacks_section(
     stacks: &[FocusStack],
     thumbnails: &Thumbnails,
     selection: Option<Selection>,
+    results: &StackResults,
 ) -> Option<LibraryAction> {
     widgets::section_heading(ui, &format!("Stacks ({})", stacks.len()));
     if stacks.is_empty() {
@@ -53,7 +57,8 @@ fn stacks_section(
             Some(Selection::StackFrame { stack, .. }) if stack == index => RowSelection::Selected,
             _ => RowSelection::NotSelected,
         };
-        let response = stack_row(ui, index + 1, stack, thumbnails, row);
+        let result = results.get(index);
+        let response = stack_row(ui, index + 1, stack, thumbnails, row, result);
         if response.clicked() {
             action = Some(LibraryAction::SelectStack(index));
         }
@@ -77,29 +82,28 @@ fn stack_context_menu(response: &egui::Response, index: usize) -> Option<Library
     picked
 }
 
+/// One stack: its first frame's thumbnail, marked once the stack has a `result`, and its title.
 fn stack_row(
     ui: &mut egui::Ui,
     number: usize,
     stack: &FocusStack,
     thumbnails: &Thumbnails,
     selection: RowSelection,
+    result: Option<&StackResult>,
 ) -> egui::Response {
     let first_frame = stack.frames.first();
     let thumbnail = first_frame.and_then(|frame| thumbnails.get(&frame.path));
     library_row::show(ui, selection, |ui| {
-        thumbnail_view::show(ui, thumbnail, theme::LIBRARY_THUMBNAIL_SIZE, Sense::hover());
-        ui.vertical(|ui| {
-            ui.horizontal(|ui| {
-                let title = format!("Stack {number} · {} frames", stack.frames.len());
-                ui.label(widgets::icon_and_text(icons::STACK, &title, theme::TEXT));
-                if let Some(first_shot) = stack.first_shot().filter(|shot| shot.0 > 1) {
-                    missing_start_badge(ui, first_shot);
-                }
-            });
-            if let Some(frame) = first_frame {
-                capture_summary(ui, &frame.info);
-            }
-        });
+        let size = theme::LIBRARY_THUMBNAIL_SIZE;
+        let slot = thumbnail_view::show(ui, thumbnail, size, Sense::hover()).rect;
+        if result.is_some() {
+            result_badge::paint(ui.painter(), slot);
+        }
+        let title = format!("Stack {number} · {} frames", stack.frames.len());
+        ui.label(widgets::icon_and_text(icons::STACK, &title, theme::TEXT));
+        if let Some(first_shot) = stack.first_shot().filter(|shot| shot.0 > 1) {
+            missing_start_badge(ui, first_shot);
+        }
     })
 }
 
@@ -147,11 +151,8 @@ fn single_row(
     library_row::show(ui, selection, |ui| {
         let thumbnail = thumbnails.get(&frame.path);
         thumbnail_view::show(ui, thumbnail, theme::LIBRARY_THUMBNAIL_SIZE, Sense::hover());
-        ui.vertical(|ui| {
-            let name = display_name(&frame.path);
-            ui.label(widgets::icon_and_text(icons::IMAGE, &name, theme::TEXT));
-            capture_summary(ui, &frame.info);
-        });
+        let name = display_name(&frame.path);
+        ui.label(widgets::icon_and_text(icons::IMAGE, &name, theme::TEXT));
     })
 }
 
@@ -162,17 +163,4 @@ fn unreadable_section(ui: &mut egui::Ui, files: &[UnreadableFile]) {
         ui.label(widgets::icon_and_text(icons::FILE_X, &name, theme::ERROR))
             .on_hover_text(error_message(&file.error));
     }
-}
-
-/// One small line with the capture time and exposure settings.
-fn capture_summary(ui: &mut egui::Ui, info: &CaptureInfo) {
-    let mut parts = vec![info.capture_time.to_string()];
-    parts.extend(info.exposure_time.map(format_exposure));
-    parts.extend(info.f_number.map(|f_number| format!("f/{f_number:.1}")));
-    parts.extend(info.iso.map(|iso| format!("ISO {iso}")));
-
-    let text = RichText::new(parts.join(" · "))
-        .size(theme::SMALL_SIZE)
-        .color(theme::TEXT_WEAK);
-    ui.label(text);
 }

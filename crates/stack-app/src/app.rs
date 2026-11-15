@@ -1,6 +1,7 @@
 //! Top-level application state and the per-frame UI entry point.
 
 mod deleting;
+mod details;
 mod exporting;
 mod folder;
 mod stacking;
@@ -14,7 +15,7 @@ use stack_core::{GpuContext, StackSettings};
 
 use crate::export::Export;
 use crate::opened_folder::OpenedFolder;
-use crate::stack_result::StackResult;
+use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
@@ -43,8 +44,8 @@ pub struct StackerApp {
     settings: StackSettings,
     /// The stack being stacked, if any.
     stack_run: Option<StackRun>,
-    /// The latest finished stack.
-    result: Option<StackResult>,
+    /// The finished stacks of the opened folder.
+    results: StackResults,
     /// The result being saved, if any.
     export: Option<Export>,
     /// Whether the viewer shows a frame, the result or the depth map.
@@ -84,7 +85,7 @@ impl StackerApp {
             folder: None,
             settings: StackSettings::default(),
             stack_run: None,
-            result: None,
+            results: StackResults::default(),
             export: None,
             view: ViewMode::default(),
             viewport: Viewport::default(),
@@ -134,10 +135,11 @@ impl StackerApp {
             self.last_error = None;
         }
         // The side panels run from top to status bar; the filmstrip sits between them.
-        let library_action = ui::library::show(ui, glass, self.folder.as_ref());
+        let library_action = ui::library::show(ui, glass, self.folder.as_ref(), &self.results);
         let inspector = Inspector {
             stack: self.stack_button(),
             export: self.export_button(),
+            details: self.selection_details(),
         };
         let inspector_action = ui::inspector::show(ui, glass, &mut self.settings, &inspector);
         let picked_frame = ui::filmstrip::show(ui, glass, self.folder.as_ref());

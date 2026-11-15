@@ -71,10 +71,7 @@ impl StackerApp {
             run.stack = stack_index_after_removal(run.stack, index)?;
             Some(run)
         });
-        self.result = self.result.take().and_then(|mut result| {
-            result.stack = stack_index_after_removal(result.stack, index)?;
-            Some(result)
-        });
+        self.results.remove_stack(index);
     }
 }
 

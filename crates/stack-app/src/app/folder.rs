@@ -6,6 +6,7 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::opened_folder::OpenedFolder;
+use crate::stack_result::StackResults;
 use crate::ui::library::LibraryAction;
 use crate::ui::viewport::Viewport;
 
@@ -92,7 +93,7 @@ impl StackerApp {
                 // which cancels them.
                 self.folder = Some(folder);
                 self.stack_run = None;
-                self.result = None;
+                self.results = StackResults::default();
                 self.viewport = Viewport::Fit;
                 self.last_error = None;
                 self.notice = None;

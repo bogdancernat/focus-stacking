@@ -82,8 +82,7 @@ impl StackerApp {
 
     /// The selected stack's finished result, if it has one.
     pub(super) fn selected_result(&self) -> Option<&StackResult> {
-        let stack = self.selected_stack()?;
-        self.result.as_ref().filter(|result| result.stack == stack)
+        self.results.get(self.selected_stack()?)
     }
 
     /// Asks the running stack, if any, to stop.
@@ -109,7 +108,7 @@ impl StackerApp {
                 let texture = ViewerTexture::upload(egui_ctx, "stack result", &stacked.preview);
                 let depth = ViewerTexture::upload(egui_ctx, "depth map", &stacked.depth_preview);
                 let size = stacked.output.image.size();
-                self.result = Some(StackResult {
+                self.results.insert(StackResult {
                     stack,
                     texture,
                     depth,

@@ -1,4 +1,4 @@
-//! Right panel: stack settings, output settings and the Stack button.
+//! Right panel: the selection's details, stack settings, output settings and the Stack button.
 
 use std::ops::RangeInclusive;
 
@@ -8,6 +8,7 @@ use egui_phosphor::regular as icons;
 use stack_core::{Alignment, BlendMethod, StackSettings};
 
 use crate::ui::glass::Glass;
+use crate::ui::selection_details::{self, Details};
 use crate::ui::side_grip::Side;
 use crate::ui::slider::Slider;
 use crate::ui::stack_controls::{self, StackAction, StackButton};
@@ -50,10 +51,12 @@ pub enum ExportButton {
     Saving,
 }
 
-/// The state of the inspector's buttons.
+/// What the inspector shows besides the settings it edits.
 pub struct Inspector {
     pub stack: StackButton,
     pub export: ExportButton,
+    /// The selected stack or image, if one is selected.
+    pub details: Option<Details>,
 }
 
 /// What the user asked for in the inspector.
@@ -73,6 +76,9 @@ pub fn show(
 ) -> Option<InspectorAction> {
     glass.side_panel(ui, Side::Right, "inspector", |ui| {
         ui.heading("Inspector");
+        if let Some(details) = &inspector.details {
+            selection_details::show(ui, details);
+        }
         // The settings of a running stack are fixed.
         let editable = !matches!(inspector.stack, StackButton::Running { .. });
         ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
@@ -111,7 +117,7 @@ fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
         return;
     }
     let blur = &mut settings.focus.blur_sigma;
-    labeled_value(ui, "Blur", &format!("{blur:.1} px"));
+    widgets::labeled_value(ui, "Blur", format!("{blur:.1} px"));
     let blur_hint = "How far sharpness spreads to neighbouring pixels. \
         More gives smoother transitions between frames, less keeps finer detail.";
     if ui
@@ -135,16 +141,6 @@ fn blend_method_switch(ui: &mut egui::Ui, blend: &mut BlendMethod) {
                 *blend = method;
             }
         }
-    });
-}
-
-/// A label on the left with its current value on the right, above a slider.
-fn labeled_value(ui: &mut egui::Ui, label: &str, value: &str) {
-    ui.horizontal(|ui| {
-        ui.label(label);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(value);
-        });
     });
 }
 

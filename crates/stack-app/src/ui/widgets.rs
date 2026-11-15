@@ -5,7 +5,10 @@
 
 use eframe::egui;
 use egui::text::LayoutJob;
-use egui::{Align, Align2, Button, Color32, FontFamily, FontId, RichText, Sense, TextFormat, Vec2};
+use egui::{
+    Align, Align2, Button, Color32, FontFamily, FontId, Layout, RichText, Sense, TextFormat, Vec2,
+    WidgetText,
+};
 
 use crate::ui::fonts;
 use crate::ui::theme;
@@ -60,6 +63,16 @@ pub fn section_heading(ui: &mut egui::Ui, text: &str) {
     ui.painter().galley(position, galley, theme::TEXT);
 
     ui.add_space(theme::SECTION_GAP_BELOW);
+}
+
+/// A label on the left with its value on the right, on one line.
+pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText>) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.label(value);
+        });
+    });
 }
 
 /// The one prominent action of a panel: full width, filled with the accent color.
