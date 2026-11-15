@@ -58,7 +58,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Each library entry also shows its first frame's thumbnail.
   - Thumbnails load in the background and appear as they are ready.
   - ✔ Check: the thumbnails appear quickly and match the shots.
-- [ ] **1.8 Quick preview** (S)
+- [x] **1.8 Quick preview** (M)
   - Clicking a filmstrip thumbnail or a single image shows its embedded JPEG in the viewer, fitted to the window.
   - <kbd>←</kbd> / <kbd>→</kbd> step through frames.
   - ✔ Check:

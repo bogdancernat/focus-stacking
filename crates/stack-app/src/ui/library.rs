@@ -19,8 +19,10 @@ const OPEN_FOLDER_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::
 pub enum LibraryAction {
     /// Pick a folder and open it.
     OpenFolder,
-    /// Show the stack at this index in the filmstrip.
+    /// Show the stack at this index in the filmstrip, and its first frame in the viewer.
     SelectStack(usize),
+    /// Show the single image at this index in the viewer.
+    SelectSingle(usize),
 }
 
 pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryAction> {
@@ -36,7 +38,7 @@ pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryA
             ui.add_space(theme::SECTION_GAP);
             let open_clicked = open_folder_button(ui).clicked();
 
-            let selected_stack = match folder {
+            let selected = match folder {
                 Some(folder) => folder_contents(ui, folder),
                 None => {
                     no_folder_hint(ui);
@@ -44,7 +46,7 @@ pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) -> Option<LibraryA
                 }
             };
             let open_folder = open_clicked.then_some(LibraryAction::OpenFolder);
-            open_folder.or(selected_stack.map(LibraryAction::SelectStack))
+            open_folder.or(selected)
         })
         .inner;
 
@@ -67,8 +69,8 @@ fn no_folder_hint(ui: &mut egui::Ui) {
     ui.weak("None");
 }
 
-/// Shows the folder's groups. Returns the index of a stack the user clicked.
-fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<usize> {
+/// Shows the folder's groups. Returns the entry the user clicked, if any.
+fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<LibraryAction> {
     ui.add_space(theme::SECTION_GAP);
     let name = display_name(&folder.path);
     ui.label(widgets::icon_and_text(icons::FOLDER, &name, theme::TEXT))
@@ -85,7 +87,7 @@ fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) -> Option<usize> {
             None
         }
         FolderContents::Scanned(scanned) => {
-            library_groups::show(ui, scanned, &folder.thumbnails, folder.selected_stack_index)
+            library_groups::show(ui, scanned, &folder.thumbnails, folder.selection)
         }
     }
 }

@@ -106,6 +106,8 @@ pub const LIBRARY_THUMBNAIL_SIZE: Vec2 = Vec2::new(48.0, 36.0);
 pub const THUMBNAIL_CORNER_RADIUS: CornerRadius = CornerRadius::same(3);
 /// Space between a library entry's contents and the edge of its highlight.
 pub const ROW_PADDING: f32 = 4.0;
+/// Width of the accent outline around the filmstrip frame shown in the viewer.
+pub const SELECTION_STROKE_WIDTH: f32 = 2.0;
 /// Height of the status bar.
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 /// Height of the inspector's Stack button.

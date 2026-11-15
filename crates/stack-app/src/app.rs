@@ -63,6 +63,21 @@ impl StackerApp {
         }
     }
 
+    fn handle_library_action(&mut self, action: LibraryAction, egui_ctx: &egui::Context) {
+        let folder = self.folder.as_mut();
+        match (action, folder) {
+            (LibraryAction::OpenFolder, _) => self.pick_and_open_folder(egui_ctx),
+            (LibraryAction::SelectStack(index), Some(folder)) => {
+                folder.select_stack(index, egui_ctx);
+            }
+            (LibraryAction::SelectSingle(index), Some(folder)) => {
+                folder.select_single(index, egui_ctx);
+            }
+            // No folder is open, so there is nothing to select.
+            (_, None) => {}
+        }
+    }
+
     fn show_error(&mut self, error: &anyhow::Error) {
         tracing::error!("{error:#}");
         self.last_error = Some(format!("{error:#}"));
@@ -72,21 +87,19 @@ impl StackerApp {
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_folder(ui.ctx());
+        let selection = self.folder.as_ref().and_then(|folder| folder.selection);
 
         ui::status_bar::show(ui, &self.gpu_name, self.last_error.as_deref());
-        ui::filmstrip::show(ui, self.folder.as_ref());
+        let picked_frame = ui::filmstrip::show(ui, self.folder.as_ref());
         let library_action = ui::library::show(ui, self.folder.as_ref());
-        ui::inspector::show(ui);
-        ui::viewer::show(ui);
+        ui::inspector::show(ui, selection);
+        ui::viewer::show(ui, self.folder.as_ref());
 
-        match library_action {
-            Some(LibraryAction::OpenFolder) => self.pick_and_open_folder(ui.ctx()),
-            Some(LibraryAction::SelectStack(index)) => {
-                if let Some(folder) = &mut self.folder {
-                    folder.select_stack(index, ui.ctx());
-                }
-            }
-            None => {}
+        if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
+            folder.select_frame(frame, ui.ctx());
+        }
+        if let Some(action) = library_action {
+            self.handle_library_action(action, ui.ctx());
         }
     }
 }

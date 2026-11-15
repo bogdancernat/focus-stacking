@@ -7,11 +7,12 @@ use eframe::egui;
 use egui::{Align, Checkbox, Layout};
 use egui_phosphor::regular as icons;
 
+use crate::selection::Selection;
 use crate::ui::slider::Slider;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub fn show(ui: &mut egui::Ui) {
+pub fn show(ui: &mut egui::Ui, selection: Option<Selection>) {
     egui::Panel::right("inspector")
         .resizable(true)
         .default_size(theme::SIDE_PANEL_WIDTH)
@@ -22,7 +23,9 @@ pub fn show(ui: &mut egui::Ui) {
             stack_settings(ui);
             output_settings(ui);
 
-            ui.with_layout(Layout::bottom_up(Align::Center), stack_button);
+            ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+                stack_button(ui, selection);
+            });
         });
 }
 
@@ -55,7 +58,12 @@ fn output_settings(ui: &mut egui::Ui) {
     ui.weak("sRGB, lossless compression");
 }
 
-fn stack_button(ui: &mut egui::Ui) {
+fn stack_button(ui: &mut egui::Ui, selection: Option<Selection>) {
+    let hint = match selection {
+        Some(Selection::StackFrame { .. }) => "Stacking is not available yet",
+        Some(Selection::Single(_)) => "Single images can be previewed, but not stacked",
+        None => "Select a stack in the library first",
+    };
     ui.add_enabled(false, widgets::primary_button(ui, icons::STACK, "Stack"))
-        .on_disabled_hover_text("Select a stack in the library first");
+        .on_disabled_hover_text(hint);
 }

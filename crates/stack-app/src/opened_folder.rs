@@ -1,4 +1,4 @@
-//! The folder the user opened: its grouped RAW files, the selected stack and thumbnails.
+//! The folder the user opened: its grouped RAW files, the selection, thumbnails and preview.
 
 use std::path::PathBuf;
 
@@ -6,7 +6,9 @@ use eframe::egui;
 use stack_core::FocusStack;
 
 use crate::background_job::BackgroundJob;
+use crate::frame_preview::FramePreview;
 use crate::scanned_folder::ScannedFolder;
+use crate::selection::Selection;
 use crate::thumbnails::Thumbnails;
 
 /// What is known so far about the files in the opened folder.
@@ -21,9 +23,11 @@ pub enum FolderContents {
 pub struct OpenedFolder {
     pub path: PathBuf,
     pub contents: FolderContents,
-    /// Index into the scanned stacks of the stack shown in the filmstrip.
-    pub selected_stack_index: Option<usize>,
+    /// The selected library entry, whose file the viewer shows.
+    pub selection: Option<Selection>,
     pub thumbnails: Thumbnails,
+    /// The embedded preview of the selected file.
+    pub preview: FramePreview,
 }
 
 impl OpenedFolder {
@@ -39,17 +43,19 @@ impl OpenedFolder {
         Ok(Self {
             path,
             contents: FolderContents::Scanning(job),
-            selected_stack_index: None,
+            selection: None,
             thumbnails: Thumbnails::new(),
+            preview: FramePreview::new(),
         })
     }
 
-    /// Picks up the scan result and finished thumbnails. Call once per frame.
+    /// Picks up the scan result, finished thumbnails and the preview. Call once per frame.
     ///
     /// When the scan finishes, the first stack is selected. After an error the
     /// folder has no usable contents.
     pub fn poll(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
         self.thumbnails.poll(egui_ctx);
+        self.preview.poll(egui_ctx);
 
         let FolderContents::Scanning(job) = &mut self.contents else {
             return Ok(());
@@ -68,7 +74,7 @@ impl OpenedFolder {
         Ok(())
     }
 
-    /// Shows the stack at `index` in the filmstrip and starts loading its thumbnails.
+    /// Selects the stack at `index`, showing its first frame, and starts loading its thumbnails.
     pub fn select_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
         let FolderContents::Scanned(scanned) = &self.contents else {
             return;
@@ -78,14 +84,46 @@ impl OpenedFolder {
         };
         let paths = stack.frames.iter().map(|frame| frame.path.as_path());
         self.thumbnails.request(paths, egui_ctx);
-        self.selected_stack_index = Some(index);
+        let first_frame = Selection::StackFrame {
+            stack: index,
+            frame: 0,
+        };
+        self.select(first_frame, egui_ctx);
     }
 
-    /// The stack shown in the filmstrip, if any.
-    pub fn selected_stack(&self) -> Option<&FocusStack> {
+    /// Shows the frame at `frame` of the selected stack.
+    pub fn select_frame(&mut self, frame: usize, egui_ctx: &egui::Context) {
+        let Some(Selection::StackFrame { stack, .. }) = self.selection else {
+            return;
+        };
+        self.select(Selection::StackFrame { stack, frame }, egui_ctx);
+    }
+
+    /// Selects the single image at `index` and shows it.
+    pub fn select_single(&mut self, index: usize, egui_ctx: &egui::Context) {
+        self.select(Selection::Single(index), egui_ctx);
+    }
+
+    /// The selected stack and the index of its frame shown in the viewer, if a stack is selected.
+    pub fn selected_stack(&self) -> Option<(&FocusStack, usize)> {
+        let Some(Selection::StackFrame { stack, frame }) = self.selection else {
+            return None;
+        };
         let FolderContents::Scanned(scanned) = &self.contents else {
             return None;
         };
-        scanned.groups.stacks.get(self.selected_stack_index?)
+        Some((scanned.groups.stacks.get(stack)?, frame))
+    }
+
+    /// Selects `selection` and starts loading its preview, if it points at a frame.
+    fn select(&mut self, selection: Selection, egui_ctx: &egui::Context) {
+        let FolderContents::Scanned(scanned) = &self.contents else {
+            return;
+        };
+        let Some(frame) = scanned.frame(selection) else {
+            return;
+        };
+        self.preview.show(&frame.path, egui_ctx);
+        self.selection = Some(selection);
     }
 }

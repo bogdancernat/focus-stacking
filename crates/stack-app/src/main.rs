@@ -3,8 +3,10 @@
 mod app;
 mod background_job;
 mod display_text;
+mod frame_preview;
 mod opened_folder;
 mod scanned_folder;
+mod selection;
 mod thumbnails;
 mod ui;
 

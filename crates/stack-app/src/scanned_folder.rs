@@ -7,6 +7,7 @@ use anyhow::Context as _;
 use stack_core::{Frame, FrameGroups, JobContext, UnreadableFile};
 
 use crate::display_text::{display_name, error_message};
+use crate::selection::Selection;
 
 /// The RAW files of a folder, grouped into focus stacks by their metadata.
 pub struct ScannedFolder {
@@ -46,6 +47,16 @@ impl ScannedFolder {
         self.groups.stacks.is_empty()
             && self.groups.singles.is_empty()
             && self.unreadable.is_empty()
+    }
+
+    /// The frame that `selection` points at, or `None` if it is out of range.
+    pub fn frame(&self, selection: Selection) -> Option<&Frame> {
+        match selection {
+            Selection::StackFrame { stack, frame } => {
+                self.groups.stacks.get(stack)?.frames.get(frame)
+            }
+            Selection::Single(index) => self.groups.singles.get(index),
+        }
     }
 
     /// The files the library shows a thumbnail for: each stack's first frame, then each single image.
