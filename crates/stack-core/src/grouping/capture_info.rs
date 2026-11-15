@@ -8,11 +8,8 @@ use std::time::Duration;
 use super::capture_info_error::CaptureInfoError;
 use super::capture_time::CaptureTime;
 use super::drive_mode::DriveMode;
-use super::olympus_makernote;
+use crate::raw::orf_metadata;
 use crate::tiff_tags::{Ifd, Rational, TiffError, TiffReader};
-
-/// Exif IFD pointer in IFD 0 (Exif 2.32 spec, section 4.6.3).
-const EXIF_IFD_TAG: u16 = 0x8769;
 
 /// `ExposureTime` in the Exif IFD, in seconds (Exif 2.32 spec, section 4.6.5).
 const EXPOSURE_TIME_TAG: u16 = 0x829A;
@@ -26,8 +23,9 @@ const ISO_TAG: u16 = 0x8827;
 /// `DateTimeOriginal` in the Exif IFD (Exif 2.32 spec, section 4.6.5).
 const DATE_TIME_ORIGINAL_TAG: u16 = 0x9003;
 
-/// `MakerNote` in the Exif IFD (Exif 2.32 spec, section 4.6.5).
-const MAKER_NOTE_TAG: u16 = 0x927C;
+/// `DriveMode` in the maker note's `CameraSettings` IFD: six `u16`s
+/// (ExifTool's Olympus tags; see `PLAN.md` §5).
+const DRIVE_MODE_TAG: u16 = 0x0600;
 
 /// The capture settings of one frame, read from its metadata.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,14 +55,8 @@ pub fn read_capture_info(path: &Path) -> Result<CaptureInfo, CaptureInfoError> {
 
 fn read_from<R: Read + Seek>(source: R) -> Result<CaptureInfo, CaptureInfoError> {
     let mut tiff = TiffReader::new(source)?;
-    let ifd0 = tiff.read_first_ifd()?;
-    let exif_entry = ifd0
-        .entry(EXIF_IFD_TAG)
-        .ok_or(CaptureInfoError::MissingTag("Exif IFD"))?;
-    let exif = tiff.read_sub_ifd(exif_entry)?;
-    let maker_note = exif
-        .entry(MAKER_NOTE_TAG)
-        .ok_or(CaptureInfoError::MissingTag("MakerNote"))?;
+    let exif = orf_metadata::read_exif_ifd(&mut tiff)?;
+    let camera_settings = orf_metadata::read_camera_settings(&mut tiff, &exif)?;
 
     let exposure = read_first_rational(&mut tiff, &exif, EXPOSURE_TIME_TAG)?;
     let f_number = read_first_rational(&mut tiff, &exif, F_NUMBER_TAG)?;
@@ -73,7 +65,7 @@ fn read_from<R: Read + Seek>(source: R) -> Result<CaptureInfo, CaptureInfoError>
         exposure_time: exposure.and_then(seconds_to_duration),
         f_number: f_number.and_then(Rational::to_f64),
         iso: read_first_u32(&mut tiff, &exif, ISO_TAG)?,
-        drive_mode: olympus_makernote::read_drive_mode(&mut tiff, maker_note)?,
+        drive_mode: read_drive_mode(&mut tiff, &camera_settings)?,
     })
 }
 
@@ -86,6 +78,17 @@ fn read_capture_time<R: Read + Seek>(
         .ok_or(CaptureInfoError::MissingTag("DateTimeOriginal"))?;
     let text = tiff.read_ascii(entry)?;
     CaptureTime::parse_exif(&text).ok_or(CaptureInfoError::InvalidCaptureTime(text))
+}
+
+fn read_drive_mode<R: Read + Seek>(
+    tiff: &mut TiffReader<R>,
+    camera_settings: &Ifd,
+) -> Result<DriveMode, CaptureInfoError> {
+    let entry = camera_settings
+        .entry(DRIVE_MODE_TAG)
+        .ok_or(CaptureInfoError::MissingTag("DriveMode"))?;
+    let values = tiff.read_u16s(entry)?;
+    Ok(DriveMode::from_values(&values))
 }
 
 /// Reads the first value of an optional `RATIONAL` tag.

@@ -50,7 +50,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
     - files that failed to read.
   - A stack that doesn't start at shot 1 shows a warning.
   - ✔ Check: 2 stacks of 20, plus 1 single image (`E0136571`).
-- [ ] **1.6 Embedded preview extraction** (S). New crate: `image` (JPEG only).
+- [x] **1.6 Embedded preview extraction** (S). New crate: `image` (JPEG only).
   - Read the preview JPEG embedded in the ORF maker note (preview offset and length tags) and decode it.
   - ✔ Check: none.
 - [ ] **1.7 Filmstrip** (M)

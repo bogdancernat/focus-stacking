@@ -17,8 +17,10 @@ pub use grouping::{
     FrameScan, ShotNumber, UnreadableFile, group_frames, read_capture_info, scan_frames,
 };
 pub use job::{CancelToken, Cancelled, JobContext, Progress, Stage};
-pub use raster::{ImageSize, LinearImage, PixelBufferLengthError};
-pub use raw::{FolderScanError, find_raw_files};
+pub use raster::{ImageSize, LinearImage, PixelBufferLengthError, PreviewImage};
+pub use raw::{
+    FolderScanError, OrfMetadataError, PreviewError, find_raw_files, read_embedded_preview,
+};
 pub use tiff_tags::{FieldType, TiffError};
 
 /// Human-readable application name, shared by the GUI and the CLI.

@@ -7,7 +7,6 @@ mod drive_mode;
 mod frame;
 mod frame_groups;
 mod frame_scan;
-mod olympus_makernote;
 
 pub use capture_info::{CaptureInfo, read_capture_info};
 pub use capture_info_error::CaptureInfoError;
