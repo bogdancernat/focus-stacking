@@ -13,7 +13,7 @@ Open a folder of E-M1 III `.ORF` files (a whole card dump is fine), then:
 2. align its frames (works for **tripod and handheld** shots),
 3. stack them on the GPU (**3 to 100+ frames**),
 4. preview the result (zoom and pan),
-5. export a **16-bit TIFF**.
+5. export a **16-bit sRGB TIFF** (lossless Deflate compression, embedded sRGB ICC profile).
 
 ---
 
@@ -24,6 +24,7 @@ All are well-known, actively maintained crates.
 | Need | Crate | Why |
 |---|---|---|
 | GUI | `eframe` / `egui` (wgpu backend) | The simplest mature Rust GUI. It renders through Metal on macOS. |
+| Icons and font | `egui-phosphor`, Inter font (embedded) | A consistent icon set and a clean, readable UI font. Inter uses the free OFL license. |
 | GPU compute | `wgpu` + WGSL shaders | Metal backend. The device can be shared with egui, so results display without a CPU round-trip. |
 | RAW decoding | `rawler` (from the dnglab project) | Pure Rust. Supports Olympus ORF, including the E-M1 III. Handles demosaic, white balance and color matrix. |
 | Images / export | `image`, `tiff` | Standard. 16-bit TIFF output. |
@@ -169,7 +170,67 @@ Local or mesh warping is a post-MVP item.
 
 ---
 
-## 7. Milestones
+## 7. UI direction
+
+### Layout: a single workspace
+
+Everything is on one screen, like Helicon Focus:
+
+```
+┌ Library ─────┬──────── Viewer ──────────┬ Inspector ───┐
+│ ▾ Stack A 20 │ [Fit][100%] Frame│Result │ Align   [✓]  │
+│ ▸ Stack B 20 │                          │ Blur    [3]  │
+│ ─ Singles  1 │                          │              │
+│              │          image           │ Output       │
+│              │                          │ 16-bit TIFF  │
+│              │                          │              │
+│              │                          │ [  Stack  ]  │
+├──────────────┴──────────────────────────┴──────────────┤
+│ ▢▢▢▣▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢   filmstrip: frames of the stack  │
+├────────────────────────────────────────────────────────┤
+│ GPU: M1 Max · Stacking 12/20 ███████░░░ · errors       │
+└────────────────────────────────────────────────────────┘
+```
+
+| Area | Contents |
+|---|---|
+| **Library** (left) | "Open Folder" button. **Stacks**: first-frame thumbnail, frame count, capture time, exposure, and a warning badge when one applies. **Single images**: preview only. **Unreadable files**. |
+| **Viewer** (centre) | A toolbar with Fit, 100% and a view mode (Frame / Result / Depth map). Zoom and pan. The **live result** while stacking. |
+| **Inspector** (right) | Stack settings, output settings, the **Stack / Cancel** button and progress. The button is disabled for single images, with a tooltip explaining why. |
+| **Filmstrip** (bottom) | Thumbnails of the selected stack's frames in shot order. Click one to view it; the current frame is highlighted. |
+| **Status bar** | The GPU in use, job progress and the latest error. |
+
+### Look
+
+- **Dark neutral gray theme**, standard for photo editors. Gray has no color cast, so it doesn't distort how you judge color and brightness.
+- **One accent color**, used for selection, the primary button and progress.
+- **Font:** Inter (OFL license), embedded in the app.
+- **Icons:** Phosphor, via `egui-phosphor`.
+- All colors and spacing are named constants in a single file, `ui/theme.rs`.
+
+### Interaction
+
+- **Live result:** while stacking, the viewer refreshes the running result every few frames (at most about twice per second).
+  You see sharpness spread through the image and can cancel early if something looks wrong.
+- **Drag and drop** a folder onto the window to open it.
+- **Keyboard shortcuts:**
+
+| Key | Action |
+|---|---|
+| <kbd>Cmd</kbd>+<kbd>O</kbd> | Open folder |
+| <kbd>←</kbd> / <kbd>→</kbd> | Previous / next frame (scrub through focus) |
+| <kbd>Space</kbd> | Switch between Result and Frame |
+| <kbd>D</kbd> | Show the depth map |
+| <kbd>F</kbd> / <kbd>1</kbd> | Fit to window / 100% |
+| <kbd>Cmd</kbd>+<kbd>Enter</kbd> | Stack |
+| <kbd>Esc</kbd> | Cancel |
+| <kbd>Cmd</kbd>+<kbd>E</kbd> | Export |
+
+**Not in the MVP:** a native macOS menu bar (`muda`), a before/after slider and a light theme.
+
+---
+
+## 8. Milestones
 
 | # | Deliverable | Done when |
 |---|---|---|
@@ -198,7 +259,7 @@ These files are used by the user for manual end-to-end testing (see the testing 
 
 ---
 
-## 8. Risks
+## 9. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -211,7 +272,7 @@ These files are used by the user for manual end-to-end testing (see the testing 
 
 ---
 
-## 9. Nice-to-haves (post-MVP)
+## 10. Nice-to-haves (post-MVP)
 
 ### Stacking quality
 - **Pyramid fusion (PMax-style)**: sharper detail and fewer halos than weighted average. Offer both methods and let the user choose.
@@ -236,6 +297,8 @@ These files are used by the user for manual end-to-end testing (see the testing 
 
 ### Output and integration
 - **Linear DNG export**: keeps full RAW editing latitude in Lightroom or Capture One.
+- **Wide-gamut output**: 16-bit TIFF in Display P3 or ProPhoto RGB, with the ICC profile embedded.
+  sRGB clips very saturated colors (flowers, insects).
 - **EXIF/XMP copy** from the reference frame to the output.
 - **Lightroom Classic "Edit In" integration**: the app accepts files from Lightroom and returns the TIFF next to the originals.
 - **Depth-map export** (16-bit PNG) for 3D or relighting experiments.

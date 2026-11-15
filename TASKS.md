@@ -13,6 +13,16 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M1 — Open a folder, group stacks, preview
 
+- [ ] **1.0 Theme and layout** (M). New crate: `egui-phosphor`. New asset: the Inter font (OFL license).
+  - A dark neutral theme with one accent color, defined in `ui/theme.rs`.
+  - Inter as the UI font, Phosphor for icons.
+  - The layout from `PLAN.md` §7, all as placeholders for now:
+    - library,
+    - viewer with its toolbar,
+    - inspector with a disabled Stack button,
+    - filmstrip,
+    - status bar.
+  - ✔ Check: the app matches the layout sketch, in the dark theme.
 - [ ] **1.1 Open folder** (S). New crate: `rfd`.
   - An "Open Folder…" button and <kbd>Cmd</kbd>+<kbd>O</kbd> open the folder picker.
   - A `BackgroundJob` finds the `.ORF` files (top level only), and the left panel lists their names.
@@ -34,19 +44,26 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - ✔ Check: none.
 - [ ] **1.5 Show stacks** (S). New crate: `rayon`.
   - Opening a folder reads metadata in parallel, then groups it.
-  - The left panel shows collapsible stacks, a "Single images" section, and files that failed to read.
+  - The library panel lists:
+    - stacks, each with frame count, capture time and exposure,
+    - a "Single images" section,
+    - files that failed to read.
   - A stack that doesn't start at shot 1 shows a warning.
   - ✔ Check: 2 stacks of 20, plus 1 single image (`E0136571`).
 - [ ] **1.6 Embedded preview extraction** (S). New crate: `image` (JPEG only).
   - Read the preview JPEG embedded in the ORF maker note (preview offset and length tags) and decode it.
   - ✔ Check: none.
-- [ ] **1.7 Thumbnail grid** (M)
-  - Selecting a stack shows its frames as a grid of thumbnails.
+- [ ] **1.7 Filmstrip** (M)
+  - Selecting a stack fills the bottom filmstrip with its frames' thumbnails, in shot order.
+  - Each library entry also shows its first frame's thumbnail.
   - Thumbnails load in the background and appear as they are ready.
   - ✔ Check: the thumbnails appear quickly and match the shots.
 - [ ] **1.8 Quick preview** (S)
-  - Clicking a thumbnail or a single image shows its embedded JPEG in the central panel, fitted to the window.
-  - ✔ Check: the single image can be previewed but has no stacking option.
+  - Clicking a filmstrip thumbnail or a single image shows its embedded JPEG in the viewer, fitted to the window.
+  - <kbd>←</kbd> / <kbd>→</kbd> step through frames.
+  - ✔ Check:
+    - the arrow keys scrub through the focus,
+    - a single image can be previewed, but the Stack button stays disabled for it.
 - [ ] **1.9 RAW decode** (M). New crate: `rawler`.
   - `raw::decode` turns an ORF into a `LinearImage`: demosaic, white balance, color matrix.
   - Decode time is logged.
@@ -62,9 +79,14 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Add a `stack-cli` binary. Its `list <folder>` command prints the stacks and single images.
   - ✔ Check: `cargo run --bin stack-cli -- list test-images` prints 2 stacks and 1 single.
 - [ ] **2.2 16-bit TIFF export** (S). New crate: `tiff`.
-  - Write a `LinearImage` as a 16-bit sRGB TIFF.
+  - Write a `LinearImage` as a 16-bit sRGB TIFF with lossless Deflate compression.
+  - Embed a compact sRGB ICC profile (about 500 bytes, via `include_bytes!`).
+    Candidate: the saucecontrol "Compact ICC Profiles". Confirm its license (public domain / CC0) before adding it.
   - New command: `stack-cli convert <file.ORF> <out.tif>`.
-  - ✔ Check: the TIFF opens in Preview or Lightroom with correct colors.
+  - ✔ Check:
+    - the TIFF opens in Preview or Lightroom with correct colors,
+    - Preview's inspector shows the sRGB profile,
+    - the file is clearly smaller than 120 MB.
 - [ ] **2.3 Focus measure (CPU)** (M)
   - Per pixel: luminance, then the Laplacian's absolute value, then a separable Gaussian blur.
   - Uses `rayon`.
@@ -134,27 +156,38 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M5 — Stacking in the GUI
 
-- [ ] **5.1 Settings panel** (S)
-  - A `StackSettings` struct (alignment on/off, blur radius) with controls in the right panel.
+- [ ] **5.1 Inspector settings** (S)
+  - A `StackSettings` struct (alignment on/off, blur radius), with controls in the inspector.
   - ✔ Check: the controls show and change.
 - [ ] **5.2 Stack button** (M)
-  - Runs the pipeline as a `BackgroundJob`, with a progress bar (stage + n/total) and a Cancel button.
+  - Runs the pipeline as a `BackgroundJob`.
+  - Shows progress (stage + n/total) in the inspector and the status bar.
+  - Cancel button. Shortcuts: <kbd>Cmd</kbd>+<kbd>Enter</kbd> to stack, <kbd>Esc</kbd> to cancel.
   - ✔ Check: stacking A shows progress, Cancel stops it, and the UI stays responsive.
-- [ ] **5.3 Result view** (S)
-  - The result appears in the preview, with a toggle between result and source frame.
-  - ✔ Check: the result appears when stacking finishes.
-- [ ] **5.4 Zoom and pan** (M)
-  - Scroll to zoom, drag to pan. "Fit" and "100%" buttons.
+- [ ] **5.3 Live result** (M)
+  - Every few frames (at most about twice per second), the pipeline sends a downscaled, normalized copy of the running result.
+  - The viewer shows it while stacking.
+  - ✔ Check: sharpness visibly spreads through the image during stacking.
+- [ ] **5.4 Result view** (S)
+  - The final result appears in the viewer.
+  - The Frame / Result toggle in the viewer toolbar, also on <kbd>Space</kbd>.
+  - ✔ Check: <kbd>Space</kbd> flips between a source frame and the result.
+- [ ] **5.5 Zoom and pan** (M)
+  - Scroll to zoom, drag to pan.
+  - Fit / 100% buttons, also on <kbd>F</kbd> / <kbd>1</kbd>.
   - ✔ Check: you can inspect detail at 100%.
-- [ ] **5.5 Depth map view** (S)
-  - A toggle shows the depth map instead of the result.
-  - ✔ Check: the toggle works.
-- [ ] **5.6 Export** (S)
-  - A save dialog writes a 16-bit TIFF. The default name comes from the stack's first and last file.
+- [ ] **5.6 Depth map view** (S)
+  - A Depth view mode, also on <kbd>D</kbd>.
+  - ✔ Check: the depth map shows a front-to-back gradient.
+- [ ] **5.7 Export** (S)
+  - A save dialog, also on <kbd>Cmd</kbd>+<kbd>E</kbd>, writes the 16-bit TIFF.
+  - The default file name comes from the stack's first and last file.
   - ✔ Check: the exported file opens correctly in an editor.
-- [ ] **5.7 Polish** (S)
-  - Remember the last folder and the window size. Keyboard shortcuts. Clear error messages.
-  - ✔ Check: a restart reopens the last folder.
+- [ ] **5.8 Polish** (S)
+  - Drag and drop a folder onto the window to open it.
+  - Remember the last folder and the window size.
+  - Clear error messages.
+  - ✔ Check: dropping a folder opens it, and a restart reopens the last folder.
 
 ## M4b — Handheld alignment (needs the handheld test set)
 
@@ -179,4 +212,4 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 - **Order:** M5 comes before M4b on purpose. The full app becomes usable with tripod stacks first, and M4b waits for the handheld set.
 - **New-crate tasks cost more tokens:** the first task using `rawler`, `wgpu` or `imageproc` includes reading that crate's current API.
-- **Post-MVP features** (retouch brush, pyramid fusion, DNG export, …) stay in `PLAN.md` §9. They get tasks once the MVP is done.
+- **Post-MVP features** (retouch brush, pyramid fusion, DNG export, …) stay in `PLAN.md` §10. They get tasks once the MVP is done.
