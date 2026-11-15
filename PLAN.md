@@ -110,22 +110,36 @@ The E-M1 III can shoot up to 999 frames in Focus Bracketing mode, so 100-frame s
 ## 5. Stack auto-grouping
 
 A folder or card dump can hold many stacks, plus unrelated single shots.
-The app splits the files into groups automatically. It tries three methods, most reliable first:
+The app splits the files into groups automatically.
 
-1. **Olympus maker-note tags.** Read the drive-mode and bracketing tags (e.g. `DriveMode` = "Focus Bracketing, shot N", `StackedImage`).
-   The shot number marks where each group starts. This must be confirmed against real E-M1 III files with `exiftool`.
-2. **Timing and settings heuristics.** Start a new group when any of these is true:
-   - the time gap between shots is larger than the burst interval,
-   - the lens, focal length, aperture, ISO or shutter speed changes,
-   - file numbers are not consecutive,
-   - the group has reached its expected size.
-3. **Image similarity.** As a last resort, compare the embedded JPEG thumbnails.
+**MVP rule: metadata only.** Only files whose maker notes say "focus bracketing" can be stacked.
+There is no guessing from timestamps or image content, so a group is never wrong, only missing.
 
-**Other rules:**
+| File kind | What the app shows | Can stack? |
+|---|---|---|
+| Bracketed frames (valid `DriveMode`) | Grouped into a **stack** | Yes (2+ frames) |
+| Single shot, or any file without bracketing metadata | Listed under **Single images** | No, **preview only** |
+| File that fails to decode | Listed with an error | No |
 
-- If the camera's own stacked JPEG is present (from the in-camera Focus Stacking mode), it is excluded from the stack and offered as a before/after comparison.
-- Single shots that don't belong to any stack are listed separately and ignored.
-- The user can always fix a group by hand: split, merge, or exclude frames.
+**Olympus maker-note tags.** Confirmed on real E-M1 III files (`test-images/`):
+
+- Maker note → `CameraSettings` IFD (`0x2020`) → `DriveMode` (`0x0600`), six `u16` values.
+- Single shot: `[0, 0, 0, 0, 0, 1]`. The first value 0 means "single".
+- Focus bracketing: `[5, N, 64, 0, 4, 35]`. **N is the shot number (1, 2, 3, ...).**
+- A frame counts as focus-bracketed only when value 0 is `5` **and** bit 6 (`64`) of value 2 is set.
+  Value 5 most likely means "bracketing" in general, so the `64` flag is what separates focus bracketing from exposure bracketing.
+  **To verify** with an exposure-bracketing sample.
+- Rule: files are first sorted by capture time, then file name. A new group starts when N == 1 or N != previous N + 1.
+- `StackedImage` (`0x0804`) is `[0, 0]` when in-camera stacking is off.
+- The stack size is not stored in the tags. It is known once the next group starts or the files run out.
+- `SubSecTimeOriginal` is empty, so timestamps only have 1-second resolution.
+
+**Edge cases:**
+
+- **Missing frame** (e.g. one deleted on the camera): the shot counter jumps, so the stack splits into two.
+  Accepted for the MVP. The UI shows a warning when a stack doesn't start at shot 1.
+- **In-camera stacked JPEG** (from the Focus Stacking mode): it is not an ORF, so it isn't grouped. Using it as a before/after comparison is post-MVP.
+- Sorting by capture time before file name handles the camera's file counter wrapping around (e.g. `9999` → `0001`).
 
 **Implementation:** `rawler` reads image data but probably not every Olympus maker-note tag.
 If so, a small dedicated maker-note parser (`olympus_makernote.rs`, about 150 lines) reads only the tags we need.
@@ -157,7 +171,7 @@ Local or mesh warping is a post-MVP item.
 | # | Deliverable | Done when |
 |---|---|---|
 | **M0** ✅ | Workspace, fmt and clippy set up, empty eframe window | The window opens. |
-| **M1** | Open a folder, **auto-group it into stacks**, show a stack list and thumbnail grid (from embedded JPEG previews), decode one ORF to the preview | Real E-M1 III files show correct colors, and a mixed card dump splits into the correct stacks. |
+| **M1** | Open a folder, **auto-group it into stacks from metadata**, show stacks and single images with thumbnails (from embedded JPEG previews), decode any ORF to the preview | `test-images/` shows 2 stacks of 20 plus 1 single image (preview only), with correct colors. |
 | **M2** | **CPU reference stacker** via the CLI, no alignment | The tripod set stacks correctly. This becomes the correctness baseline. |
 | **M3** | Port the focus measure and blend to wgpu compute | GPU output matches the CPU baseline within tolerance and is much faster. |
 | **M4a** | Similarity alignment (scale, translation, rotation) | The tripod set shows no halos from focus breathing. |
@@ -166,12 +180,18 @@ Local or mesh warping is a post-MVP item.
 
 ### Test data
 
-The user will supply two sample sets:
+Test files live in `test-images/`. The folder is committed (via `.gitkeep`), but its contents are git-ignored.
 
-- a **tripod** set,
-- a **handheld** set.
+Current contents (41 ORFs, E-M1 III, tripod, focus step 1, f/2.8, ISO 200):
 
-They are stored in `samples/` (git-ignored) and used for golden-image regression tests.
+| Files | Contents |
+|---|---|
+| `E0136571` | Single shot, taken before bracketing was enabled. It must be **ignored** by grouping. |
+| `E0136572`–`E0136591` | Stack A: 20 frames, 1/5 s |
+| `E0136592`–`E0136611` | Stack B: 20 frames, 1/8 s |
+
+Still needed: a **handheld** set for M4b.
+These files are used for grouping tests and golden-image regression tests.
 
 ---
 
@@ -181,7 +201,7 @@ They are stored in `samples/` (git-ignored) and used for golden-image regression
 |---|---|
 | Handheld alignment isn't robust enough | Neighbour chaining plus ECC refinement. Fallback: the `opencv` crate (heavy C++ dependency, installed with Homebrew). |
 | Alignment drift over 100+ frames | Chained transforms are only a starting guess; each frame is refined against the reference. |
-| The camera doesn't write usable bracketing tags | Fall back to timing, settings and similarity heuristics, plus manual group editing. |
+| Other cameras or firmware write different bracketing tags | The MVP targets the E-M1 III only. Other cameras get their own tag readers, or the post-MVP manual grouping. |
 | Weighted-average blending gives soft edges or halos | Pyramid fusion is the first post-MVP upgrade. |
 | rawler's color differs from Olympus or Lightroom rendering | Accept it for the MVP. Later, add DNG export so the user's own RAW editor does the color work. |
 | Large stacks exceed memory | The streaming design keeps memory roughly constant. |
@@ -199,6 +219,9 @@ They are stored in `samples/` (git-ignored) and used for golden-image regression
 - **Local or mesh warping**: fixes handheld parallax.
 
 ### Workflow
+- **Manual stacks**: let the user build a stack by hand from any files: select, split, merge, exclude frames. This covers files without bracketing metadata (other cameras, manual focus bracketing).
+- **Heuristic grouping**: suggest stacks for files without metadata, using time gaps, matching exposure settings and thumbnail similarity.
+- **In-camera stack comparison**: detect the camera's own stacked JPEG and offer it as a before/after view.
 - **Focus-gap warning**: detect depth zones where no frame is sharp (blurry bands in the result) and suggest a smaller focus step for next time.
 - **Auto-trim useless frames**: drop frames that contribute no sharp pixels, e.g. extra shots focused past the subject. This speeds up long stacks.
 - **Batch processing**: queue many stacks and run them overnight.
