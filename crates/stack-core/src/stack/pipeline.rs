@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use super::accumulator::{AccumulateError, Accumulator, StackOutput};
 use super::focus_measure::{FocusMeasure, FocusSettings};
+use crate::gpu::GpuError;
 use crate::grouping::FocusStack;
 use crate::job::{Cancelled, JobContext, Progress, Stage};
 use crate::raw::{DecodeError, decode_raw};
@@ -33,6 +34,9 @@ pub enum StackError {
     /// The stack has no frames.
     #[error("the stack has no frames")]
     NoFrames,
+    /// The GPU failed, or the frames don't fit in its memory.
+    #[error("GPU stacking failed")]
+    Gpu(#[from] GpuError),
     /// The job was cancelled.
     #[error(transparent)]
     Cancelled(#[from] Cancelled),

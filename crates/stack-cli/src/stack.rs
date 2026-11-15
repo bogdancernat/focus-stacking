@@ -1,10 +1,11 @@
-//! The `stack` command: stacks one focus stack of a folder on the CPU and saves a 16-bit TIFF.
+//! The `stack` command: stacks one focus stack of a folder on the GPU, or the CPU,
+//! and saves a 16-bit TIFF.
 
 use std::path::PathBuf;
 
 use anyhow::Context as _;
 use clap::Args;
-use stack_core::{FocusSettings, FocusStack, JobContext};
+use stack_core::{FocusSettings, FocusStack, GpuContext, JobContext, StackOutput};
 
 use crate::scanned_folder::ScannedFolder;
 
@@ -28,6 +29,9 @@ pub struct StackArgs {
     /// Power sharpness is raised to before blending, 1 to 8. Higher favours the sharpest frame.
     #[arg(long, default_value_t = FocusSettings::default().sharpness_power)]
     power: f32,
+    /// Stack on the CPU with the reference implementation instead of the GPU.
+    #[arg(long)]
+    cpu: bool,
 }
 
 /// Stacks the chosen stack and saves the result.
@@ -39,7 +43,7 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
     };
     tracing::info!("Stacking {} frames with {settings:?}", stack.frames.len());
 
-    let output = stack_core::stack_frames(&stack, &settings, &JobContext::detached())?;
+    let output = stack_on_chosen_device(args, &stack, &settings)?;
     stack_core::write_tiff(&output.image, &args.out)
         .with_context(|| format!("cannot save {}", args.out.display()))?;
     if let Some(depth_path) = &args.depth {
@@ -47,6 +51,22 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
             .with_context(|| format!("cannot save {}", depth_path.display()))?;
     }
     Ok(())
+}
+
+/// Stacks on the CPU when `--cpu` is given, otherwise on the GPU.
+fn stack_on_chosen_device(
+    args: &StackArgs,
+    stack: &FocusStack,
+    settings: &FocusSettings,
+) -> anyhow::Result<StackOutput> {
+    let job = JobContext::detached();
+    let output = if args.cpu {
+        stack_core::stack_frames(stack, settings, &job)?
+    } else {
+        let gpu = GpuContext::headless()?;
+        stack_core::stack_frames_on_gpu(&gpu, stack, settings, &job)?
+    };
+    Ok(output)
 }
 
 /// Scans the folder and takes out stack number `args.stack`.

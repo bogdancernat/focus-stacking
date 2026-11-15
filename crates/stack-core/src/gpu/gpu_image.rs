@@ -30,9 +30,20 @@ impl GpuImage {
     /// and [`GpuError::Empty`] when it has no pixels.
     pub fn upload(gpu: &GpuContext, image: &LinearImage) -> Result<Self, GpuError> {
         let gpu_image = Self::zeroed(gpu, image.size(), "linear image")?;
-        gpu.queue()
-            .write_buffer(&gpu_image.buffer, 0, bytemuck::cast_slice(image.pixels()));
+        gpu_image.write(gpu, image);
         Ok(gpu_image)
+    }
+
+    /// Replaces the contents with `image`, reusing the buffer. The copy happens
+    /// before the next submitted work runs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `image` differs in size, which is a bug in the caller.
+    pub(crate) fn write(&self, gpu: &GpuContext, image: &LinearImage) {
+        assert_eq!(image.size(), self.size, "a GPU image keeps its size");
+        gpu.queue()
+            .write_buffer(&self.buffer, 0, bytemuck::cast_slice(image.pixels()));
     }
 
     /// Allocates an image of `size` with every value 0.0, e.g. for accumulators.

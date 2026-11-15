@@ -122,7 +122,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **3.5 Accumulate and finish shaders** (M)
   - Weighted sum + sharpest-frame index, then normalize.
   - ✔ Check: none.
-- [ ] **3.6 GPU pipeline** (M)
+- [x] **3.6 GPU pipeline** (M)
   - `stack` uses the GPU by default. `--cpu` keeps the reference path.
   - Per-frame timings are logged.
   - ✔ Check: the GPU and CPU TIFFs look the same, and the GPU is much faster.

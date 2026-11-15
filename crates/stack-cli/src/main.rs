@@ -35,7 +35,7 @@ enum Command {
         /// The TIFF file to write. An existing file is replaced.
         tiff: PathBuf,
     },
-    /// Stacks one focus stack of a folder on the CPU, without alignment, into a 16-bit TIFF.
+    /// Stacks one focus stack of a folder on the GPU, without alignment, into a 16-bit TIFF.
     Stack(StackArgs),
     /// Opens the GPU and prints its name and limits. For debugging.
     #[command(hide = true)]
