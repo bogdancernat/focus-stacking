@@ -194,7 +194,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **4.6 Feature matching** (M). New crate: `imageproc`.
   - FAST corners and BRIEF descriptors on 1/4-scale images, then matching between neighbouring frames.
   - ✔ Check: none.
-- [ ] **4.7 RANSAC homography** (M)
+- [x] **4.7 RANSAC homography** (M)
   - Robust homography fit using `nalgebra`.
   - Unit test: a synthetic point set with outliers.
   - ✔ Check: none.
