@@ -3,7 +3,8 @@
 use std::ops::RangeInclusive;
 
 use eframe::egui;
-use egui::{Align, Checkbox, Layout};
+use egui::{Align, Button, Checkbox, Key, KeyboardShortcut, Layout, Modifiers, Vec2};
+use egui_phosphor::regular as icons;
 use stack_core::{Alignment, StackSettings};
 
 use crate::ui::slider::Slider;
@@ -18,13 +19,39 @@ const BLUR_RANGE: RangeInclusive<f32> = 0.0..=10.0;
 /// The blur slider snaps to steps this large, in pixels.
 const BLUR_STEP: f32 = 0.5;
 
+/// Saves the selected stack's result.
+const EXPORT_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::E);
+
+/// What the Export button can do right now.
+pub enum ExportButton {
+    /// There is nothing to export, for this reason, shown as the button's tooltip.
+    Unavailable(&'static str),
+    /// The selected stack's result can be saved.
+    Ready,
+    /// A result is being saved.
+    Saving,
+}
+
+/// The state of the inspector's buttons.
+pub struct Inspector {
+    pub stack: StackButton,
+    pub export: ExportButton,
+}
+
+/// What the user asked for in the inspector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InspectorAction {
+    Stack(StackAction),
+    Export,
+}
+
 /// Shows the panel, editing `settings` in place, and returns what the user asked
-/// for with the Stack button.
+/// for with its buttons or their shortcuts.
 pub fn show(
     ui: &mut egui::Ui,
     settings: &mut StackSettings,
-    button: &StackButton,
-) -> Option<StackAction> {
+    inspector: &Inspector,
+) -> Option<InspectorAction> {
     egui::Panel::right("inspector")
         .resizable(true)
         .default_size(theme::SIDE_PANEL_WIDTH)
@@ -33,14 +60,16 @@ pub fn show(
         .show(ui, |ui| {
             ui.heading("Inspector");
             // The settings of a running stack are fixed.
-            let editable = !matches!(button, StackButton::Running { .. });
+            let editable = !matches!(inspector.stack, StackButton::Running { .. });
             ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
-            output_settings(ui);
+            let export = output_settings(ui, &inspector.export);
 
-            ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                stack_controls::show(ui, button)
-            })
-            .inner
+            let stack = ui
+                .with_layout(Layout::bottom_up(Align::Center), |ui| {
+                    stack_controls::show(ui, &inspector.stack)
+                })
+                .inner;
+            stack.map(InspectorAction::Stack).or(export)
         })
         .inner
 }
@@ -86,8 +115,33 @@ fn labeled_value(ui: &mut egui::Ui, label: &str, value: &str) {
     });
 }
 
-fn output_settings(ui: &mut egui::Ui) {
+fn output_settings(ui: &mut egui::Ui, button: &ExportButton) -> Option<InspectorAction> {
     widgets::section_heading(ui, "Output");
     ui.label("16-bit TIFF");
     ui.weak("sRGB, lossless compression");
+    ui.add_space(theme::SECTION_GAP_BELOW);
+
+    let size = Vec2::new(ui.available_width(), theme::PRIMARY_BUTTON_HEIGHT);
+    match button {
+        ExportButton::Unavailable(reason) => {
+            let button = Button::new((widgets::icon(icons::EXPORT), "Export…")).min_size(size);
+            ui.add_enabled(false, button)
+                .on_disabled_hover_text(*reason);
+            None
+        }
+        ExportButton::Ready => {
+            let shortcut = ui.input_mut(|input| input.consume_shortcut(&EXPORT_SHORTCUT));
+            let button = Button::new((widgets::icon(icons::EXPORT), "Export…")).min_size(size);
+            let clicked = ui
+                .add(button)
+                .on_hover_text("Save the result as a 16-bit TIFF (Cmd+E)")
+                .clicked();
+            (clicked || shortcut).then_some(InspectorAction::Export)
+        }
+        ExportButton::Saving => {
+            let button = Button::new((widgets::icon(icons::EXPORT), "Saving…")).min_size(size);
+            ui.add_enabled(false, button);
+            None
+        }
+    }
 }

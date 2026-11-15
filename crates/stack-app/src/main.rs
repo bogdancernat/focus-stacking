@@ -3,6 +3,7 @@
 mod app;
 mod background_job;
 mod display_text;
+mod export;
 mod frame_preview;
 mod opened_folder;
 mod preview_source;

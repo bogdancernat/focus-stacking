@@ -1,5 +1,8 @@
 //! Starting, following and stopping a stack run from the app.
 
+use std::mem;
+use std::sync::Arc;
+
 use eframe::egui;
 
 use super::StackerApp;
@@ -58,20 +61,29 @@ impl StackerApp {
 
     /// What the viewer's Result mode can show for the selected stack, if anything.
     pub(super) fn result_view(&self) -> Option<ResultView<'_>> {
-        let Some(Selection::StackFrame { stack, .. }) = self.folder.as_ref()?.selection else {
-            return None;
-        };
+        let stack = self.selected_stack()?;
         if let Some(run) = self.stack_run.as_ref().filter(|run| run.stack == stack) {
             return Some(ResultView::Live(run.live_result()));
         }
-        let result = self
-            .result
-            .as_ref()
-            .filter(|result| result.stack == stack)?;
+        let result = self.selected_result()?;
         Some(ResultView::Final {
             image: &result.texture,
             depth: &result.depth,
         })
+    }
+
+    /// The index of the selected stack, if a stack is selected.
+    fn selected_stack(&self) -> Option<usize> {
+        match self.folder.as_ref()?.selection? {
+            Selection::StackFrame { stack, .. } => Some(stack),
+            Selection::Single(_) => None,
+        }
+    }
+
+    /// The selected stack's finished result, if it has one.
+    pub(super) fn selected_result(&self) -> Option<&StackResult> {
+        let stack = self.selected_stack()?;
+        self.result.as_ref().filter(|result| result.stack == stack)
     }
 
     /// Asks the running stack, if any, to stop.
@@ -90,20 +102,21 @@ impl StackerApp {
             return;
         };
         let stack = run.stack;
+        let file_name = mem::take(&mut run.file_name);
         self.stack_run = None;
         match outcome {
             RunOutcome::Finished { stacked, took } => {
                 let texture = thumbnails::upload(egui_ctx, "stack result", &stacked.preview);
                 let depth = thumbnails::upload(egui_ctx, "depth map", &stacked.depth_preview);
+                let size = stacked.output.image.size();
                 self.result = Some(StackResult {
                     stack,
                     texture,
                     depth,
+                    image: Arc::new(stacked.output.image),
+                    file_name,
                 });
-                self.show_notice(format!(
-                    "Stacked into {} in {took:.1?}",
-                    stacked.output.image.size()
-                ));
+                self.show_notice(format!("Stacked into {size} in {took:.1?}"));
             }
             RunOutcome::Cancelled => self.show_notice("Stacking cancelled".to_owned()),
             RunOutcome::Failed(error) => self.show_error(&error),

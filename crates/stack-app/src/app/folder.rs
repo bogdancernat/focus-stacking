@@ -1,0 +1,72 @@
+//! Opening a folder, and acting on the library's clicks.
+
+use std::path::PathBuf;
+
+use eframe::egui;
+
+use super::StackerApp;
+use crate::opened_folder::OpenedFolder;
+use crate::ui::library::LibraryAction;
+use crate::ui::viewport::Viewport;
+
+impl StackerApp {
+    /// Picks up the folder's scan, thumbnails and preview.
+    pub(super) fn poll_folder(&mut self, egui_ctx: &egui::Context) {
+        let Some(folder) = &mut self.folder else {
+            return;
+        };
+        if let Err(error) = folder.poll(egui_ctx) {
+            self.folder = None;
+            self.show_error(&error);
+        }
+    }
+
+    pub(super) fn handle_library_action(
+        &mut self,
+        action: LibraryAction,
+        egui_ctx: &egui::Context,
+    ) {
+        let folder = self.folder.as_mut();
+        match (action, folder) {
+            (LibraryAction::OpenFolder, _) => self.pick_and_open_folder(egui_ctx),
+            (LibraryAction::SelectStack(index), Some(folder)) => {
+                folder.select_stack(index, egui_ctx);
+            }
+            (LibraryAction::SelectSingle(index), Some(folder)) => {
+                folder.select_single(index, egui_ctx);
+            }
+            // No folder is open, so there is nothing to select.
+            (_, None) => {}
+        }
+    }
+
+    fn pick_and_open_folder(&mut self, egui_ctx: &egui::Context) {
+        let mut dialog = rfd::FileDialog::new().set_title("Open Folder");
+        if let Some(folder) = &self.folder {
+            dialog = dialog.set_directory(&folder.path);
+        }
+
+        // The native dialog is modal, so blocking this frame until it closes is fine.
+        let Some(path) = dialog.pick_folder() else {
+            return;
+        };
+        self.open_folder(path, egui_ctx);
+    }
+
+    /// Opens `path` in place of the current folder.
+    pub(super) fn open_folder(&mut self, path: PathBuf, egui_ctx: &egui::Context) {
+        match OpenedFolder::open(path, egui_ctx) {
+            Ok(folder) => {
+                // Replacing the old folder drops its scan job and its stack run,
+                // which cancels them.
+                self.folder = Some(folder);
+                self.stack_run = None;
+                self.result = None;
+                self.viewport = Viewport::Fit;
+                self.last_error = None;
+                self.notice = None;
+            }
+            Err(error) => self.show_error(&error),
+        }
+    }
+}

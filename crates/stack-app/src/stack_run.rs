@@ -11,6 +11,7 @@ use stack_core::{
 };
 
 use crate::background_job::BackgroundJob;
+use crate::export::default_file_name;
 use crate::frame_preview::max_texture_edge;
 use crate::thumbnails;
 
@@ -40,6 +41,8 @@ pub enum RunOutcome {
 pub struct StackRun {
     /// Index of the stack in the opened folder.
     pub stack: usize,
+    /// The file name an export of the result suggests.
+    pub file_name: String,
     job: BackgroundJob<Stacked>,
     /// Downscaled copies of the blend so far, sent by the job while it stacks.
     live_results: Receiver<PreviewImage>,
@@ -60,6 +63,7 @@ impl StackRun {
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
         tracing::info!("Stacking {} frames with {settings:?}", frames.frames.len());
+        let file_name = default_file_name(&frames);
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
         let max_edge = max_texture_edge(egui_ctx);
@@ -87,6 +91,7 @@ impl StackRun {
         })?;
         Ok(Self {
             stack,
+            file_name,
             job,
             live_results,
             live_texture: None,

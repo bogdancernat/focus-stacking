@@ -179,7 +179,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **5.6 Depth map view** (S)
   - A Depth view mode, also on <kbd>D</kbd>.
   - ✔ Check: the depth map shows a front-to-back gradient.
-- [ ] **5.7 Export** (S)
+- [x] **5.7 Export** (S)
   - A save dialog, also on <kbd>Cmd</kbd>+<kbd>E</kbd>, writes the 16-bit TIFF.
   - The default file name comes from the stack's first and last file.
   - ✔ Check: the exported file opens correctly in an editor.
