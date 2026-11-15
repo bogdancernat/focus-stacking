@@ -113,7 +113,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Upload a `LinearImage` to the GPU and read it back.
   - Hidden debug command: `stack-cli gpu-roundtrip <file.ORF> <out.tif>`.
   - ✔ Check: the output is identical to `convert`.
-- [ ] **3.3 Focus measure shader** (M)
+- [x] **3.3 Focus measure shader** (M)
   - WGSL shader for luminance + Laplacian, plus its Rust wrapper.
   - ✔ Check: none.
 - [ ] **3.4 Blur shader** (S)

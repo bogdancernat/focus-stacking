@@ -7,7 +7,6 @@ use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoderDescriptor, Map
 
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
-use crate::byte_size::ByteSize;
 use crate::raster::{ImageSize, LinearImage};
 
 /// Bytes per pixel: four `f32` values, red, green, blue and alpha.
@@ -31,7 +30,7 @@ impl GpuImage {
     /// and [`GpuError::Empty`] when it has no pixels.
     pub fn upload(gpu: &GpuContext, image: &LinearImage) -> Result<Self, GpuError> {
         let size = image.size();
-        let byte_len = buffer_len(gpu, size)?;
+        let byte_len = gpu.storage_buffer_len(size, BYTES_PER_PIXEL)?;
         let buffer = gpu.device().create_buffer(&BufferDescriptor {
             label: Some("linear image"),
             size: byte_len,
@@ -46,6 +45,11 @@ impl GpuImage {
     /// Width and height in pixels.
     pub fn size(&self) -> ImageSize {
         self.size
+    }
+
+    /// The storage buffer, for binding to a shader.
+    pub(crate) fn buffer(&self) -> &Buffer {
+        &self.buffer
     }
 
     /// Copies the image back to the CPU, after all work submitted so far has finished.
@@ -103,24 +107,4 @@ impl fmt::Debug for GpuImage {
             .field("format", &"linear RGBA f32, GPU storage buffer")
             .finish_non_exhaustive()
     }
-}
-
-/// The buffer length an image of `size` needs, checked against the GPU's limit.
-fn buffer_len(gpu: &GpuContext, size: ImageSize) -> Result<u64, GpuError> {
-    if size.pixel_count() == 0 {
-        return Err(GpuError::Empty(size));
-    }
-    let max = gpu.max_buffer_size();
-    let needed = u64::try_from(size.pixel_count())
-        .ok()
-        .and_then(|pixels| pixels.checked_mul(BYTES_PER_PIXEL))
-        .unwrap_or(u64::MAX);
-    if needed > max.0 {
-        return Err(GpuError::TooLarge {
-            image_size: size,
-            needed: ByteSize(needed),
-            max,
-        });
-    }
-    Ok(needed)
 }

@@ -12,7 +12,7 @@ rust-version = "1.100"
 [workspace.dependencies]
 stack-core = { path = "crates/stack-core" }
 anyhow = "1"
-bytemuck = "1"
+bytemuck = { version = "1", features = ["derive"] }
 clap = { version = "4", features = ["derive"] }
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "accesskit"] }
 # 0.14 is built against egui 0.36. We only use its icon constants and font bytes,

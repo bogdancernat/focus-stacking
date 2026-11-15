@@ -1,8 +1,14 @@
-//! GPU compute with wgpu: the shared device, images in GPU memory, and later the stacking shaders.
+//! GPU compute with wgpu: the shared device, images in GPU memory, and the stacking shaders.
 
 mod gpu_context;
 mod gpu_error;
 mod gpu_image;
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod gpu_scalar_image;
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod laplacian_pass;
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod workgroups;
 
 pub use gpu_context::GpuContext;
 pub use gpu_error::GpuError;

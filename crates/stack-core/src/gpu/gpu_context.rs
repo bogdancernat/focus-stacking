@@ -7,6 +7,7 @@ use wgpu::{
 
 use super::gpu_error::GpuError;
 use crate::byte_size::ByteSize;
+use crate::raster::ImageSize;
 
 /// A GPU device and its queue, shared by every GPU stage.
 ///
@@ -59,9 +60,43 @@ impl GpuContext {
         &self.name
     }
 
-    /// The largest buffer the device can create.
+    /// The largest buffer the device can create and bind to a shader as storage.
     pub fn max_buffer_size(&self) -> ByteSize {
-        ByteSize(self.device.limits().max_buffer_size)
+        let limits = self.device.limits();
+        ByteSize(
+            limits
+                .max_buffer_size
+                .min(limits.max_storage_buffer_binding_size),
+        )
+    }
+
+    /// The length in bytes of a storage buffer holding `bytes_per_pixel` for each pixel of `size`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GpuError::Empty`] for an image with no pixels, and
+    /// [`GpuError::TooLarge`] when the buffer would exceed [`GpuContext::max_buffer_size`].
+    pub(crate) fn storage_buffer_len(
+        &self,
+        size: ImageSize,
+        bytes_per_pixel: u64,
+    ) -> Result<u64, GpuError> {
+        if size.pixel_count() == 0 {
+            return Err(GpuError::Empty(size));
+        }
+        let max = self.max_buffer_size();
+        let needed = u64::try_from(size.pixel_count())
+            .ok()
+            .and_then(|pixels| pixels.checked_mul(bytes_per_pixel))
+            .unwrap_or(u64::MAX);
+        if needed > max.0 {
+            return Err(GpuError::TooLarge {
+                image_size: size,
+                needed: ByteSize(needed),
+                max,
+            });
+        }
+        Ok(needed)
     }
 }
 
