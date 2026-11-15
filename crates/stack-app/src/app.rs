@@ -5,6 +5,8 @@ mod folder;
 mod stacking;
 mod viewing;
 
+use std::path::Path;
+
 use eframe::egui;
 use stack_core::{GpuContext, StackSettings};
 
@@ -15,9 +17,12 @@ use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::inspector::{Inspector, InspectorAction};
 use crate::ui::stack_controls::StackAction;
-use crate::ui::status_bar::Status;
+use crate::ui::status_bar::{Status, StatusAction};
 use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
+
+/// Storage key of the folder that was open when the app last closed.
+const LAST_FOLDER_KEY: &str = "last_folder";
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
@@ -69,7 +74,7 @@ impl StackerApp {
             None => tracing::warn!("No wgpu renderer: stacking is unavailable"),
         }
 
-        Self {
+        let mut app = Self {
             gpu,
             last_error: None,
             notice: None,
@@ -80,7 +85,14 @@ impl StackerApp {
             export: None,
             view: ViewMode::default(),
             viewport: Viewport::default(),
+        };
+        let last_folder = creation_context
+            .storage
+            .and_then(|storage| storage.get_string(LAST_FOLDER_KEY));
+        if let Some(path) = last_folder.and_then(|path| Self::reopenable(Path::new(&path))) {
+            app.open_folder(path, &creation_context.egui_ctx);
         }
+        app
     }
 
     fn show_error(&mut self, error: &anyhow::Error) {
@@ -105,6 +117,7 @@ impl StackerApp {
 
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.open_dropped_folder(ui);
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
         self.poll_export();
@@ -119,7 +132,9 @@ impl eframe::App for StackerApp {
             last_error: self.last_error.as_deref(),
             notice: self.notice.as_deref(),
         };
-        ui::status_bar::show(ui, gpu_name, &status);
+        if let Some(StatusAction::DismissError) = ui::status_bar::show(ui, gpu_name, &status) {
+            self.last_error = None;
+        }
         let picked_frame = ui::filmstrip::show(ui, self.folder.as_ref());
         let library_action = ui::library::show(ui, self.folder.as_ref());
         let inspector = Inspector {
@@ -147,6 +162,15 @@ impl eframe::App for StackerApp {
         }
         if let Some(action) = inspector_action {
             self.handle_inspector_action(action, ui.ctx());
+        }
+        ui::drop_overlay::show(ui.ctx());
+    }
+
+    /// Remembers the open folder for the next start. eframe remembers the window size.
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if let Some(folder) = &self.folder {
+            // A path that isn't valid UTF-8 comes back altered and is then not reopened.
+            storage.set_string(LAST_FOLDER_KEY, folder.path.to_string_lossy().into_owned());
         }
     }
 }

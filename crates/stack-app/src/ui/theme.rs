@@ -56,6 +56,8 @@ pub const SLIDER_THUMB: Color32 = Color32::from_gray(235);
 pub const WARNING: Color32 = Color32::from_rgb(232, 168, 56);
 /// Errors in the status bar.
 pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
+/// Dims the window while a folder is dragged over it.
+pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 /// Background of the selected library entry: a dark shade of the accent.
 pub const SELECTION_FILL: Color32 = Color32::from_rgb(38, 62, 96);
 /// Background of a library entry under the pointer.

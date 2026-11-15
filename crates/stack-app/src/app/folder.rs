@@ -1,6 +1,6 @@
 //! Opening a folder, and acting on the library's clicks.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use eframe::egui;
 
@@ -51,6 +51,36 @@ impl StackerApp {
             return;
         };
         self.open_folder(path, egui_ctx);
+    }
+
+    /// Opens a folder dropped onto the window. A dropped file opens the folder it is in.
+    pub(super) fn open_dropped_folder(&mut self, ui: &egui::Ui) {
+        let dropped = ui.input(|input| {
+            input
+                .raw
+                .dropped_files
+                .iter()
+                .map(|file| file.path().to_owned())
+                .next()
+        });
+        let Some(path) = dropped else {
+            return;
+        };
+        let folder = if path.is_dir() {
+            path
+        } else {
+            let Some(parent) = path.parent() else {
+                return;
+            };
+            parent.to_owned()
+        };
+        self.open_folder(folder, ui.ctx());
+    }
+
+    /// The folder to show for `path`, as saved by an earlier session: `None` if it
+    /// is gone, e.g. on a card that was ejected.
+    pub(super) fn reopenable(path: &Path) -> Option<PathBuf> {
+        path.is_dir().then(|| path.to_owned())
     }
 
     /// Opens `path` in place of the current folder.

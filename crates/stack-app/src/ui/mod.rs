@@ -3,6 +3,7 @@
 //! Panels are added in order: edge panels first, the central viewer last,
 //! because the central panel takes whatever space is left.
 
+pub mod drop_overlay;
 pub mod filmstrip;
 mod fonts;
 pub mod inspector;

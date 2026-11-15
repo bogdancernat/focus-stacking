@@ -1,7 +1,7 @@
 //! Bottom bar: the GPU in use, stacking progress, the latest error or notice, and the app version.
 
 use eframe::egui;
-use egui::{Align, Layout};
+use egui::{Align, Button, Label, Layout};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
@@ -11,6 +11,16 @@ use crate::ui::widgets;
 
 /// Width of the progress bar, in points.
 const PROGRESS_WIDTH: f32 = 160.0;
+
+/// Room kept free for the app version at the right end, in points.
+const VERSION_WIDTH: f32 = 140.0;
+
+/// What the user asked for in the status bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusAction {
+    /// Hide the error.
+    DismissError,
+}
 
 /// What the status bar reports besides the GPU.
 pub struct Status<'a> {
@@ -22,7 +32,8 @@ pub struct Status<'a> {
     pub notice: Option<&'a str>,
 }
 
-pub fn show(ui: &mut egui::Ui, gpu_name: &str, status: &Status<'_>) {
+/// Shows the bar. A long error is cut short, with the full text on hover.
+pub fn show(ui: &mut egui::Ui, gpu_name: &str, status: &Status<'_>) -> Option<StatusAction> {
     egui::Panel::bottom("status_bar")
         .exact_size(theme::STATUS_BAR_HEIGHT)
         .frame(theme::bar_frame())
@@ -49,18 +60,30 @@ pub fn show(ui: &mut egui::Ui, gpu_name: &str, status: &Status<'_>) {
                         theme::TEXT_WEAK,
                     ));
                 }
-                if let Some(error) = status.last_error {
-                    ui.separator();
-                    ui.label(widgets::icon_and_text(
-                        icons::WARNING_CIRCLE,
-                        error,
-                        theme::ERROR,
-                    ));
-                }
+                let action = status.last_error.and_then(|error| error_message(ui, error));
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.weak(format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION));
                 });
-            });
-        });
+                action
+            })
+            .inner
+        })
+        .inner
+}
+
+/// The error, cut to the room left, and a button that dismisses it.
+fn error_message(ui: &mut egui::Ui, error: &str) -> Option<StatusAction> {
+    ui.separator();
+    let text = widgets::icon_and_text(icons::WARNING_CIRCLE, error, theme::ERROR);
+    let room = (ui.available_width() - VERSION_WIDTH).max(0.0);
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        ui.add(Label::new(text).truncate()).on_hover_text(error);
+    });
+    let dismiss = Button::new(widgets::icon(icons::X)).frame(false);
+    ui.add(dismiss)
+        .on_hover_text("Dismiss")
+        .clicked()
+        .then_some(StatusAction::DismissError)
 }

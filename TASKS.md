@@ -183,7 +183,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - A save dialog, also on <kbd>Cmd</kbd>+<kbd>E</kbd>, writes the 16-bit TIFF.
   - The default file name comes from the stack's first and last file.
   - ✔ Check: the exported file opens correctly in an editor.
-- [ ] **5.8 Polish** (S)
+- [x] **5.8 Polish** (S)
   - Drag and drop a folder onto the window to open it.
   - Remember the last folder and the window size.
   - Clear error messages.
