@@ -11,6 +11,7 @@ mod grouping;
 mod job;
 mod raster;
 mod raw;
+mod stack;
 mod tiff_tags;
 
 pub use export::{TiffExportError, write_tiff};
@@ -24,6 +25,7 @@ pub use raw::{
     DecodeError, FolderScanError, OrfMetadataError, PreviewError, decode_raw, find_raw_files,
     read_embedded_preview,
 };
+pub use stack::{FocusMeasure, FocusSettings};
 pub use tiff_tags::{FieldType, TiffError};
 
 /// Human-readable application name, shared by the GUI and the CLI.

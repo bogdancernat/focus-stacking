@@ -21,6 +21,11 @@ impl ImageSize {
     pub fn pixel_count(&self) -> usize {
         to_usize(self.width) * to_usize(self.height)
     }
+
+    /// Number of pixels per row, for indexing into pixel buffers.
+    pub(crate) fn row_len(&self) -> usize {
+        to_usize(self.width)
+    }
 }
 
 impl fmt::Display for ImageSize {

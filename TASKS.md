@@ -87,7 +87,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
     - the TIFF opens in Preview or Lightroom with correct colors,
     - Preview's inspector shows the sRGB profile,
     - the file is clearly smaller than 120 MB.
-- [ ] **2.3 Focus measure (CPU)** (M)
+- [x] **2.3 Focus measure (CPU)** (M)
   - Per pixel: luminance, then the Laplacian's absolute value, then a separable Gaussian blur.
   - Uses `rayon`.
   - Unit test: a sharp edge scores higher than a flat area.
