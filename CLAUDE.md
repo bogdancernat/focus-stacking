@@ -166,5 +166,7 @@ Add `tracing` logs at key steps (files found, groups detected, per-frame timings
 
 ## Workflow rules
 
+- Work one task at a time from `TASKS.md`, only the task the user names. When it is committed, tick its box in the same commit.
+  Don't drift into the next task. If a task turns out bigger than its size, stop and propose a split.
 - Do not commit, and do not start implementing a milestone, until the user asks.
 - Ask before installing any tool or system dependency.

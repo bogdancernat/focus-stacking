@@ -30,6 +30,7 @@ All are well-known, actively maintained crates.
 | Linear algebra | `nalgebra` | Transforms, homography solving and least squares for alignment. |
 | Feature detection | `imageproc` | FAST corners and BRIEF descriptors for coarse handheld alignment. |
 | File dialogs | `rfd` | Native macOS file picker. |
+| Command line | `clap` (derive) | The standard Rust argument parser. Used by the `stack-cli` tool for testing and debugging. |
 | CPU parallelism | `rayon` | Thumbnails, decoding and alignment estimation. |
 | GPU data casting | `bytemuck` | Standard companion to wgpu. |
 | Errors | `anyhow` (app), `thiserror` (core) | Standard. |
