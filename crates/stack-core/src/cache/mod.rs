@@ -1,0 +1,12 @@
+//! An on-disk cache of finished stacks, so results needn't stay in memory.
+
+mod cache_error;
+mod cache_key;
+mod cached_result;
+mod result_cache;
+mod result_header;
+
+pub use cache_error::CacheError;
+pub use cache_key::CacheKey;
+pub use cached_result::CachedResult;
+pub use result_cache::ResultCache;

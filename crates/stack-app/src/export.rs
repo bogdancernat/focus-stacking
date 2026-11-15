@@ -1,13 +1,13 @@
 //! Saving a stacked result as a 16-bit TIFF, on a background thread.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{FocusStack, Frame, LinearImage};
+use stack_core::{FocusStack, Frame, ResultCache};
 
 use crate::background_job::BackgroundJob;
+use crate::stack_result::StoredResult;
 
 /// Extension of exported files.
 const EXTENSION: &str = "tif";
@@ -20,15 +20,18 @@ pub struct Export {
 }
 
 impl Export {
-    /// Starts writing `image` to `path`, replacing any file there.
+    /// Starts writing the `stored` result to `path`, replacing any file there.
+    /// A cached result is read back from `cache` first.
     pub fn start(
-        image: Arc<LinearImage>,
+        stored: StoredResult,
+        cache: ResultCache,
         path: PathBuf,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
         let target = path.clone();
         let job = BackgroundJob::spawn("export", egui_ctx, move |_| {
-            stack_core::write_tiff(&image, &target)
+            stored
+                .read(&cache, |image, _| stack_core::write_tiff(image, &target))?
                 .with_context(|| format!("cannot save {}", target.display()))
         })?;
         Ok(Self { path, job })

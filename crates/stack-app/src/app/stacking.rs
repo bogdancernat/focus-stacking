@@ -1,17 +1,15 @@
 //! Starting, following and stopping a stack run from the app.
 
-use std::mem;
-use std::sync::Arc;
+use std::time::Duration;
 
 use eframe::egui;
 
 use super::StackerApp;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
-use crate::stack_run::{RunOutcome, StackRun};
+use crate::stack_run::{RunOutcome, StackRun, Stacked};
 use crate::ui::stack_controls::StackButton;
 use crate::view_mode::ViewMode;
-use crate::viewer_texture::ViewerTexture;
 
 impl StackerApp {
     /// What the Stack button can do, given the selection and any running stack.
@@ -46,7 +44,15 @@ impl StackerApp {
             return;
         };
         // A stack's frame list holds only paths and capture info, so cloning it is cheap.
-        let run = StackRun::start(gpu.clone(), stack, frames.clone(), self.settings, egui_ctx);
+        let cache = self.cache.clone();
+        let run = StackRun::start(
+            gpu.clone(),
+            stack,
+            frames.clone(),
+            self.settings,
+            cache,
+            egui_ctx,
+        );
         match run {
             Ok(run) => {
                 self.stack_run = Some(run);
@@ -65,11 +71,25 @@ impl StackerApp {
         if let Some(run) = self.stack_run.as_ref().filter(|run| run.stack == stack) {
             return Some(ResultView::Live(run.live_result()));
         }
-        let result = self.selected_result()?;
+        self.selected_result()?;
+        let Some(shown) = self.results.shown(stack) else {
+            return Some(ResultView::Loading);
+        };
         Some(ResultView::Final {
-            image: &result.texture,
-            depth: &result.depth,
+            image: &shown.image,
+            depth: &shown.depth,
         })
+    }
+
+    /// Keeps the viewer's result in step with the selected stack. Call once per frame.
+    pub(super) fn follow_selected_result(&mut self, egui_ctx: &egui::Context) {
+        let selected = self.selected_stack();
+        if let Err(error) = self
+            .results
+            .follow_selection(selected, &self.cache, egui_ctx)
+        {
+            self.show_error(&error);
+        }
     }
 
     /// The index of the selected stack, if a stack is selected.
@@ -101,24 +121,41 @@ impl StackerApp {
             return;
         };
         let stack = run.stack;
-        let file_name = mem::take(&mut run.file_name);
         self.stack_run = None;
         match outcome {
             RunOutcome::Finished { stacked, took } => {
-                let texture = ViewerTexture::upload(egui_ctx, "stack result", &stacked.preview);
-                let depth = ViewerTexture::upload(egui_ctx, "depth map", &stacked.depth_preview);
-                let size = stacked.output.image.size();
-                self.results.insert(StackResult {
-                    stack,
-                    texture,
-                    depth,
-                    image: Arc::new(stacked.output.image),
-                    file_name,
-                });
-                self.show_notice(format!("Stacked into {size} in {took:.1?}"));
+                self.keep_result(stack, stacked, took, egui_ctx)
             }
             RunOutcome::Cancelled => self.show_notice("Stacking cancelled".to_owned()),
             RunOutcome::Failed(error) => self.show_error(&error),
         }
+    }
+
+    /// Keeps the result of the stack at `stack`, and shows it if that stack is selected.
+    fn keep_result(
+        &mut self,
+        stack: usize,
+        stacked: Stacked,
+        took: Duration,
+        egui_ctx: &egui::Context,
+    ) {
+        let Stacked {
+            previews,
+            size,
+            stored,
+            cache_error,
+        } = stacked;
+        self.results.insert(StackResult {
+            stack,
+            size,
+            stored,
+        });
+        if self.selected_stack() == Some(stack) {
+            self.results.show(stack, &previews, egui_ctx);
+        }
+        if let Some(error) = cache_error {
+            self.show_error(&error);
+        }
+        self.show_notice(format!("Stacked into {size} in {took:.1?}"));
     }
 }

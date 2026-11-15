@@ -63,7 +63,10 @@ pub fn show(
             };
             let mut canvas = Canvas { viewport, preset };
             let image = match (picked.unwrap_or(shown), result, folder) {
-                (ViewMode::Result, Some(result), _) => stack_result(ui, result, &mut canvas),
+                (ViewMode::Result, Some(result), _)
+                | (ViewMode::Depth, Some(result @ ResultView::Loading), _) => {
+                    stack_result(ui, result, &mut canvas)
+                }
                 (ViewMode::Depth, Some(ResultView::Final { depth, .. }), _) => {
                     Some(canvas.place(ui, depth))
                 }
@@ -98,6 +101,15 @@ fn stack_result(
                 icons::STACK,
                 "Stacking…",
                 "The result builds up here after the first frames",
+            );
+            None
+        }
+        ResultView::Loading => {
+            widgets::empty_state(
+                ui,
+                icons::STACK,
+                "Loading the result…",
+                "Reading it back from the result cache",
             );
             None
         }

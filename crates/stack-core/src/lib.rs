@@ -8,6 +8,7 @@
 
 mod align;
 mod byte_size;
+mod cache;
 mod export;
 mod gpu;
 mod grouping;
@@ -19,6 +20,7 @@ mod tiff_tags;
 
 pub use align::{AlignError, Alignment, Homography, Similarity};
 pub use byte_size::ByteSize;
+pub use cache::{CacheError, CacheKey, CachedResult, ResultCache};
 pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
 pub use gpu::{GpuContext, GpuError, GpuImage, stack_frames_on_gpu};
 pub use grouping::{

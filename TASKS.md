@@ -239,7 +239,7 @@ Today each result stays in RAM (about 320 MB per stack) until the folder closes,
 Each stack takes several clicks, the TIFF carries no metadata, and every frame is always used.
 M7 makes a whole card dump stack in one click, with flat memory and Lightroom-ready output.
 
-- [ ] **7.1 Result cache on disk** (M). New crate: `half` (already in the build through wgpu).
+- [x] **7.1 Result cache on disk** (M). New crate: `half` (already in the build through wgpu).
   - A finished result is written to `~/Library/Caches/Focus Stacker/` as linear RGB `f16`, plus its depth map.
   - The cache is keyed by the stack's frames: file name, size and modification time.
     The settings used are stored next to it.

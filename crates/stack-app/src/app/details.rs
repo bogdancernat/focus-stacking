@@ -44,7 +44,7 @@ impl StackerApp {
             return ResultState::Stacking;
         }
         match self.results.get(stack) {
-            Some(result) => ResultState::Stacked(result.image.size()),
+            Some(result) => ResultState::Stacked(result.size),
             None => ResultState::NotStacked,
         }
     }

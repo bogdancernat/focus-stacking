@@ -1,0 +1,88 @@
+//! The one finished result the viewer shows, and loading it in the background.
+
+use std::time::Instant;
+
+use eframe::egui;
+use stack_core::{DepthMap, LinearImage, PreviewImage, ResultCache};
+
+use crate::background_job::BackgroundJob;
+use crate::frame_preview::max_texture_edge;
+use crate::stack_result::StoredResult;
+use crate::viewer_texture::ViewerTexture;
+
+/// A finished stack's image and depth map, made small enough to upload.
+pub struct ResultPreviews {
+    /// The result in sRGB, shrunk to fit a texture if needed.
+    pub image: PreviewImage,
+    /// The depth map in gray levels, nearest white, shrunk like `image`.
+    pub depth: PreviewImage,
+}
+
+impl ResultPreviews {
+    /// Makes the previews of `image` and `depth`, at most `max_edge` pixels on a side.
+    /// Slow for a full-size result: call it off the UI thread.
+    pub fn of(image: &LinearImage, depth: &DepthMap, max_edge: u32) -> Self {
+        Self {
+            image: PreviewImage::from_linear(image).into_thumbnail(max_edge),
+            depth: depth.to_preview().into_thumbnail(max_edge),
+        }
+    }
+}
+
+/// A stack's result, uploaded for the viewer.
+pub struct ShownResult {
+    /// Index of the stack in the opened folder.
+    pub stack: usize,
+    /// The stacked image.
+    pub image: ViewerTexture,
+    /// The depth map.
+    pub depth: ViewerTexture,
+}
+
+impl ShownResult {
+    /// Uploads `previews` as the result of the stack at index `stack`.
+    pub fn upload(stack: usize, previews: &ResultPreviews, egui_ctx: &egui::Context) -> Self {
+        Self {
+            stack,
+            image: ViewerTexture::upload(egui_ctx, "stack result", &previews.image),
+            depth: ViewerTexture::upload(egui_ctx, "depth map", &previews.depth),
+        }
+    }
+}
+
+/// A stack's result being read and shrunk for display, on a background thread.
+pub struct ResultLoad {
+    /// Index of the stack in the opened folder.
+    pub stack: usize,
+    job: BackgroundJob<ResultPreviews>,
+}
+
+impl ResultLoad {
+    /// Starts making the previews of `stored`, the result of the stack at index `stack`.
+    pub fn start(
+        stack: usize,
+        stored: StoredResult,
+        cache: ResultCache,
+        egui_ctx: &egui::Context,
+    ) -> anyhow::Result<Self> {
+        let max_edge = max_texture_edge(egui_ctx);
+        let job = BackgroundJob::spawn("result load", egui_ctx, move |_| {
+            let started = Instant::now();
+            let previews = stored.read(&cache, |image, depth| {
+                ResultPreviews::of(image, depth, max_edge)
+            })?;
+            let number = stack + 1;
+            tracing::debug!(
+                "Loaded the result of Stack {number} in {:.0?}",
+                started.elapsed()
+            );
+            Ok(previews)
+        })?;
+        Ok(Self { stack, job })
+    }
+
+    /// Returns the previews, or why they couldn't be made, once done. Call once per frame.
+    pub fn poll(&mut self) -> Option<anyhow::Result<ResultPreviews>> {
+        self.job.poll()
+    }
+}

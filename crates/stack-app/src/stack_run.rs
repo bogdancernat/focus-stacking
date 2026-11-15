@@ -1,27 +1,31 @@
 //! Stacking one stack of the opened folder on a background thread.
 
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
 use stack_core::{
-    Cancelled, FocusStack, GpuContext, JobContext, PreviewImage, Progress, StackError, StackOutput,
-    StackSettings,
+    CacheKey, Cancelled, FocusStack, GpuContext, ImageSize, JobContext, PreviewImage, Progress,
+    ResultCache, StackError, StackOutput, StackSettings, Stage,
 };
 
 use crate::background_job::BackgroundJob;
-use crate::export::default_file_name;
 use crate::frame_preview::max_texture_edge;
+use crate::shown_result::ResultPreviews;
+use crate::stack_result::StoredResult;
 use crate::viewer_texture::ViewerTexture;
 
 /// What a finished run hands back.
 pub struct Stacked {
-    /// The full-size result.
-    pub output: StackOutput,
-    /// The result in sRGB, shrunk to fit a texture if needed, made on the job's thread.
-    pub preview: PreviewImage,
-    /// The depth map in gray levels, nearest white, shrunk like `preview`.
-    pub depth_preview: PreviewImage,
+    /// The result and its depth map, shrunk for display on the job's thread.
+    pub previews: ResultPreviews,
+    /// Width and height of the full-size result.
+    pub size: ImageSize,
+    /// Where the full-size result is kept.
+    pub stored: StoredResult,
+    /// Why the result couldn't be cached, if it couldn't. It is then kept in memory.
+    pub cache_error: Option<anyhow::Error>,
 }
 
 /// How a stack run ended.
@@ -40,8 +44,6 @@ pub enum RunOutcome {
 pub struct StackRun {
     /// Index of the stack in the opened folder.
     pub stack: usize,
-    /// The file name an export of the result suggests.
-    pub file_name: String,
     job: BackgroundJob<Stacked>,
     /// Downscaled copies of the blend so far, sent by the job while it stacks.
     live_results: Receiver<PreviewImage>,
@@ -53,16 +55,17 @@ pub struct StackRun {
 }
 
 impl StackRun {
-    /// Starts stacking `frames`, the folder's stack number `stack`, with `settings`.
+    /// Starts stacking `frames`, the folder's stack number `stack`, with `settings`,
+    /// then saves the result to `cache`.
     pub fn start(
         gpu: GpuContext,
         stack: usize,
         frames: FocusStack,
         settings: StackSettings,
+        cache: ResultCache,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
         tracing::info!("Stacking {} frames with {settings:?}", frames.frames.len());
-        let file_name = default_file_name(&frames);
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
         let max_edge = max_texture_edge(egui_ctx);
@@ -73,24 +76,19 @@ impl StackRun {
                 repaint_ctx.request_repaint();
             };
             let live = Some(&send_live_result as &dyn Fn(PreviewImage));
-            match stack_core::stack_frames_on_gpu(&gpu, &frames, &settings, job, live) {
-                Ok(output) => {
-                    let preview = PreviewImage::from_linear(&output.image).into_thumbnail(max_edge);
-                    let depth_preview = output.depth.to_preview().into_thumbnail(max_edge);
-                    Ok(Stacked {
-                        output,
-                        preview,
-                        depth_preview,
-                    })
-                }
+            let output = match stack_core::stack_frames_on_gpu(&gpu, &frames, &settings, job, live)
+            {
+                Ok(output) => output,
                 // Kept as the bare `Cancelled`, so a stop can be told apart from a failure.
-                Err(StackError::Cancelled(cancelled)) => Err(cancelled.into()),
-                Err(error) => Err(error.into()),
-            }
+                Err(StackError::Cancelled(cancelled)) => return Err(cancelled.into()),
+                Err(error) => return Err(error.into()),
+            };
+            let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
+            job.report(Progress::new(Stage::Saving, 0, 1));
+            Ok(Stacked::keep(output, previews, &frames, &settings, &cache))
         })?;
         Ok(Self {
             stack,
-            file_name,
             job,
             live_results,
             live_texture: None,
@@ -137,5 +135,35 @@ impl StackRun {
     /// The latest progress report, if one has arrived.
     pub fn progress(&self) -> Option<Progress> {
         self.job.progress()
+    }
+}
+
+impl Stacked {
+    /// Saves `output`, the result of `frames`, to `cache` and frees its memory, or
+    /// keeps it in memory if it can't be cached.
+    fn keep(
+        output: StackOutput,
+        previews: ResultPreviews,
+        frames: &FocusStack,
+        settings: &StackSettings,
+        cache: &ResultCache,
+    ) -> Self {
+        let size = output.image.size();
+        let cached = CacheKey::of_stack(frames)
+            .and_then(|key| cache.store(key, &output, settings).map(|()| key));
+        let (stored, cache_error) = match cached {
+            Ok(key) => (StoredResult::Cached(key), None),
+            Err(error) => {
+                let error = anyhow::Error::new(error)
+                    .context("cannot save the result to the cache, so it stays in memory");
+                (StoredResult::InMemory(Arc::new(output)), Some(error))
+            }
+        };
+        Self {
+            previews,
+            size,
+            stored,
+            cache_error,
+        }
     }
 }

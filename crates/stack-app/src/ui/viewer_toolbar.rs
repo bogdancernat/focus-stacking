@@ -119,7 +119,7 @@ fn view_switch(
         )
         .on_hover_text("Show the stacked result (Space)")
         .on_disabled_hover_text("Stack the selected stack to see its result");
-    let has_depth = matches!(result, Some(ResultView::Final { .. }));
+    let has_depth = matches!(result, Some(ResultView::Final { .. } | ResultView::Loading));
     let depth_button = ui
         .add_enabled(
             has_depth,

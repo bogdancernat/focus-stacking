@@ -3,6 +3,7 @@
 mod app;
 mod background_job;
 mod blurred_copy;
+mod cache_folder;
 mod display_text;
 mod export;
 mod frame_preview;
@@ -10,6 +11,7 @@ mod opened_folder;
 mod preview_source;
 mod scanned_folder;
 mod selection;
+mod shown_result;
 mod stack_result;
 mod stack_run;
 mod thumbnails;

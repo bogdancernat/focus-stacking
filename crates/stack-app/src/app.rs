@@ -4,6 +4,7 @@ mod deleting;
 mod details;
 mod exporting;
 mod folder;
+mod messages;
 mod stacking;
 mod viewing;
 
@@ -11,8 +12,9 @@ use std::path::Path;
 
 use eframe::egui;
 use egui::UiBuilder;
-use stack_core::{GpuContext, StackSettings};
+use stack_core::{GpuContext, ResultCache, StackSettings};
 
+use crate::cache_folder::result_cache_folder;
 use crate::export::Export;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_result::StackResults;
@@ -46,6 +48,8 @@ pub struct StackerApp {
     stack_run: Option<StackRun>,
     /// The finished stacks of the opened folder.
     results: StackResults,
+    /// Where finished stacks are kept on disk, so they needn't stay in memory.
+    cache: ResultCache,
     /// The result being saved, if any.
     export: Option<Export>,
     /// Whether the viewer shows a frame, the result or the depth map.
@@ -77,6 +81,8 @@ impl StackerApp {
             ),
             None => tracing::warn!("No wgpu renderer: stacking is unavailable"),
         }
+        let cache = ResultCache::new(result_cache_folder());
+        tracing::info!("Caching results in {}", cache.folder().display());
 
         let mut app = Self {
             gpu,
@@ -86,6 +92,7 @@ impl StackerApp {
             settings: StackSettings::default(),
             stack_run: None,
             results: StackResults::default(),
+            cache,
             export: None,
             view: ViewMode::default(),
             viewport: Viewport::default(),
@@ -97,17 +104,6 @@ impl StackerApp {
             app.open_folder(path, &creation_context.egui_ctx);
         }
         app
-    }
-
-    fn show_error(&mut self, error: &anyhow::Error) {
-        tracing::error!("{error:#}");
-        self.last_error = Some(format!("{error:#}"));
-        self.notice = None;
-    }
-
-    fn show_notice(&mut self, notice: String) {
-        tracing::info!("{notice}");
-        self.notice = Some(notice);
     }
 
     fn handle_inspector_action(&mut self, action: InspectorAction, egui_ctx: &egui::Context) {
@@ -179,6 +175,7 @@ impl eframe::App for StackerApp {
         self.open_dropped_folder(ui);
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
+        self.follow_selected_result(ui.ctx());
         self.poll_export();
         self.switch_view_on_keys(ui);
 

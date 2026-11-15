@@ -13,6 +13,8 @@ pub enum Stage {
     Aligning,
     /// Measuring focus and blending frames together.
     Stacking,
+    /// Saving the result to the result cache.
+    Saving,
     /// Writing the result to disk.
     Exporting,
 }
@@ -24,6 +26,7 @@ impl fmt::Display for Stage {
             Self::Decoding => "Decoding",
             Self::Aligning => "Aligning",
             Self::Stacking => "Stacking",
+            Self::Saving => "Saving",
             Self::Exporting => "Exporting",
         };
         f.write_str(label)

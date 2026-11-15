@@ -4,7 +4,7 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::display_text::display_name;
-use crate::export::Export;
+use crate::export::{Export, default_file_name};
 use crate::ui::inspector::ExportButton;
 
 impl StackerApp {
@@ -21,23 +21,23 @@ impl StackerApp {
 
     /// Asks where to save the selected stack's result, then writes it in the background.
     pub(super) fn start_export(&mut self, egui_ctx: &egui::Context) {
-        let Some(result) = self.selected_result() else {
+        let (Some(result), Some(folder)) = (self.selected_result(), &self.folder) else {
             return;
         };
-        let mut dialog = rfd::FileDialog::new()
+        let Some((frames, _)) = folder.selected_stack() else {
+            return;
+        };
+        let dialog = rfd::FileDialog::new()
             .set_title("Export 16-bit TIFF")
-            .set_file_name(&result.file_name)
+            .set_file_name(default_file_name(frames))
+            .set_directory(&folder.path)
             .add_filter("16-bit TIFF", &["tif", "tiff"]);
-        if let Some(folder) = &self.folder {
-            dialog = dialog.set_directory(&folder.path);
-        }
         // The native dialog is modal, so blocking this frame until it closes is fine.
         let Some(path) = dialog.save_file() else {
             return;
         };
-        // Shared with the export thread, not copied: the image takes hundreds of megabytes.
-        let image = result.image.clone();
-        match Export::start(image, path, egui_ctx) {
+        let stored = result.stored.clone();
+        match Export::start(stored, self.cache.clone(), path, egui_ctx) {
             Ok(export) => {
                 self.show_notice(format!("Saving {}…", display_name(&export.path)));
                 self.export = Some(export);
