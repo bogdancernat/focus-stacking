@@ -5,7 +5,8 @@
 pub enum Alignment {
     /// Stack the frames as shot, e.g. to compare with an aligned stack.
     Off,
-    /// Correct scale, rotation and shift: focus breathing and small tripod bumps.
+    /// Correct focus breathing, tripod bumps and handheld movement. Each frame gets
+    /// a similarity (scale, rotation, shift), or a homography where it is tilted.
     #[default]
-    Similarity,
+    Auto,
 }

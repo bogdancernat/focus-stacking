@@ -1,13 +1,16 @@
 //! Aligning a stack's frames to its reference frame, one frame at a time.
 
 use super::common_area::CommonArea;
+use super::features::{FeatureMatcher, FrameFeatures};
 use super::gray_image::GrayImage;
 use super::gray_pyramid::GrayPyramid;
+use super::homography::Homography;
 use super::middle_out::toward_reference;
-use super::motion::{Motion, estimate_motion};
+use super::motion::{Motion, corner_gap, estimate_motion};
+use super::ransac::ransac_homography;
 use super::similarity::Similarity;
 use super::similarity_estimation::estimate_similarity;
-use crate::raster::{LinearImage, PixelRect};
+use crate::raster::{ImageSize, LinearImage, PixelRect};
 
 /// Frames are halved until their longer edge is at most this long before alignment.
 /// A 20 MP frame then aligns at 5 MP, four times faster, and ECC's sub-pixel fit
@@ -18,10 +21,21 @@ const MAX_ALIGNMENT_EDGE: u32 = 3000;
 /// has enough pixels for a stable fit.
 const MIN_LEVEL_EDGE: u32 = 96;
 
+/// When feature matching says a frame moved more than this from its neighbour, in
+/// pixels of the alignment size, its fit becomes the starting guess. ECC from no
+/// motion reliably covers somewhat more, but the features are certain there.
+const LARGE_MOTION_PIXELS: f64 = 20.0;
+
+/// A frame as alignment needs it: its pyramid and its corner features.
+struct FrameData {
+    pyramid: GrayPyramid,
+    features: FrameFeatures,
+}
+
 /// The last frame aligned: the starting point for its neighbour away from the reference.
 struct AlignedFrame {
     index: usize,
-    pyramid: GrayPyramid,
+    data: FrameData,
     /// Maps reference points onto this frame's, in alignment-size coordinates.
     reference_to_frame: Motion,
 }
@@ -32,11 +46,14 @@ struct AlignedFrame {
 /// Frames should come in [`middle_out_order`](super::middle_out_order), so each
 /// frame's neighbour toward the reference was aligned just before it. Neighbours
 /// are focused close together and look alike, so the neighbour's transform chained
-/// with the small step between them is a reliable starting guess. Each frame is then
-/// refined directly against the reference, so errors don't add up along the chain.
+/// with the step between them is a reliable starting guess. That step comes from
+/// feature matching when the frames moved a lot, as handheld frames can, and from
+/// ECC otherwise. Each frame is then refined directly against the reference, so
+/// errors don't add up along the chain.
 pub(crate) struct StackAligner {
     reference_index: usize,
-    reference: GrayPyramid,
+    reference: FrameData,
+    matcher: FeatureMatcher,
     /// Full-size pixels per pixel of the alignment pyramids' level 0: a power of two.
     downscale: f64,
     previous: Option<AlignedFrame>,
@@ -46,10 +63,14 @@ pub(crate) struct StackAligner {
 impl StackAligner {
     /// Makes `image`, frame `index` of the stack, the reference for every other frame.
     pub(crate) fn new(index: usize, image: &LinearImage) -> Self {
-        let (reference, downscale) = alignment_pyramid(image);
+        let mut matcher = FeatureMatcher::new();
+        let (pyramid, downscale) = alignment_pyramid(image);
+        let features = matcher.detect(&pyramid);
+        tracing::debug!("reference frame {}: {} corners", index + 1, features.len());
         Self {
             reference_index: index,
-            reference,
+            reference: FrameData { pyramid, features },
+            matcher,
             downscale,
             previous: None,
             common_area: CommonArea::new(image.size()),
@@ -66,8 +87,10 @@ impl StackAligner {
             return Motion::NONE;
         }
         let (pyramid, _) = alignment_pyramid(image);
-        let guess = self.chained_guess(index, &pyramid);
-        let reference_to_frame = estimate_motion(&self.reference, &pyramid, &guess)
+        let features = self.matcher.detect(&pyramid);
+        let data = FrameData { pyramid, features };
+        let guess = self.chained_guess(index, &data);
+        let reference_to_frame = estimate_motion(&self.reference.pyramid, &data.pyramid, &guess)
             .unwrap_or_else(|error| {
                 tracing::warn!(
                     "frame {}: cannot refine against the reference ({error}), keeping the chained estimate",
@@ -77,7 +100,7 @@ impl StackAligner {
             });
         self.previous = Some(AlignedFrame {
             index,
-            pyramid,
+            data,
             reference_to_frame,
         });
         let full_size = reference_to_frame.rescaled(self.downscale);
@@ -91,17 +114,35 @@ impl StackAligner {
     }
 
     /// The neighbour's transform, followed by the step from the neighbour to this frame.
-    fn chained_guess(&self, index: usize, pyramid: &GrayPyramid) -> Motion {
+    fn chained_guess(&self, index: usize, frame: &FrameData) -> Motion {
         let neighbour = toward_reference(index, self.reference_index);
-        let Some(previous) = self
+        let previous = self
             .previous
             .as_ref()
-            .filter(|previous| Some(previous.index) == neighbour)
-        else {
-            // The neighbour is the reference itself, which doesn't move.
+            .filter(|previous| Some(previous.index) == neighbour);
+        // Without an aligned neighbour, the neighbour is the reference, which doesn't move.
+        let (neighbour_data, neighbour_motion) = match previous {
+            Some(previous) => (&previous.data, previous.reference_to_frame),
+            None => (&self.reference, Motion::NONE),
+        };
+        let size = self.reference.pyramid.levels()[0].size();
+        if let Some(step) = large_feature_step(&neighbour_data.features, &frame.features, size) {
+            tracing::debug!(
+                "frame {}: moved a lot, starting from feature matches",
+                index + 1
+            );
+            return neighbour_motion.then_homography(&step);
+        }
+        // Refining against the reference does this step's work when the neighbour is the reference.
+        let Some(previous) = previous else {
             return Motion::NONE;
         };
-        match estimate_similarity(&previous.pyramid, pyramid, &Similarity::IDENTITY) {
+        let step = estimate_similarity(
+            &previous.data.pyramid,
+            &frame.pyramid,
+            &Similarity::IDENTITY,
+        );
+        match step {
             Ok(step) => previous.reference_to_frame.then(&step),
             Err(error) => {
                 tracing::warn!(
@@ -113,6 +154,24 @@ impl StackAligner {
             }
         }
     }
+}
+
+/// The step from the neighbour to the frame that feature matching finds, when it
+/// moves the image corners more than [`LARGE_MOTION_PIXELS`]; otherwise `None`.
+fn large_feature_step(
+    neighbour: &FrameFeatures,
+    frame: &FrameFeatures,
+    size: ImageSize,
+) -> Option<Homography> {
+    let matches = FeatureMatcher::match_features(neighbour, frame);
+    let fit = ransac_homography(&matches)?;
+    let moved = corner_gap(&fit.homography, &Homography::identity(), size);
+    tracing::trace!(
+        "feature step: {} of {} matches agree, corners move {moved:.1} px",
+        fit.inliers,
+        matches.len()
+    );
+    (moved > LARGE_MOTION_PIXELS).then_some(fit.homography)
 }
 
 /// The frame's luminance, halved until it fits [`MAX_ALIGNMENT_EDGE`], as a pyramid;

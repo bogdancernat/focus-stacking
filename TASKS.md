@@ -202,7 +202,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - ECC refinement for homographies.
   - Choose automatically between similarity (tripod) and homography (handheld).
   - ✔ Check: none.
-- [ ] **4.9 Handheld in the pipeline** (S)
+- [x] **4.9 Handheld in the pipeline** (S)
   - Use feature matching as the starting guess when frames have moved a lot.
   - ✔ Check: the handheld set stacks without ghosting.
 

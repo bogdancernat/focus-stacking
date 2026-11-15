@@ -48,6 +48,11 @@ impl Motion {
         }
     }
 
+    /// This motion, then `step`, which may tilt.
+    pub(crate) fn then_homography(self, step: &Homography) -> Self {
+        Self::Homography(self.to_homography().then(step))
+    }
+
     /// This motion, then `step`.
     pub(crate) fn then(self, step: &Similarity) -> Self {
         match self {
@@ -142,7 +147,7 @@ pub(crate) fn nearest_similarity(homography: &Homography, size: ImageSize) -> Si
 }
 
 /// How far apart two transforms put the image's corners, at most, in pixels.
-fn corner_gap(first: &Homography, second: &Homography, size: ImageSize) -> f64 {
+pub(crate) fn corner_gap(first: &Homography, second: &Homography, size: ImageSize) -> f64 {
     let (width, height) = (f64::from(size.width), f64::from(size.height));
     [(0.0, 0.0), (width, 0.0), (0.0, height), (width, height)]
         .into_iter()

@@ -76,7 +76,7 @@ fn stack_on_chosen_device(
         let alignment = if args.no_align {
             Alignment::Off
         } else {
-            Alignment::Similarity
+            Alignment::Auto
         };
         let settings = StackSettings {
             alignment,

@@ -36,7 +36,7 @@ impl Stacking {
     ) -> Result<Self, GpuError> {
         let aligner = match settings.alignment {
             Alignment::Off => None,
-            Alignment::Similarity => Some(StackAligner::new(index, image)),
+            Alignment::Auto => Some(StackAligner::new(index, image)),
         };
         Ok(Self {
             stacker: GpuStacker::new(gpu, image.size(), &settings.focus)?,

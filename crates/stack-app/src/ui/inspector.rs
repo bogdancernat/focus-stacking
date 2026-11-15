@@ -78,7 +78,7 @@ fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
     widgets::section_heading(ui, "Stack");
 
     let mut align = settings.alignment != Alignment::Off;
-    let align_hint = "Corrects focus breathing and small camera movement. \
+    let align_hint = "Corrects focus breathing, tripod bumps and handheld movement. \
         The result is cropped to the area every frame covers.";
     if ui
         .add(Checkbox::new(&mut align, "Align frames"))
@@ -86,7 +86,7 @@ fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {
         .changed()
     {
         settings.alignment = if align {
-            Alignment::Similarity
+            Alignment::Auto
         } else {
             Alignment::Off
         };
