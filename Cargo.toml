@@ -18,6 +18,7 @@ eframe = { version = "0.37", default-features = false, features = ["wgpu", "defa
 egui-phosphor = "0.14"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 rayon = "1"
+rawler = "0.8"
 rfd = "0.18"
 thiserror = "2"
 tracing = "0.1"

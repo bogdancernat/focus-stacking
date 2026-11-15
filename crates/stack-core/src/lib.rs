@@ -19,7 +19,8 @@ pub use grouping::{
 pub use job::{CancelToken, Cancelled, JobContext, Progress, Stage};
 pub use raster::{ImageSize, LinearImage, PixelBufferLengthError, PreviewImage};
 pub use raw::{
-    FolderScanError, OrfMetadataError, PreviewError, find_raw_files, read_embedded_preview,
+    DecodeError, FolderScanError, OrfMetadataError, PreviewError, decode_raw, find_raw_files,
+    read_embedded_preview,
 };
 pub use tiff_tags::{FieldType, TiffError};
 

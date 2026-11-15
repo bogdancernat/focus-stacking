@@ -64,7 +64,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - ✔ Check:
     - the arrow keys scrub through the focus,
     - a single image can be previewed, but the Stack button stays disabled for it.
-- [ ] **1.9 RAW decode** (M). New crate: `rawler`.
+- [x] **1.9 RAW decode** (M). New crate: `rawler`.
   - `raw::decode` turns an ORF into a `LinearImage`: demosaic, white balance, color matrix.
   - Decode time is logged.
   - ✔ Check: none yet (seen in 1.10).
