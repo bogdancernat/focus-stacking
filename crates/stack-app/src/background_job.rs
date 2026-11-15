@@ -84,10 +84,6 @@ impl<T> BackgroundJob<T> {
     }
 
     /// The most recent progress report, if one has arrived.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first shown by the status bar during stacking")
-    )]
     pub fn progress(&self) -> Option<Progress> {
         self.progress
     }

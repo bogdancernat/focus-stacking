@@ -1,5 +1,7 @@
 //! When a frame was taken, as the camera clock recorded it.
 
+use std::fmt;
+
 /// The time a frame was taken, to the second, in the camera's local time.
 ///
 /// The fields run from year to second, so the derived `Ord` is chronological.
@@ -17,6 +19,24 @@ pub struct CaptureTime {
     pub minute: u8,
     /// The second, 0 to 59.
     pub second: u8,
+}
+
+impl fmt::Display for CaptureTime {
+    /// Formats as `2026-11-15 09:41:07`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+        } = self;
+        write!(
+            f,
+            "{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}"
+        )
+    }
 }
 
 impl CaptureTime {

@@ -42,7 +42,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - A pure function that turns a list of `CaptureInfo` into stacks plus single images, following the rules in `PLAN.md` §5.
   - Unit tests: two stacks, a single shot, a gap in the shot counter, the file counter wrapping around.
   - ✔ Check: none.
-- [ ] **1.5 Show stacks** (S). New crate: `rayon`.
+- [x] **1.5 Show stacks** (S). New crate: `rayon`.
   - Opening a folder reads metadata in parallel, then groups it.
   - The library panel lists:
     - stacks, each with frame count, capture time and exposure,

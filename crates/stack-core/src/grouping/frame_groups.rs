@@ -16,6 +16,16 @@ pub struct FocusStack {
     pub frames: Vec<Frame>,
 }
 
+impl FocusStack {
+    /// Shot number of the first frame. Above 1, earlier frames of the sequence are missing.
+    pub fn first_shot(&self) -> Option<ShotNumber> {
+        match self.frames.first()?.info.drive_mode {
+            DriveMode::FocusBracket { shot } => Some(shot),
+            DriveMode::Single | DriveMode::Other => None,
+        }
+    }
+}
+
 /// The frames of a folder, split into focus stacks and single images.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FrameGroups {

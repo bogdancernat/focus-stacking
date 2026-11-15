@@ -7,6 +7,7 @@ pub mod filmstrip;
 mod fonts;
 pub mod inspector;
 pub mod library;
+mod library_groups;
 mod slider;
 pub mod status_bar;
 pub mod theme;

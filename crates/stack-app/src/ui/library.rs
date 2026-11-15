@@ -1,15 +1,12 @@
-//! Left panel: the opened folder and its RAW files.
-//!
-//! Lists file names for now. Grouping them into stacks comes later in M1.
-
-use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+//! Left panel: the opened folder, with its focus stacks and single images.
 
 use eframe::egui;
-use egui::{Button, Key, KeyboardShortcut, Modifiers, ScrollArea, TextStyle, Vec2};
+use egui::{Button, Key, KeyboardShortcut, Modifiers, Vec2};
 use egui_phosphor::regular as icons;
+use stack_core::Progress;
 
-use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::opened_folder::{self, FolderContents, OpenedFolder};
+use crate::ui::library_groups;
 use crate::ui::theme;
 use crate::ui::widgets;
 
@@ -64,42 +61,31 @@ fn no_folder_hint(ui: &mut egui::Ui) {
 
 fn folder_contents(ui: &mut egui::Ui, folder: &OpenedFolder) {
     ui.add_space(theme::SECTION_GAP);
-    let name = display_name(&folder.path);
+    let name = opened_folder::display_name(&folder.path);
     ui.label(widgets::icon_and_text(icons::FOLDER, &name, theme::TEXT))
         .on_hover_text(folder.path.display().to_string());
 
-    widgets::section_heading(ui, "RAW files");
     match &folder.contents {
-        FolderContents::Scanning(_) => {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.weak("Scanning…");
-            });
-        }
-        FolderContents::Scanned(files) if files.is_empty() => {
+        FolderContents::Scanning(job) => scanning_hint(ui, job.progress()),
+        FolderContents::Scanned(scanned) if scanned.is_empty() => {
+            widgets::section_heading(ui, "Stacks");
             ui.weak("No .ORF files in this folder.");
         }
-        FolderContents::Scanned(files) => file_list(ui, files),
+        FolderContents::Scanned(scanned) => library_groups::show(ui, scanned),
     }
 }
 
-fn file_list(ui: &mut egui::Ui, files: &[PathBuf]) {
-    ui.weak(format!("{} files", files.len()));
-
-    // Only the visible rows are laid out, so a full card dump stays cheap.
-    let row_height = ui.text_style_height(&TextStyle::Body);
-    ScrollArea::vertical()
-        .auto_shrink(false)
-        .show_rows(ui, row_height, files.len(), |ui, rows| {
-            for path in &files[rows] {
-                ui.label(display_name(path));
-            }
-        });
-}
-
-/// The last component of `path`, or the whole path for a root such as `/`.
-fn display_name(path: &Path) -> Cow<'_, str> {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
+fn scanning_hint(ui: &mut egui::Ui, progress: Option<Progress>) {
+    widgets::section_heading(ui, "Stacks");
+    let text = match progress {
+        Some(progress) => format!(
+            "Reading metadata… {}/{}",
+            progress.completed, progress.total
+        ),
+        None => "Scanning…".to_owned(),
+    };
+    ui.horizontal(|ui| {
+        ui.spinner();
+        ui.weak(text);
+    });
 }
