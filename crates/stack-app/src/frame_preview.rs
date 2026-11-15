@@ -1,43 +1,65 @@
-//! The full-size embedded preview of the file shown in the viewer, loaded in the background.
+//! The preview of the file shown in the viewer: its embedded JPEG first, then its decoded RAW.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui::TextureHandle;
-use stack_core::{CancelToken, PreviewError, PreviewImage};
+use stack_core::{CancelToken, PreviewImage};
 
-use crate::display_text::{display_name, error_message};
+use crate::display_text::display_name;
+use crate::preview_source::PreviewSource;
 use crate::thumbnails;
+
+/// How long a file must stay shown before its RAW is decoded.
+/// Holding an arrow key steps faster than this, so scrubbing through a stack
+/// doesn't queue a slow decode for every frame passed.
+const RAW_DECODE_DELAY: Duration = Duration::from_millis(300);
 
 /// A preview decoded on a worker thread, on its way to the UI thread.
 struct LoadedPreview {
     path: PathBuf,
-    result: Result<PreviewImage, PreviewError>,
+    source: PreviewSource,
+    result: anyhow::Result<PreviewImage>,
 }
 
-/// How far along the shown file's preview is.
+/// What the viewer can draw for the shown file.
 pub enum PreviewState {
-    /// A worker is still decoding it.
+    /// Nothing is decoded yet.
     Loading,
-    /// Uploaded to the GPU and ready to draw.
+    /// Uploaded to the GPU and ready to draw: the embedded JPEG, or the RAW once decoded.
     Ready(TextureHandle),
     /// The embedded preview could not be read, for this reason.
     Failed(String),
 }
 
-/// The embedded preview of one file at a time: the one shown in the viewer.
+/// How far the shown file's RAW decode is.
+pub enum RawDecode {
+    /// Waits for the embedded JPEG, which is shown first.
+    AwaitingEmbedded,
+    /// Starts at this instant, unless another file is shown first.
+    Scheduled(Instant),
+    /// Running on a worker thread.
+    Running,
+    /// Decoded: the viewer shows the RAW.
+    Done,
+    /// Failed for this reason: the viewer keeps the embedded JPEG.
+    Failed(String),
+}
+
+/// The preview of one file at a time: the one shown in the viewer.
 ///
 /// Only that file's texture is kept, since a full-size preview takes tens of megabytes.
-/// Showing another file, or dropping this, skips a load that has not started yet.
+/// Showing another file, or dropping this, skips loads that have not started yet.
 pub struct FramePreview {
     /// The file shown in the viewer, if any.
     path: Option<PathBuf>,
     state: PreviewState,
+    raw: RawDecode,
     sender: Sender<LoadedPreview>,
     receiver: Receiver<LoadedPreview>,
-    /// Cancels the load of `path` when another file is shown.
+    /// Cancels the loads of `path` when another file is shown.
     cancel: CancelToken,
 }
 
@@ -47,6 +69,7 @@ impl FramePreview {
         Self {
             path: None,
             state: PreviewState::Loading,
+            raw: RawDecode::AwaitingEmbedded,
             sender,
             receiver,
             cancel: CancelToken::new(),
@@ -62,50 +85,116 @@ impl FramePreview {
         self.cancel = CancelToken::new();
         self.path = Some(path.to_owned());
         self.state = PreviewState::Loading;
-        self.spawn_load(path.to_owned(), egui_ctx.clone());
+        self.raw = RawDecode::AwaitingEmbedded;
+        self.spawn_load(path.to_owned(), PreviewSource::EmbeddedJpeg, egui_ctx);
     }
 
-    /// Uploads the shown file's preview once it is decoded. Call once per frame.
+    /// Uploads finished previews and starts the RAW decode when due. Call once per frame.
     pub fn poll(&mut self, egui_ctx: &egui::Context) {
-        for loaded in self.receiver.try_iter() {
-            // Previews of files shown earlier arrive late when the user scrubs quickly.
-            if self.path.as_deref() != Some(loaded.path.as_path()) {
-                continue;
-            }
-            let name = display_name(&loaded.path);
-            self.state = match loaded.result {
-                Ok(preview) => {
-                    tracing::debug!("{name}: preview is {:?}", preview.size());
-                    PreviewState::Ready(thumbnails::upload(egui_ctx, &name, &preview))
-                }
-                Err(error) => {
-                    let message = error_message(&error);
-                    tracing::warn!("{name}: cannot show preview: {message}");
-                    PreviewState::Failed(message)
-                }
-            };
+        while let Ok(loaded) = self.receiver.try_recv() {
+            self.receive(loaded, egui_ctx);
         }
+        self.start_raw_decode_when_due(egui_ctx);
     }
 
-    /// The file shown in the viewer and how far its preview is, if a file is shown.
+    /// The file shown in the viewer and what can be drawn for it, if a file is shown.
     pub fn shown(&self) -> Option<(&Path, &PreviewState)> {
         let path = self.path.as_deref()?;
         Some((path, &self.state))
     }
 
-    fn spawn_load(&self, path: PathBuf, egui_ctx: egui::Context) {
+    /// How far the shown file's RAW decode is, if a file is shown.
+    pub fn raw_decode(&self) -> Option<&RawDecode> {
+        self.path.as_ref().map(|_| &self.raw)
+    }
+
+    fn receive(&mut self, loaded: LoadedPreview, egui_ctx: &egui::Context) {
+        // Previews of files shown earlier arrive late when the user scrubs quickly.
+        if self.path.as_deref() != Some(loaded.path.as_path()) {
+            return;
+        }
+        let name = display_name(&loaded.path);
+        match loaded.source {
+            PreviewSource::EmbeddedJpeg => self.receive_embedded(&name, loaded.result, egui_ctx),
+            PreviewSource::Raw => self.receive_raw(&name, loaded.result, egui_ctx),
+        }
+    }
+
+    fn receive_embedded(
+        &mut self,
+        name: &str,
+        result: anyhow::Result<PreviewImage>,
+        egui_ctx: &egui::Context,
+    ) {
+        self.state = match result {
+            Ok(preview) => {
+                tracing::debug!("{name}: embedded preview is {}", preview.size());
+                PreviewState::Ready(thumbnails::upload(egui_ctx, name, &preview))
+            }
+            Err(error) => {
+                tracing::warn!("{name}: {error:#}");
+                PreviewState::Failed(format!("{error:#}"))
+            }
+        };
+        // Scheduling the RAW only now means it always replaces the JPEG, never the reverse.
+        self.raw = RawDecode::Scheduled(Instant::now() + RAW_DECODE_DELAY);
+    }
+
+    fn receive_raw(
+        &mut self,
+        name: &str,
+        result: anyhow::Result<PreviewImage>,
+        egui_ctx: &egui::Context,
+    ) {
+        match result {
+            Ok(preview) => {
+                tracing::debug!("{name}: RAW preview is {}", preview.size());
+                self.state = PreviewState::Ready(thumbnails::upload(egui_ctx, name, &preview));
+                self.raw = RawDecode::Done;
+            }
+            Err(error) => {
+                tracing::warn!("{name}: {error:#}");
+                self.raw = RawDecode::Failed(format!("{error:#}"));
+            }
+        }
+    }
+
+    fn start_raw_decode_when_due(&mut self, egui_ctx: &egui::Context) {
+        let RawDecode::Scheduled(start_at) = self.raw else {
+            return;
+        };
+        let Some(path) = self.path.clone() else {
+            return;
+        };
+        let wait = start_at.saturating_duration_since(Instant::now());
+        if !wait.is_zero() {
+            egui_ctx.request_repaint_after(wait);
+            return;
+        }
+        self.raw = RawDecode::Running;
+        self.spawn_load(path, PreviewSource::Raw, egui_ctx);
+    }
+
+    fn spawn_load(&self, path: PathBuf, source: PreviewSource, egui_ctx: &egui::Context) {
         let sender = self.sender.clone();
         let cancel = self.cancel.clone();
+        let max_edge = max_texture_edge(egui_ctx);
+        let egui_ctx = egui_ctx.clone();
         rayon::spawn(move || {
             if cancel.is_cancelled() {
                 return;
             }
-            let started = Instant::now();
-            let result = stack_core::read_embedded_preview(&path);
-            let name = display_name(&path);
-            tracing::debug!("{name}: decoded preview in {:.0?}", started.elapsed());
-            // A send error means the folder was closed meanwhile, so nobody needs it.
-            let _ = sender.send(LoadedPreview { path, result });
+            let result = source.load(&path, max_edge);
+            // Another file was shown meanwhile, so nobody needs this one.
+            if cancel.is_cancelled() {
+                return;
+            }
+            // A send error means the folder was closed meanwhile.
+            let _ = sender.send(LoadedPreview {
+                path,
+                source,
+                result,
+            });
             egui_ctx.request_repaint();
         });
     }
@@ -115,4 +204,10 @@ impl Drop for FramePreview {
     fn drop(&mut self) {
         self.cancel.cancel();
     }
+}
+
+/// The longest edge the GPU accepts for a texture.
+fn max_texture_edge(egui_ctx: &egui::Context) -> u32 {
+    let side = egui_ctx.input(|input| input.max_texture_side);
+    u32::try_from(side).unwrap_or(u32::MAX)
 }

@@ -68,7 +68,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - `raw::decode` turns an ORF into a `LinearImage`: demosaic, white balance, color matrix.
   - Decode time is logged.
   - ✔ Check: none yet (seen in 1.10).
-- [ ] **1.10 Full-quality preview** (M)
+- [x] **1.10 Full-quality preview** (M)
   - Add a linear → sRGB display conversion in `stack-core`, with a unit test of the sRGB curve.
   - The preview shows the embedded JPEG first, then swaps in the decoded RAW.
   - ✔ Check: the RAW preview's colors look close to the JPEG's. Decode time per file appears in the log.

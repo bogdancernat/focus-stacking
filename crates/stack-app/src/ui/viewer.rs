@@ -1,6 +1,7 @@
 //! Central area: a source frame, the live result while stacking, or the final result.
 //!
-//! For now it shows the selected file's embedded JPEG, fitted to the window.
+//! For now it shows the selected file fitted to the window: its embedded JPEG,
+//! then its decoded RAW.
 
 use eframe::egui;
 use egui::{Frame, Sense, TextureHandle};
@@ -18,7 +19,8 @@ pub fn show(ui: &mut egui::Ui, folder: Option<&OpenedFolder>) {
     egui::CentralPanel::default()
         .frame(Frame::new().fill(theme::CANVAS))
         .show(ui, |ui| {
-            viewer_toolbar::show(ui);
+            let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
+            viewer_toolbar::show(ui, raw_decode);
             match folder {
                 Some(folder) => selected_file(ui, folder),
                 None => widgets::empty_state(

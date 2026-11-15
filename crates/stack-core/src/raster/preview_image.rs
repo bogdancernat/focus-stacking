@@ -3,8 +3,10 @@
 use std::fmt;
 
 use image::{ImageBuffer, Rgba, imageops};
+use rayon::iter::{IndexedParallelIterator, ParallelIterator};
+use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
-use super::{ImageSize, PixelBufferLengthError};
+use super::{ImageSize, LinearImage, PixelBufferLengthError, srgb};
 
 /// An 8-bit sRGB image stored as interleaved RGBA bytes, for display only.
 ///
@@ -35,6 +37,21 @@ impl PreviewImage {
             });
         }
         Ok(Self { size, pixels })
+    }
+
+    /// Converts a linear image to 8-bit sRGB for display, clipping values outside `0.0..=1.0`.
+    ///
+    /// Runs on rayon's thread pool.
+    pub fn from_linear(image: &LinearImage) -> Self {
+        let mut pixels = vec![0; image.pixels().len()];
+        pixels
+            .par_chunks_exact_mut(Self::CHANNELS)
+            .zip(image.pixels().par_chunks_exact(LinearImage::CHANNELS))
+            .for_each(|(display, linear)| encode_pixel(linear, display));
+        Self {
+            size: image.size(),
+            pixels,
+        }
     }
 
     /// Width and height in pixels.
@@ -69,6 +86,19 @@ impl PreviewImage {
             pixels: small.into_raw(),
         }
     }
+}
+
+/// Encodes one linear RGBA pixel as 8-bit sRGB RGBA.
+fn encode_pixel(linear: &[f32], display: &mut [u8]) {
+    let [red, green, blue, alpha] = linear else {
+        unreachable!("pixels are chunked by 4 values, got {}", linear.len());
+    };
+    display.copy_from_slice(&[
+        srgb::encode_byte(*red),
+        srgb::encode_byte(*green),
+        srgb::encode_byte(*blue),
+        srgb::alpha_byte(*alpha),
+    ]);
 }
 
 /// The largest size with the aspect ratio of `size` that fits within `max_edge` × `max_edge`.
