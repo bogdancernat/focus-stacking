@@ -142,12 +142,14 @@ impl StackerApp {
         let Stacked {
             previews,
             size,
+            settings,
             stored,
             cache_error,
         } = stacked;
         self.results.insert(StackResult {
             stack,
             size,
+            settings,
             stored,
         });
         if self.selected_stack() == Some(stack) {

@@ -3,7 +3,7 @@
 use eframe::egui;
 use egui::{RichText, WidgetText};
 use egui_phosphor::regular as icons;
-use stack_core::{CaptureInfo, ImageSize};
+use stack_core::{Alignment, BlendMethod, CaptureInfo, ImageSize, StackSettings};
 
 use crate::display_text::{format_capture_time, format_exposure};
 use crate::ui::theme;
@@ -22,14 +22,17 @@ pub enum Details {
 }
 
 /// How far the selected stack has got towards a result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ResultState {
-    /// Not stacked since the folder was opened.
+    /// Has no result, neither from this session nor in the cache.
     NotStacked,
     /// Being stacked right now. The Stack button shows how far it has got.
     Stacking,
-    /// Stacked into an image of this size.
-    Stacked(ImageSize),
+    /// Stacked into an image of `size`, with `settings`.
+    Stacked {
+        size: ImageSize,
+        settings: StackSettings,
+    },
 }
 
 /// Shows the section, one labeled value per line.
@@ -43,7 +46,7 @@ pub fn show(ui: &mut egui::Ui, details: &Details) {
         } => {
             widgets::labeled_value(ui, "Frames", frame_count.to_string());
             capture_rows(ui, info);
-            widgets::labeled_value(ui, "Result", result_text(*result));
+            result_rows(ui, result);
         }
         Details::Single { name, info } => {
             widgets::labeled_value(ui, "File", name.as_str());
@@ -66,14 +69,36 @@ fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
     }
 }
 
-fn result_text(result: ResultState) -> WidgetText {
+/// The result's size, and the settings it was made with, which may differ from the
+/// inspector's current ones.
+fn result_rows(ui: &mut egui::Ui, result: &ResultState) {
     match result {
-        ResultState::NotStacked => weak("Not stacked yet"),
-        ResultState::Stacking => weak("Stacking…"),
-        ResultState::Stacked(size) => {
-            let text = size.to_string();
-            widgets::icon_and_text(icons::CHECK_CIRCLE, &text, theme::ACCENT).into()
+        ResultState::NotStacked => widgets::labeled_value(ui, "Result", weak("Not stacked yet")),
+        ResultState::Stacking => widgets::labeled_value(ui, "Result", weak("Stacking…")),
+        ResultState::Stacked { size, settings } => {
+            let size = size.to_string();
+            let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, theme::ACCENT);
+            widgets::labeled_value(ui, "Result", check);
+            widgets::labeled_value(ui, "Method", method_text(settings));
+            widgets::labeled_value(ui, "Aligned", alignment_text(settings.alignment));
         }
+    }
+}
+
+/// The blend method, with the blur for the weighted average, the only method it changes.
+fn method_text(settings: &StackSettings) -> String {
+    match settings.blend {
+        BlendMethod::Pyramid => "Pyramid".to_owned(),
+        BlendMethod::WeightedAverage => {
+            format!("Weighted, blur {:.1} px", settings.focus.blur_sigma)
+        }
+    }
+}
+
+fn alignment_text(alignment: Alignment) -> &'static str {
+    match alignment {
+        Alignment::Auto => "Yes",
+        Alignment::Off => "No",
     }
 }
 

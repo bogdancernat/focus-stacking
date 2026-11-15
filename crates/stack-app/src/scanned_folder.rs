@@ -4,9 +4,10 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use stack_core::{Frame, FrameGroups, JobContext, UnreadableFile};
+use stack_core::{Frame, FrameGroups, JobContext, ResultCache, UnreadableFile};
 
 use crate::display_text::{display_name, error_message};
+use crate::found_result::{self, FoundResult};
 use crate::selection::Selection;
 
 /// The RAW files of a folder, grouped into focus stacks by their metadata.
@@ -15,13 +16,17 @@ pub struct ScannedFolder {
     pub groups: FrameGroups,
     /// Files whose metadata could not be read.
     pub unreadable: Vec<UnreadableFile>,
+    /// Stacks that already have a result in the cache. Taken by the app once, right
+    /// after the scan.
+    pub found_results: Vec<FoundResult>,
 }
 
 impl ScannedFolder {
-    /// Lists the folder's RAW files, reads their metadata in parallel and groups them.
+    /// Lists the folder's RAW files, reads their metadata in parallel and groups them,
+    /// then looks up which stacks already have a result in `cache`.
     ///
     /// Runs on a background job's thread.
-    pub fn scan(folder: &Path, job: &JobContext) -> anyhow::Result<Self> {
+    pub fn scan(folder: &Path, cache: &ResultCache, job: &JobContext) -> anyhow::Result<Self> {
         let started = Instant::now();
         let raw_files = stack_core::find_raw_files(folder).context("listing RAW files")?;
         let file_count = raw_files.len();
@@ -34,9 +39,12 @@ impl ScannedFolder {
             started.elapsed()
         );
 
+        let groups = stack_core::group_frames(scan.frames);
+        let found_results = found_result::find_cached_results(&groups.stacks, cache);
         let scanned = Self {
-            groups: stack_core::group_frames(scan.frames),
+            groups,
             unreadable: scan.unreadable,
+            found_results,
         };
         scanned.log_groups();
         Ok(scanned)

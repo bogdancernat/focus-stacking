@@ -20,7 +20,7 @@ mod tiff_tags;
 
 pub use align::{AlignError, Alignment, Homography, Similarity};
 pub use byte_size::ByteSize;
-pub use cache::{CacheError, CacheKey, CachedResult, ResultCache};
+pub use cache::{CacheError, CacheKey, CachedResult, ResultCache, ResultHeader};
 pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
 pub use gpu::{GpuContext, GpuError, GpuImage, stack_frames_on_gpu};
 pub use grouping::{

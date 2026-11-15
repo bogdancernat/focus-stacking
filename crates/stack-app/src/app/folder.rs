@@ -1,17 +1,19 @@
 //! Opening a folder, and acting on the library's clicks.
 
+use std::mem;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
 
 use super::StackerApp;
-use crate::opened_folder::OpenedFolder;
-use crate::stack_result::StackResults;
+use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::stack_result::{StackResult, StackResults};
 use crate::ui::library::LibraryAction;
 use crate::ui::viewport::Viewport;
 
 impl StackerApp {
-    /// Picks up the folder's scan, thumbnails and preview.
+    /// Picks up the folder's scan, thumbnails and preview, and the results the scan
+    /// found in the cache.
     pub(super) fn poll_folder(&mut self, egui_ctx: &egui::Context) {
         let Some(folder) = &mut self.folder else {
             return;
@@ -19,6 +21,12 @@ impl StackerApp {
         if let Err(error) = folder.poll(egui_ctx) {
             self.folder = None;
             self.show_error(&error);
+            return;
+        }
+        if let FolderContents::Scanned(scanned) = &mut folder.contents {
+            for found in mem::take(&mut scanned.found_results) {
+                self.results.insert(StackResult::from(found));
+            }
         }
     }
 
@@ -87,7 +95,7 @@ impl StackerApp {
 
     /// Opens `path` in place of the current folder.
     pub(super) fn open_folder(&mut self, path: PathBuf, egui_ctx: &egui::Context) {
-        match OpenedFolder::open(path, egui_ctx) {
+        match OpenedFolder::open(path, self.cache.clone(), egui_ctx) {
             Ok(folder) => {
                 // Replacing the old folder drops its scan job and its stack run,
                 // which cancels them.

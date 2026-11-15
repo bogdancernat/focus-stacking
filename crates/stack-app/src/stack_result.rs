@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CacheKey, DepthMap, ImageSize, LinearImage, ResultCache, StackOutput};
+use stack_core::{
+    CacheKey, DepthMap, ImageSize, LinearImage, ResultCache, StackOutput, StackSettings,
+};
 
 use crate::selection::stack_index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
@@ -17,6 +19,8 @@ pub struct StackResult {
     pub stack: usize,
     /// Width and height of the result.
     pub size: ImageSize,
+    /// The settings it was stacked with.
+    pub settings: StackSettings,
     /// Where the full-size result is kept.
     pub stored: StoredResult,
 }

@@ -247,7 +247,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - Export reads from the cache, so it no longer needs the result in RAM.
   - ✔ Check: stack A, then stack B. Activity Monitor's memory doesn't grow by a full result per stack.
     Switching between A and B shows each one's result, and export still works.
-- [ ] **7.2 Results survive a restart** (S)
+- [x] **7.2 Results survive a restart** (S)
   - Opening a folder looks up each stack in the cache. A cached stack gets its check badge, and its result shows when selected.
   - The cache has a size limit (a named constant, about 10 GB). The least recently used results are deleted first.
   - The inspector's Details section shows the settings a result was made with.

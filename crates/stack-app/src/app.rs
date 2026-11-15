@@ -14,7 +14,7 @@ use eframe::egui;
 use egui::UiBuilder;
 use stack_core::{GpuContext, ResultCache, StackSettings};
 
-use crate::cache_folder::result_cache_folder;
+use crate::cache_folder;
 use crate::export::Export;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_result::StackResults;
@@ -81,7 +81,7 @@ impl StackerApp {
             ),
             None => tracing::warn!("No wgpu renderer: stacking is unavailable"),
         }
-        let cache = ResultCache::new(result_cache_folder());
+        let cache = cache_folder::result_cache();
         tracing::info!("Caching results in {}", cache.folder().display());
 
         let mut app = Self {

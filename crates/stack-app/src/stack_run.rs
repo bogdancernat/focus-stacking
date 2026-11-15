@@ -22,6 +22,8 @@ pub struct Stacked {
     pub previews: ResultPreviews,
     /// Width and height of the full-size result.
     pub size: ImageSize,
+    /// The settings it was stacked with.
+    pub settings: StackSettings,
     /// Where the full-size result is kept.
     pub stored: StoredResult,
     /// Why the result couldn't be cached, if it couldn't. It is then kept in memory.
@@ -162,6 +164,7 @@ impl Stacked {
         Self {
             previews,
             size,
+            settings: *settings,
             stored,
             cache_error,
         }

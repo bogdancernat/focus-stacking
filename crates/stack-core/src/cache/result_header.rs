@@ -37,9 +37,9 @@ struct RawHeader {
     sharpness_power: f32,
 }
 
-/// What a cached result file says about its contents.
+/// What a cached result says about itself, readable without loading its pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct ResultHeader {
+pub struct ResultHeader {
     /// Width and height of the image and the depth map.
     pub size: ImageSize,
     /// Number of frames that were stacked.
@@ -50,14 +50,14 @@ pub(super) struct ResultHeader {
 
 impl ResultHeader {
     /// Length of the header in the file, in bytes.
-    pub const LEN: u64 = mem::size_of::<RawHeader>() as u64;
+    pub(super) const LEN: u64 = mem::size_of::<RawHeader>() as u64;
 
     /// Length of the pixel data that follows the header, in bytes.
-    pub fn data_len(&self) -> u64 {
+    pub(super) fn data_len(&self) -> u64 {
         u64::from(self.size.width) * u64::from(self.size.height) * BYTES_PER_PIXEL
     }
 
-    pub fn write_to(&self, writer: &mut impl Write) -> io::Result<()> {
+    pub(super) fn write_to(&self, writer: &mut impl Write) -> io::Result<()> {
         let raw = RawHeader {
             magic: MAGIC,
             version: FORMAT_VERSION,
@@ -73,7 +73,7 @@ impl ResultHeader {
         writer.write_all(bytemuck::bytes_of(&raw))
     }
 
-    pub fn read_from(reader: &mut impl Read) -> Result<Self, CacheError> {
+    pub(super) fn read_from(reader: &mut impl Read) -> Result<Self, CacheError> {
         let mut raw = RawHeader::zeroed();
         reader
             .read_exact(bytemuck::bytes_of_mut(&mut raw))

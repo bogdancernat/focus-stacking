@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use eframe::egui;
-use stack_core::FocusStack;
+use stack_core::{FocusStack, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::FramePreview;
@@ -31,13 +31,18 @@ pub struct OpenedFolder {
 }
 
 impl OpenedFolder {
-    /// Starts listing and grouping the RAW files in `path` on a background thread.
-    pub fn open(path: PathBuf, egui_ctx: &egui::Context) -> anyhow::Result<Self> {
+    /// Starts listing and grouping the RAW files in `path` on a background thread,
+    /// and looking up which stacks already have a result in `cache`.
+    pub fn open(
+        path: PathBuf,
+        cache: ResultCache,
+        egui_ctx: &egui::Context,
+    ) -> anyhow::Result<Self> {
         tracing::info!("Opening folder {}", path.display());
 
         let folder = path.clone();
         let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
-            ScannedFolder::scan(&folder, job)
+            ScannedFolder::scan(&folder, &cache, job)
         })?;
 
         Ok(Self {

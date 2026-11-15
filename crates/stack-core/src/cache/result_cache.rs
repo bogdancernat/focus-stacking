@@ -5,33 +5,38 @@ use std::fs::File;
 use std::io;
 use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::cache_error::CacheError;
 use super::cache_key::CacheKey;
 use super::cached_result::{self, CachedResult};
+use super::eviction;
 use super::result_header::ResultHeader;
+use crate::byte_size::ByteSize;
 use crate::stack::{StackOutput, StackSettings};
 
 /// Extension of a cached result file.
-const EXTENSION: &str = "fsresult";
+pub(super) const EXTENSION: &str = "fsresult";
 
 /// Extension of a result while it is written. It is renamed once complete, so a crash
 /// or a full disk never leaves a truncated file under a real key.
-const PARTIAL_EXTENSION: &str = "partial";
+pub(super) const PARTIAL_EXTENSION: &str = "partial";
 
-/// A folder of finished stacks, one file per [`CacheKey`].
+/// A folder of finished stacks, one file per [`CacheKey`], kept under a size limit.
 ///
-/// A 20 MP result takes about 160 MB.
+/// A 20 MP result takes about 160 MB. Past the limit, the least recently stored or
+/// read results are deleted first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultCache {
     folder: PathBuf,
+    max_size: ByteSize,
 }
 
 impl ResultCache {
-    /// A cache in `folder`, which is created when the first result is stored.
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+    /// A cache in `folder`, created when the first result is stored, that keeps its
+    /// results within `max_size` in all.
+    pub fn new(folder: PathBuf, max_size: ByteSize) -> Self {
+        Self { folder, max_size }
     }
 
     /// The folder that holds the cached results.
@@ -39,7 +44,8 @@ impl ResultCache {
         &self.folder
     }
 
-    /// Stores `output`, stacked with `settings`, under `key`, replacing any earlier result.
+    /// Stores `output`, stacked with `settings`, under `key`, replacing any earlier
+    /// result. Then deletes the least recently used results that no longer fit.
     ///
     /// # Errors
     ///
@@ -69,10 +75,32 @@ impl ResultCache {
             path.display(),
             started.elapsed()
         );
+        // The result is safe on disk, so a failed clean-up only costs disk space.
+        if let Err(error) = eviction::trim(&self.folder, self.max_size) {
+            tracing::warn!("Cannot trim the result cache: {error}");
+        }
         Ok(())
     }
 
-    /// Reads the result stored under `key`.
+    /// The header of the result stored under `key`, or `None` if there is none.
+    ///
+    /// Cheap: only the header is read, not the pixels.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file can't be read, or is damaged or from an unknown
+    /// version of the app.
+    pub fn header(&self, key: CacheKey) -> Result<Option<ResultHeader>, CacheError> {
+        let file = match File::open(self.path_of(key)) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(CacheError::Read(error)),
+        };
+        let (header, _) = read_header(file)?;
+        Ok(Some(header))
+    }
+
+    /// Reads the result stored under `key`, and marks it as recently used.
     ///
     /// # Errors
     ///
@@ -81,14 +109,12 @@ impl ResultCache {
     pub fn load(&self, key: CacheKey) -> Result<CachedResult, CacheError> {
         let started = Instant::now();
         let file = File::open(self.path_of(key)).map_err(CacheError::Read)?;
-        let actual = file.metadata().map_err(CacheError::Read)?.len();
-        let mut reader = BufReader::new(file);
-        let header = ResultHeader::read_from(&mut reader)?;
-        // Checked before reading, so a damaged header can't ask for a huge allocation.
-        let expected = ResultHeader::LEN + header.data_len();
-        if actual != expected {
-            return Err(CacheError::WrongLength { expected, actual });
+        // The modification time stands for the last use, which decides what is
+        // deleted first. Failing to update it only makes the result look older.
+        if let Err(error) = file.set_modified(SystemTime::now()) {
+            tracing::debug!("Cannot mark the cached result {key} as used: {error}");
         }
+        let (header, mut reader) = read_header(file)?;
         let result = cached_result::read_body(&mut reader, header).map_err(CacheError::Read)?;
         tracing::debug!("Read the cached result {key} in {:.0?}", started.elapsed());
         Ok(result)
@@ -103,4 +129,18 @@ fn write_file(path: &Path, output: &StackOutput, settings: &StackSettings) -> io
     let mut writer = BufWriter::new(File::create(path)?);
     cached_result::write_result(&mut writer, output, settings)?;
     writer.flush()
+}
+
+/// Reads the header of `file` and checks the file's length against it, leaving the
+/// reader at the pixel data.
+fn read_header(file: File) -> Result<(ResultHeader, BufReader<File>), CacheError> {
+    let actual = file.metadata().map_err(CacheError::Read)?.len();
+    let mut reader = BufReader::new(file);
+    let header = ResultHeader::read_from(&mut reader)?;
+    // Checked before reading on, so a damaged header can't ask for a huge allocation.
+    let expected = ResultHeader::LEN + header.data_len();
+    if actual != expected {
+        return Err(CacheError::WrongLength { expected, actual });
+    }
+    Ok((header, reader))
 }

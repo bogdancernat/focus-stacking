@@ -44,7 +44,10 @@ impl StackerApp {
             return ResultState::Stacking;
         }
         match self.results.get(stack) {
-            Some(result) => ResultState::Stacked(result.size),
+            Some(result) => ResultState::Stacked {
+                size: result.size,
+                settings: result.settings,
+            },
             None => ResultState::NotStacked,
         }
     }

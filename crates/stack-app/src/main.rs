@@ -6,6 +6,7 @@ mod blurred_copy;
 mod cache_folder;
 mod display_text;
 mod export;
+mod found_result;
 mod frame_preview;
 mod opened_folder;
 mod preview_source;
