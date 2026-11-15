@@ -8,9 +8,11 @@ mod opened_folder;
 mod preview_source;
 mod scanned_folder;
 mod selection;
+mod stack_result;
 mod stack_run;
 mod thumbnails;
 mod ui;
+mod view_mode;
 
 use std::sync::Arc;
 

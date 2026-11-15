@@ -3,14 +3,17 @@
 mod stacking;
 
 use eframe::egui;
+use egui::{Key, Modifiers};
 use stack_core::{GpuContext, StackSettings};
 
 use crate::opened_folder::OpenedFolder;
+use crate::stack_result::StackResult;
 use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::library::LibraryAction;
 use crate::ui::stack_controls::StackAction;
 use crate::ui::status_bar::Status;
+use crate::view_mode::ViewMode;
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
@@ -28,6 +31,10 @@ pub struct StackerApp {
     settings: StackSettings,
     /// The stack being stacked, if any.
     stack_run: Option<StackRun>,
+    /// The latest finished stack.
+    result: Option<StackResult>,
+    /// Whether the viewer shows a frame or the result.
+    view: ViewMode,
 }
 
 impl StackerApp {
@@ -61,6 +68,8 @@ impl StackerApp {
             folder: None,
             settings: StackSettings::default(),
             stack_run: None,
+            result: None,
+            view: ViewMode::default(),
         }
     }
 
@@ -91,6 +100,7 @@ impl StackerApp {
                 // which cancels them.
                 self.folder = Some(folder);
                 self.stack_run = None;
+                self.result = None;
                 self.last_error = None;
                 self.notice = None;
             }
@@ -113,6 +123,17 @@ impl StackerApp {
         }
     }
 
+    /// Switches between Frame and Result on <kbd>Space</kbd>, when there is a result.
+    /// Runs before any panel, so a focused button never also takes Space as a click.
+    fn toggle_view_on_space(&mut self, ui: &egui::Ui) {
+        if self.result_view().is_none() {
+            return;
+        }
+        if ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Space)) {
+            self.view = self.view.toggled();
+        }
+    }
+
     fn show_error(&mut self, error: &anyhow::Error) {
         tracing::error!("{error:#}");
         self.last_error = Some(format!("{error:#}"));
@@ -129,6 +150,7 @@ impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
+        self.toggle_view_on_space(ui);
 
         let gpu_name = self
             .gpu
@@ -144,11 +166,16 @@ impl eframe::App for StackerApp {
         let library_action = ui::library::show(ui, self.folder.as_ref());
         let button = self.stack_button();
         let stack_action = ui::inspector::show(ui, &mut self.settings, &button);
-        let live_result = self.stack_run.as_ref().and_then(StackRun::live_result);
-        ui::viewer::show(ui, self.folder.as_ref(), live_result);
+        let result = self.result_view();
+        let picked_view = ui::viewer::show(ui, self.folder.as_ref(), self.view, result);
 
+        if let Some(view) = picked_view {
+            self.view = view;
+        }
         if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
             folder.select_frame(frame, ui.ctx());
+            // Picking a frame means looking at frames.
+            self.view = ViewMode::Frame;
         }
         if let Some(action) = library_action {
             self.handle_library_action(action, ui.ctx());

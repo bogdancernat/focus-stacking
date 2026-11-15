@@ -11,12 +11,21 @@ use stack_core::{
 };
 
 use crate::background_job::BackgroundJob;
+use crate::frame_preview::max_texture_edge;
 use crate::thumbnails;
+
+/// What a finished run hands back.
+pub struct Stacked {
+    /// The full-size result.
+    pub output: StackOutput,
+    /// The result in sRGB, shrunk to fit a texture if needed, made on the job's thread.
+    pub preview: PreviewImage,
+}
 
 /// How a stack run ended.
 pub enum RunOutcome {
     /// The stack was stacked, in this long.
-    Finished { output: StackOutput, took: Duration },
+    Finished { stacked: Stacked, took: Duration },
     /// The user stopped it.
     Cancelled,
     /// It failed, for this reason.
@@ -27,7 +36,9 @@ pub enum RunOutcome {
 ///
 /// Dropping it cancels the stacking.
 pub struct StackRun {
-    job: BackgroundJob<StackOutput>,
+    /// Index of the stack in the opened folder.
+    pub stack: usize,
+    job: BackgroundJob<Stacked>,
     /// Downscaled copies of the blend so far, sent by the job while it stacks.
     live_results: Receiver<PreviewImage>,
     /// The latest live result, uploaded for the viewer.
@@ -38,9 +49,10 @@ pub struct StackRun {
 }
 
 impl StackRun {
-    /// Starts stacking `frames` with `settings`.
+    /// Starts stacking `frames`, the folder's stack number `stack`, with `settings`.
     pub fn start(
         gpu: GpuContext,
+        stack: usize,
         frames: FocusStack,
         settings: StackSettings,
         egui_ctx: &egui::Context,
@@ -48,6 +60,7 @@ impl StackRun {
         tracing::info!("Stacking {} frames with {settings:?}", frames.frames.len());
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
+        let max_edge = max_texture_edge(egui_ctx);
         let job = BackgroundJob::spawn("stacking", egui_ctx, move |job: &JobContext| {
             let send_live_result = |preview| {
                 // A send error means the run was dropped, so nobody needs the preview.
@@ -56,13 +69,17 @@ impl StackRun {
             };
             let live = Some(&send_live_result as &dyn Fn(PreviewImage));
             match stack_core::stack_frames_on_gpu(&gpu, &frames, &settings, job, live) {
-                Ok(output) => Ok(output),
+                Ok(output) => {
+                    let preview = PreviewImage::from_linear(&output.image).into_thumbnail(max_edge);
+                    Ok(Stacked { output, preview })
+                }
                 // Kept as the bare `Cancelled`, so a stop can be told apart from a failure.
                 Err(StackError::Cancelled(cancelled)) => Err(cancelled.into()),
                 Err(error) => Err(error.into()),
             }
         })?;
         Ok(Self {
+            stack,
             job,
             live_results,
             live_texture: None,
@@ -80,8 +97,8 @@ impl StackRun {
         }
         let result = self.job.poll()?;
         let outcome = match result {
-            Ok(output) => RunOutcome::Finished {
-                output,
+            Ok(stacked) => RunOutcome::Finished {
+                stacked,
                 took: self.started.elapsed(),
             },
             Err(error) if error.is::<Cancelled>() => RunOutcome::Cancelled,

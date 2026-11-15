@@ -168,7 +168,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Every few frames (at most about twice per second), the pipeline sends a downscaled, normalized copy of the running result.
   - The viewer shows it while stacking.
   - ✔ Check: sharpness visibly spreads through the image during stacking.
-- [ ] **5.4 Result view** (S)
+- [x] **5.4 Result view** (S)
   - The final result appears in the viewer.
   - The Frame / Result toggle in the viewer toolbar, also on <kbd>Space</kbd>.
   - ✔ Check: <kbd>Space</kbd> flips between a source frame and the result.

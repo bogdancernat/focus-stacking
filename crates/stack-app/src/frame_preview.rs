@@ -207,7 +207,7 @@ impl Drop for FramePreview {
 }
 
 /// The longest edge the GPU accepts for a texture.
-fn max_texture_edge(egui_ctx: &egui::Context) -> u32 {
+pub fn max_texture_edge(egui_ctx: &egui::Context) -> u32 {
     let side = egui_ctx.input(|input| input.max_texture_side);
     u32::try_from(side).unwrap_or(u32::MAX)
 }
