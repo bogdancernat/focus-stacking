@@ -1,0 +1,4 @@
+# unwrap/dbg/print are fine inside #[cfg(test)] code.
+allow-unwrap-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true

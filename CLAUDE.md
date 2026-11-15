@@ -11,10 +11,102 @@ Full plan, milestones and decisions: `PLAN.md`. Read the relevant section before
 
 ## Code style
 
+Follow the `beautiful-rust:rust-best-practices` skill. The rules below are this project's specifics.
+Where the two conflict, this file wins, especially on testing.
+
+### General
+
 - Optimize for human readability: short functions, descriptive names, no clever one-liners.
+- Write Rust-shaped code. Don't use `Manager`, `Helper` or `Util` types, and don't fake inheritance.
 - One responsibility per file. Aim for 200 lines or fewer per file.
-- Comments explain *why*, not *what*.
-- Use `thiserror` in `stack-core` and `anyhow` in `stack-app`.
+- Name a leaf module after its main item (`ShotGroup` lives in `shot_group.rs`).
+  A `mod.rs` file contains only `mod` declarations and re-exports.
+- Put a `//!` doc comment at the top of every module.
+- Put a `///` doc comment on every `pub` item in `stack-core`:
+  - start with a one-line summary,
+  - add `# Errors` and `# Panics` sections where they apply.
+- `//` comments explain *why*, not *what*.
+- Turn magic numbers into named constants, with a doc comment saying where the value comes from.
+  Example: `const DRIVE_MODE_TAG: u16 = 0x0600;`
+
+### Two crates, two styles
+
+- **`stack-core` is library-style.**
+  - Errors are `thiserror` enums, one per module (e.g. `DecodeError`, `GroupingError`).
+  - Error `Display` messages are lowercase, with no trailing punctuation.
+  - Wrap underlying causes with `#[source]` or `#[from]`.
+  - Never use `anyhow` or `String` as an error type here.
+  - Keep items private by default. Widen to `pub(crate)` before `pub`.
+- **`stack-app` is application-style.**
+  - Use `anyhow` with `.context("...")` for errors.
+  - Use concrete types. No speculative generics or traits.
+
+### Types
+
+- Model the domain with types:
+  - Use enums instead of booleans or magic integers.
+    Example: `DriveMode::FocusBracket { shot: ShotNumber }`, not a raw `[u16; 6]`.
+  - Use newtypes for values that are easy to mix up, such as a shot number versus a file index.
+  - Parse raw metadata into these types once, at the boundary.
+- **No `bool` parameters.** Use a two-variant enum instead, e.g. `ColorSpace::Linear` / `ColorSpace::Srgb`.
+- Use `Option` for absence, never sentinel values.
+  Use `PathBuf` / `&Path` for paths and `Duration` for time spans.
+- **Derives:**
+  - Small types derive `Debug`, `Clone` and `PartialEq`, plus `Copy`, `Eq`, `Hash` and `Default` where they fit.
+  - **Image buffers** get a hand-written `Debug` that prints only the size and format, never pixel data. Never derive `Copy` on them.
+- Settings structs have public fields and implement `Default`, so callers can write `..Default::default()`.
+
+### Ownership and memory
+
+A 20 MP frame is about 320 MB, so memory discipline matters.
+
+- **Never clone a frame or pixel buffer.** Move it, or borrow it as `&[f32]` / `&mut [f32]`.
+  Any `.clone()` on large data needs a comment explaining why.
+- Take the most general borrowed type:
+  - `&Path`, not `&PathBuf`
+  - `&str`, not `&String`
+  - `&[T]`, not `&Vec<T>`
+- Take a parameter by value (`T`) only when the function stores or consumes it.
+- Reuse buffers in per-frame loops instead of allocating new ones each iteration.
+- Don't clone just to satisfy the borrow checker.
+  Restructure instead: use a block, `std::mem::take`, or split the struct.
+
+### Errors and panics
+
+- No `unwrap()` outside tests.
+  Use `expect("reason")` only for genuine invariants, and include the relevant values in the message.
+- Bad input is always an `Err`, never a panic. Examples: a corrupt ORF, an unsupported camera, a missing tag.
+  One bad file must never crash the app; the UI shows the error instead.
+- Use pattern matching (`let Some(x) = ... else { ... };`), never check-then-unwrap.
+
+### GPU (wgpu and WGSL)
+
+- One WGSL shader per file, in `stack-core/src/gpu/shaders/`, loaded with `include_str!`.
+- Structs that are shared with WGSL must:
+  - use `#[repr(C)]` and derive `bytemuck::Pod` and `bytemuck::Zeroable`,
+  - be padded to WGSL alignment rules,
+  - have a comment naming the matching WGSL struct.
+
+  Keep the Rust and WGSL definitions in sync.
+- No `unsafe` and no `transmute`. Use `bytemuck` for byte casts.
+
+### Concurrency
+
+- Long work (decoding, alignment, stacking) runs on a worker thread.
+  - It talks to the UI only through channels: progress, results and cancel.
+  - It never shares state with the UI through a `Mutex`.
+  - Call `ctx.request_repaint()` after sending a message, so the UI updates.
+- Use `rayon` for CPU data parallelism.
+  `stack-core` never spawns raw threads; the app decides how threads are used.
+
+### Misc
+
+- **Imports:** one `use` per module path. Import types directly. Call free functions through their module (`fs::read`).
+  No glob imports, except `use super::*` in tests.
+- **Logging:** use `tracing` only. No `println!` or `dbg!` in committed code.
+- **Iterators:** use iterator chains for short pipelines, and plain `for` loops when the body is long.
+- **Dependencies:** use the crates listed in `PLAN.md`. Ask before adding any other.
+- **Lint suppression:** use `#[expect(clippy::name, reason = "...")]` on the narrowest item. Never use `#[allow]`.
 
 ## Testing policy: keep it minimal
 
@@ -36,7 +128,7 @@ Use tiny synthetic inputs built in code, never the real ORF files. Run only the 
 
 **Don't:**
 - write tests for UI, GPU shaders, RAW decoding or whole pipelines,
-- write golden-image tests or benchmarks (unless asked),
+- write golden-image tests, benchmarks, fuzzing or Miri runs (unless asked),
 - launch the GUI or process `test-images/` to verify a change (unless asked),
 - print large outputs. Filter build and test output to errors only.
 
@@ -46,6 +138,16 @@ Use tiny synthetic inputs built in code, never the real ORF files. Run only the 
 3. what they should see.
 
 Add `tracing` logs at key steps (files found, groups detected, per-frame timings), so the user can paste relevant log lines back when reporting issues (`RUST_LOG=debug cargo run -p stack-app`).
+
+## Before handing back code
+
+1. Run `cargo fmt` and `cargo clippy` (commands above), then any affected unit tests.
+2. Check that:
+   - there is no `unwrap()` outside tests,
+   - no large buffer is cloned,
+   - there are no `bool` parameters,
+   - every `pub` item in `stack-core` has docs,
+   - every file is under about 200 lines.
 
 ## Workflow rules
 
