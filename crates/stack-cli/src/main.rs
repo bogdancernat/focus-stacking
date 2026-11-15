@@ -1,6 +1,7 @@
 //! Command-line entry point: runs engine steps without the GUI, for testing and debugging.
 
 mod convert;
+mod gpu_info;
 mod list;
 mod scanned_folder;
 mod stack;
@@ -35,6 +36,9 @@ enum Command {
     },
     /// Stacks one focus stack of a folder on the CPU, without alignment, into a 16-bit TIFF.
     Stack(StackArgs),
+    /// Opens the GPU and prints its name and limits. For debugging.
+    #[command(hide = true)]
+    GpuInfo,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -44,6 +48,7 @@ fn main() -> anyhow::Result<()> {
         Command::List { folder } => list::run(&folder),
         Command::Convert { raw, tiff } => convert::run(&raw, &tiff),
         Command::Stack(args) => stack::run(&args),
+        Command::GpuInfo => gpu_info::run(),
     }
 }
 

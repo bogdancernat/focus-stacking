@@ -6,7 +6,9 @@
 //! Long-running functions take a [`JobContext`], so callers can follow their
 //! progress and cancel them.
 
+mod byte_size;
 mod export;
+mod gpu;
 mod grouping;
 mod job;
 mod raster;
@@ -14,7 +16,9 @@ mod raw;
 mod stack;
 mod tiff_tags;
 
+pub use byte_size::ByteSize;
 pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
+pub use gpu::{GpuContext, GpuError};
 pub use grouping::{
     CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, FocusStack, Frame, FrameGroups,
     FrameScan, ShotNumber, UnreadableFile, group_frames, read_capture_info, scan_frames,

@@ -3384,11 +3384,13 @@ name = "stack-core"
 version = "0.1.0"
 dependencies = [
  "image",
+ "pollster",
  "rawler",
  "rayon",
  "thiserror 2.0.21",
  "tiff",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

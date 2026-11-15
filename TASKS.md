@@ -106,7 +106,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M3 — GPU stacking
 
-- [ ] **3.1 GPU context** (S). New crates: `wgpu` (same version as eframe), `pollster`.
+- [x] **3.1 GPU context** (S). New crates: `wgpu` (same version as eframe), `pollster`.
   - `GpuContext` can be created headless (for the CLI) or from the app's existing device.
   - ✔ Check: the CLI logs the GPU name.
 - [ ] **3.2 Upload and read back** (S). New crate: `bytemuck`.
