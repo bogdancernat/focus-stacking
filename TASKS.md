@@ -32,7 +32,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - It reads only the bytes it needs, by seeking, never the whole 17 MB file.
   - Unit tests use synthetic bytes.
   - ✔ Check: none (no UI change).
-- [ ] **1.3 Capture metadata** (M)
+- [x] **1.3 Capture metadata** (M)
   - Parse these into a `CaptureInfo` struct:
     - capture time, exposure, aperture and ISO,
     - the Olympus maker note's `DriveMode`, as an enum (`Single` / `FocusBracket { shot }` / `Other`).

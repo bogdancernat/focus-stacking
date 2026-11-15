@@ -10,3 +10,12 @@ mod tiff_error;
 mod tiff_header;
 mod tiff_reader;
 mod value_decoding;
+
+pub(crate) use byte_order::ByteOrder;
+pub use field_type::FieldType;
+pub(crate) use ifd::Ifd;
+pub(crate) use ifd_entry::{IfdEntry, ValueData};
+pub(crate) use ifd_location::{IfdLayout, IfdLocation};
+pub(crate) use rational::Rational;
+pub use tiff_error::TiffError;
+pub(crate) use tiff_reader::TiffReader;

@@ -6,7 +6,7 @@ use super::field_type::FieldType;
 
 /// Error returned when TIFF structure or tag values cannot be read.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum TiffError {
+pub enum TiffError {
     /// Reading or seeking the underlying file failed.
     #[error("cannot read tiff data")]
     Io(#[from] io::Error),

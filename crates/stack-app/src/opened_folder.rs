@@ -1,10 +1,11 @@
 //! The folder the user opened, and the RAW files found in it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::Context as _;
 use eframe::egui;
+use stack_core::{Cancelled, JobContext, Progress, Stage};
 
 use crate::background_job::BackgroundJob;
 
@@ -28,7 +29,7 @@ impl OpenedFolder {
         tracing::info!("Opening folder {}", path.display());
 
         let folder = path.clone();
-        let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |_| {
+        let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
             let started = Instant::now();
             let raw_files = stack_core::find_raw_files(&folder).context("listing RAW files")?;
             tracing::info!(
@@ -36,6 +37,7 @@ impl OpenedFolder {
                 raw_files.len(),
                 started.elapsed()
             );
+            log_capture_info(&raw_files, job)?;
             Ok(raw_files)
         })?;
 
@@ -58,4 +60,34 @@ impl OpenedFolder {
         self.contents = FolderContents::Scanned(result?);
         Ok(())
     }
+}
+
+/// Reads and logs each file's capture info, so it can be checked with `RUST_LOG=debug`.
+fn log_capture_info(raw_files: &[PathBuf], job: &JobContext) -> Result<(), Cancelled> {
+    let started = Instant::now();
+    for (index, path) in raw_files.iter().enumerate() {
+        job.check_cancelled()?;
+        let name = file_name(path);
+        match stack_core::read_capture_info(path) {
+            Ok(info) => tracing::debug!("{name}: {info:?}"),
+            Err(error) => {
+                let error = anyhow::Error::from(error);
+                tracing::warn!("{name}: cannot read capture info: {error:#}");
+            }
+        }
+        job.report(Progress::new(Stage::Scanning, index + 1, raw_files.len()));
+    }
+    tracing::info!(
+        "Read capture info of {} files in {:.0?}",
+        raw_files.len(),
+        started.elapsed()
+    );
+    Ok(())
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }

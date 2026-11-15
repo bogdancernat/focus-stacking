@@ -1,23 +1,36 @@
 //! The data types a TIFF entry can hold.
 
-/// Data type of the values in an IFD entry.
+/// Data type of the values in a TIFF tag.
 ///
 /// Codes 1 to 12 come from the TIFF 6.0 spec, section 2. Code 13 (`IFD`) comes
 /// from Adobe's TIFF Technical Note 1; Olympus uses it for maker-note sub-IFDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum FieldType {
+pub enum FieldType {
+    /// 8-bit unsigned integer.
     Byte,
+    /// NUL-terminated 7-bit text.
     Ascii,
+    /// 16-bit unsigned integer.
     Short,
+    /// 32-bit unsigned integer.
     Long,
+    /// Two `Long`s: numerator, then denominator.
     Rational,
+    /// 8-bit signed integer.
     SignedByte,
+    /// Raw bytes whose meaning depends on the tag.
     Undefined,
+    /// 16-bit signed integer.
     SignedShort,
+    /// 32-bit signed integer.
     SignedLong,
+    /// Two `SignedLong`s: numerator, then denominator.
     SignedRational,
+    /// 32-bit IEEE float.
     Float,
+    /// 64-bit IEEE float.
     Double,
+    /// 32-bit offset of a sub-IFD.
     Ifd,
 }
 
