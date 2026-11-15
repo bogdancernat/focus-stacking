@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 bytemuck.workspace = true
 image.workspace = true
+nalgebra.workspace = true
 pollster.workspace = true
 rawler.workspace = true
 rayon.workspace = true

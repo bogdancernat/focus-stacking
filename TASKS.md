@@ -132,7 +132,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M4a — Tripod alignment (similarity: scale, shift, rotation)
 
-- [ ] **4.1 Transform math** (S). New crate: `nalgebra`.
+- [x] **4.1 Transform math** (S). New crate: `nalgebra`.
   - `Similarity` and `Homography` types with compose, invert and apply.
   - Unit tests.
   - ✔ Check: none.
