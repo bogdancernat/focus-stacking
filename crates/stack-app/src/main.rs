@@ -24,6 +24,9 @@ fn main() -> eframe::Result {
             .with_min_inner_size([900.0, 600.0]),
         // wgpu uses Metal on macOS. We will reuse the same GPU device for stacking.
         renderer: eframe::Renderer::Wgpu,
+        // The bundled fonts cover all UI text. Without the `system_fonts` feature the
+        // fallback finds nothing and only logs once, at egui's ⌥ probe for shortcut labels.
+        system_font_fallback: false,
         ..Default::default()
     };
 
