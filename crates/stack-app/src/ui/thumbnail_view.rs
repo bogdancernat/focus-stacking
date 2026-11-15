@@ -49,7 +49,7 @@ pub fn paint_fitted(painter: &Painter, texture: &TextureHandle, slot: Rect) {
 }
 
 /// The largest rectangle with the aspect ratio of `image_size`, centered in `slot`.
-fn fit_within(image_size: Vec2, slot: Rect) -> Rect {
+pub fn fit_within(image_size: Vec2, slot: Rect) -> Rect {
     let scale = (slot.width() / image_size.x).min(slot.height() / image_size.y);
     Rect::from_center_size(slot.center(), image_size * scale)
 }

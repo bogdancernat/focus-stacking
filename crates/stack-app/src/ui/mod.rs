@@ -15,4 +15,5 @@ pub mod theme;
 mod thumbnail_view;
 pub mod viewer;
 mod viewer_toolbar;
+pub mod viewport;
 mod widgets;

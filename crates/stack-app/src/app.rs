@@ -13,6 +13,7 @@ use crate::ui;
 use crate::ui::library::LibraryAction;
 use crate::ui::stack_controls::StackAction;
 use crate::ui::status_bar::Status;
+use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
 
 /// Everything the GUI needs to remember between frames.
@@ -35,6 +36,8 @@ pub struct StackerApp {
     result: Option<StackResult>,
     /// Whether the viewer shows a frame or the result.
     view: ViewMode,
+    /// The viewer's zoom and pan, shared by frames and results so they can be compared.
+    viewport: Viewport,
 }
 
 impl StackerApp {
@@ -70,6 +73,7 @@ impl StackerApp {
             stack_run: None,
             result: None,
             view: ViewMode::default(),
+            viewport: Viewport::default(),
         }
     }
 
@@ -101,6 +105,7 @@ impl StackerApp {
                 self.folder = Some(folder);
                 self.stack_run = None;
                 self.result = None;
+                self.viewport = Viewport::Fit;
                 self.last_error = None;
                 self.notice = None;
             }
@@ -166,8 +171,12 @@ impl eframe::App for StackerApp {
         let library_action = ui::library::show(ui, self.folder.as_ref());
         let button = self.stack_button();
         let stack_action = ui::inspector::show(ui, &mut self.settings, &button);
+        // A copy, because the result view borrows the whole app.
+        let mut viewport = self.viewport;
         let result = self.result_view();
-        let picked_view = ui::viewer::show(ui, self.folder.as_ref(), self.view, result);
+        let picked_view =
+            ui::viewer::show(ui, self.folder.as_ref(), self.view, result, &mut viewport);
+        self.viewport = viewport;
 
         if let Some(view) = picked_view {
             self.view = view;

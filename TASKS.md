@@ -172,7 +172,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - The final result appears in the viewer.
   - The Frame / Result toggle in the viewer toolbar, also on <kbd>Space</kbd>.
   - ✔ Check: <kbd>Space</kbd> flips between a source frame and the result.
-- [ ] **5.5 Zoom and pan** (M)
+- [x] **5.5 Zoom and pan** (M)
   - Scroll to zoom, drag to pan.
   - Fit / 100% buttons, also on <kbd>F</kbd> / <kbd>1</kbd>.
   - ✔ Check: you can inspect detail at 100%.

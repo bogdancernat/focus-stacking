@@ -1,10 +1,10 @@
 //! The viewer's toolbar: zoom buttons, the Frame / Result / Depth view switch,
 //! and whether the shown frame is its quick embedded JPEG or its decoded RAW.
 //!
-//! Zoom and the depth view are disabled until tasks 5.5 and 5.6.
+//! The depth view is disabled until task 5.6.
 
 use eframe::egui;
-use egui::{Align, Button, Layout};
+use egui::{Align, Button, Key, Layout, Modifiers};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
@@ -12,28 +12,46 @@ use crate::ui::theme;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
 
+/// A zoom the toolbar sets in one step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZoomPreset {
+    /// The whole image, as large as fits.
+    Fit,
+    /// 100%: one image pixel per screen pixel.
+    ActualPixels,
+}
+
+/// What the user asked for in the toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolbarAction {
+    /// Switch to this view mode.
+    Show(ViewMode),
+    /// Apply this zoom.
+    Zoom(ZoomPreset),
+}
+
 /// Shows the toolbar with `shown` selected. `has_result` enables the Result mode.
-/// Returns a mode the user picked with a button.
+/// Returns what the user picked with a button or a shortcut.
 pub fn show(
     ui: &mut egui::Ui,
     shown: ViewMode,
     has_result: bool,
     raw_decode: Option<&RawDecode>,
-) -> Option<ViewMode> {
+) -> Option<ToolbarAction> {
     egui::Panel::top("viewer_toolbar")
         .frame(theme::bar_frame())
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(false, zoom_buttons);
+                let zoom = zoom_buttons(ui).map(ToolbarAction::Zoom);
                 ui.separator();
-                let picked = view_switch(ui, shown, has_result);
+                let picked = view_switch(ui, shown, has_result).map(ToolbarAction::Show);
                 // The RAW status is about the frame, so it hides with the frame.
                 if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         raw_status(ui, raw_decode);
                     });
                 }
-                picked
+                zoom.or(picked)
             })
             .inner
         })
@@ -63,9 +81,26 @@ fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
     }
 }
 
-fn zoom_buttons(ui: &mut egui::Ui) {
-    ui.add(Button::new((widgets::icon(icons::CORNERS_OUT), "Fit")));
-    ui.add(Button::new("100%"));
+fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
+    let fit = ui
+        .add(Button::new((widgets::icon(icons::CORNERS_OUT), "Fit")))
+        .on_hover_text("Fit the image to the window (F)");
+    let actual = ui
+        .add(Button::new("100%"))
+        .on_hover_text("One image pixel per screen pixel (1)");
+    let (fit_key, actual_key) = ui.input_mut(|input| {
+        (
+            input.consume_key(Modifiers::NONE, Key::F),
+            input.consume_key(Modifiers::NONE, Key::Num1),
+        )
+    });
+    if fit.clicked() || fit_key {
+        Some(ZoomPreset::Fit)
+    } else if actual.clicked() || actual_key {
+        Some(ZoomPreset::ActualPixels)
+    } else {
+        None
+    }
 }
 
 fn view_switch(ui: &mut egui::Ui, shown: ViewMode, has_result: bool) -> Option<ViewMode> {
