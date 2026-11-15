@@ -140,7 +140,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Downscaled grayscale levels for coarse-to-fine alignment.
   - Unit tests.
   - ✔ Check: none.
-- [ ] **4.3 Similarity estimation** (M)
+- [x] **4.3 Similarity estimation** (M)
   - ECC-style gradient descent across the pyramid.
   - Unit test: recovers a known shift and scale from a synthetic image.
   - ✔ Check: none.

@@ -59,6 +59,63 @@ impl GrayImage {
         &self.values
     }
 
+    /// The bilinearly interpolated value at pixel-index coordinates `(x, y)`, where
+    /// `(0, 0)` is the top-left pixel's centre. `None` outside the pixel centres' span.
+    pub(crate) fn sample(&self, x: f64, y: f64) -> Option<f32> {
+        let last_x = f64::from(self.size.width) - 1.0;
+        let last_y = f64::from(self.size.height) - 1.0;
+        if !(0.0..=last_x).contains(&x) || !(0.0..=last_y).contains(&y) {
+            return None;
+        }
+        // In range after the check above, so the casts cannot truncate or wrap.
+        let (left, top) = (x.floor() as usize, y.floor() as usize);
+        let right = (left + 1).min(self.size.row_len() - 1);
+        let bottom = (top + 1).min(self.size.height as usize - 1);
+        let (fx, fy) = ((x - x.floor()) as f32, (y - y.floor()) as f32);
+
+        let at = |column: usize, row: usize| self.values[row * self.size.row_len() + column];
+        let upper = at(left, top) + fx * (at(right, top) - at(left, top));
+        let lower = at(left, bottom) + fx * (at(right, bottom) - at(left, bottom));
+        Some(upper + fy * (lower - upper))
+    }
+
+    /// The horizontal and vertical gradients, as central differences.
+    /// Pixels past the edge repeat the edge pixel.
+    pub(crate) fn gradients(&self) -> (Self, Self) {
+        let width = self.size.row_len();
+        let height = self.size.height as usize;
+        let mut along_x = vec![0.0; self.values.len()];
+        let mut along_y = vec![0.0; self.values.len()];
+        if width == 0 {
+            return (self.with_values(along_x), self.with_values(along_y));
+        }
+        let row = |y: usize| &self.values[y * width..][..width];
+        along_x
+            .par_chunks_exact_mut(width)
+            .zip(along_y.par_chunks_exact_mut(width))
+            .enumerate()
+            .for_each(|(y, (gx, gy))| {
+                let (above, centre, below) = (
+                    row(y.saturating_sub(1)),
+                    row(y),
+                    row((y + 1).min(height - 1)),
+                );
+                for x in 0..width {
+                    let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
+                    gx[x] = (centre[right] - centre[left]) / 2.0;
+                    gy[x] = (below[x] - above[x]) / 2.0;
+                }
+            });
+        (self.with_values(along_x), self.with_values(along_y))
+    }
+
+    fn with_values(&self, values: Vec<f32>) -> Self {
+        Self {
+            size: self.size,
+            values,
+        }
+    }
+
     /// The image at half the width and height, each pixel the average of a 2 × 2 block.
     ///
     /// An odd last row or column is dropped, so continuous coordinates scale by

@@ -99,6 +99,20 @@ impl Similarity {
         ))
     }
 
+    /// The four parameters `[a, b, shift x, shift y]` of `[a −b; b a]·p + shift`.
+    pub(crate) fn params(&self) -> [f64; 4] {
+        [self.a, self.b, self.shift.x, self.shift.y]
+    }
+
+    /// Builds a transform from parameters in the order of [`Similarity::params`].
+    pub(crate) fn from_params([a, b, shift_x, shift_y]: [f64; 4]) -> Self {
+        Self {
+            a,
+            b,
+            shift: Vector2::new(shift_x, shift_y),
+        }
+    }
+
     fn rotate_and_scale(&self, vector: Vector2<f64>) -> Vector2<f64> {
         Vector2::new(
             self.a * vector.x - self.b * vector.y,

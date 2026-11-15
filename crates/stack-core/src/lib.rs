@@ -17,7 +17,7 @@ mod raw;
 mod stack;
 mod tiff_tags;
 
-pub use align::{Homography, Similarity};
+pub use align::{AlignError, Homography, Similarity};
 pub use byte_size::ByteSize;
 pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
 pub use gpu::{GpuContext, GpuError, GpuImage, stack_frames_on_gpu};
