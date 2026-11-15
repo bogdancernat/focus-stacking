@@ -13,7 +13,8 @@ mod raw;
 mod tiff_tags;
 
 pub use grouping::{
-    CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, ShotNumber, read_capture_info,
+    CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, FocusStack, Frame, FrameGroups,
+    ShotNumber, group_frames, read_capture_info,
 };
 pub use job::{CancelToken, Cancelled, JobContext, Progress, Stage};
 pub use raster::{ImageSize, LinearImage, PixelBufferLengthError};

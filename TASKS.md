@@ -38,7 +38,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
     - the Olympus maker note's `DriveMode`, as an enum (`Single` / `FocusBracket { shot }` / `Other`).
   - Unit tests.
   - ✔ Check: with `RUST_LOG=debug`, each file's capture info is logged after opening the folder.
-- [ ] **1.4 Grouping rules** (S)
+- [x] **1.4 Grouping rules** (S)
   - A pure function that turns a list of `CaptureInfo` into stacks plus single images, following the rules in `PLAN.md` §5.
   - Unit tests: two stacks, a single shot, a gap in the shot counter, the file counter wrapping around.
   - ✔ Check: none.
