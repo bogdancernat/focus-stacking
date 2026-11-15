@@ -119,7 +119,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 - [x] **3.4 Blur shader** (S)
   - Separable Gaussian blur in WGSL.
   - ✔ Check: none.
-- [ ] **3.5 Accumulate and finish shaders** (M)
+- [x] **3.5 Accumulate and finish shaders** (M)
   - Weighted sum + sharpest-frame index, then normalize.
   - ✔ Check: none.
 - [ ] **3.6 GPU pipeline** (M)

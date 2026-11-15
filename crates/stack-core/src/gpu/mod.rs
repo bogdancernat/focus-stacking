@@ -2,6 +2,8 @@
 
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
 mod blur_pass;
+#[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
+mod gpu_accumulator;
 mod gpu_context;
 mod gpu_error;
 mod gpu_image;
@@ -11,6 +13,7 @@ mod gpu_scalar_image;
 mod image_shader;
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
 mod laplacian_pass;
+mod read_back;
 #[expect(dead_code, reason = "the GPU pipeline (task 3.6) is its first user")]
 mod workgroups;
 

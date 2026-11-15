@@ -12,7 +12,7 @@ use crate::raster::ImageSize;
 const BYTES_PER_PIXEL: u64 = size_of::<f32>() as u64;
 
 /// A single-channel `f32` image in a GPU storage buffer, row by row from the top-left,
-/// so shaders can read it as `array<f32>`. Its contents start undefined.
+/// so shaders can read it as `array<f32>`. It starts at zero: wgpu zero-fills new buffers.
 pub(crate) struct GpuScalarImage {
     size: ImageSize,
     buffer: Buffer,

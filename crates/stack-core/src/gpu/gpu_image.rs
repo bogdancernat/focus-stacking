@@ -1,12 +1,12 @@
 //! A linear image in GPU memory, and copying images between the CPU and the GPU.
 
 use std::fmt;
-use std::sync::mpsc;
 
-use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoderDescriptor, MapMode, PollType};
+use wgpu::{Buffer, BufferDescriptor, BufferUsages};
 
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
+use super::read_back::read_buffer;
 use crate::raster::{ImageSize, LinearImage};
 
 /// Bytes per pixel: four `f32` values, red, green, blue and alpha.
@@ -29,16 +29,25 @@ impl GpuImage {
     /// Returns [`GpuError::TooLarge`] when the image doesn't fit in one GPU buffer,
     /// and [`GpuError::Empty`] when it has no pixels.
     pub fn upload(gpu: &GpuContext, image: &LinearImage) -> Result<Self, GpuError> {
-        let size = image.size();
-        let byte_len = gpu.storage_buffer_len(size, BYTES_PER_PIXEL)?;
+        let gpu_image = Self::zeroed(gpu, image.size(), "linear image")?;
+        gpu.queue()
+            .write_buffer(&gpu_image.buffer, 0, bytemuck::cast_slice(image.pixels()));
+        Ok(gpu_image)
+    }
+
+    /// Allocates an image of `size` with every value 0.0, e.g. for accumulators.
+    /// wgpu zero-fills every new buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GpuError::TooLarge`] or [`GpuError::Empty`] when `size` cannot be stored.
+    pub(crate) fn zeroed(gpu: &GpuContext, size: ImageSize, label: &str) -> Result<Self, GpuError> {
         let buffer = gpu.device().create_buffer(&BufferDescriptor {
-            label: Some("linear image"),
-            size: byte_len,
+            label: Some(label),
+            size: gpu.storage_buffer_len(size, BYTES_PER_PIXEL)?,
             usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        gpu.queue()
-            .write_buffer(&buffer, 0, bytemuck::cast_slice(image.pixels()));
         Ok(Self { size, buffer })
     }
 
@@ -60,41 +69,7 @@ impl GpuImage {
     ///
     /// Returns [`GpuError`] when the GPU fails while finishing its work or mapping the copy.
     pub fn read_back(&self, gpu: &GpuContext) -> Result<LinearImage, GpuError> {
-        let byte_len = self.buffer.size();
-        let staging = gpu.device().create_buffer(&BufferDescriptor {
-            label: Some("read back"),
-            size: byte_len,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("read back"),
-            });
-        encoder.copy_buffer_to_buffer(&self.buffer, 0, &staging, 0, byte_len);
-        gpu.queue().submit([encoder.finish()]);
-
-        let (sender, receiver) = mpsc::channel();
-        staging.map_async(MapMode::Read, .., move |result| {
-            // The receiver waits below, so the send cannot fail.
-            let _ = sender.send(result);
-        });
-        gpu.device()
-            .poll(PollType::wait_indefinitely())
-            .map_err(GpuError::Poll)?;
-        let mapped = receiver
-            .recv()
-            .expect("wgpu calls map_async's callback before poll(Wait) returns");
-        mapped.map_err(GpuError::Map)?;
-
-        let mut pixels = vec![0.0_f32; self.size.pixel_count() * LinearImage::CHANNELS];
-        {
-            let view = staging.get_mapped_range(..).map_err(GpuError::MapRange)?;
-            // Copying into an `f32` buffer avoids relying on the mapping's alignment.
-            bytemuck::cast_slice_mut(&mut pixels).copy_from_slice(&view);
-        }
-        staging.unmap();
+        let pixels = read_buffer::<f32>(gpu, &self.buffer)?;
         Ok(LinearImage::from_pixels(self.size, pixels)?)
     }
 }

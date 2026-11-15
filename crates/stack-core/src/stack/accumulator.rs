@@ -12,7 +12,7 @@ use crate::raster::{ImageSize, LinearImage};
 /// Added to every weight, so a pixel where every frame scores zero (a flat or clipped
 /// area) gets the plain average of all frames instead of dividing by zero.
 /// Far below any real sharpness, so it changes nothing elsewhere.
-const WEIGHT_FLOOR: f32 = 1e-30;
+pub(crate) const WEIGHT_FLOOR: f32 = 1e-30;
 
 /// Number of color values per pixel that are blended: red, green, blue.
 const COLOR_CHANNELS: usize = 3;

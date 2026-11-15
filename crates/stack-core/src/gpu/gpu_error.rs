@@ -42,6 +42,9 @@ pub enum GpuError {
     /// The mapped results could not be accessed.
     #[error("cannot access results read back from the GPU")]
     MapRange(#[source] MapRangeError),
+    /// Stacking finished before any frame was added.
+    #[error("no frames were added")]
+    NoFrames,
     /// The read-back data did not match the image size.
     #[error("the GPU returned a malformed image")]
     PixelBuffer(#[from] PixelBufferLengthError),

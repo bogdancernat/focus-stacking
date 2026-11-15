@@ -37,6 +37,18 @@ pub struct FocusSettings {
     pub sharpness_power: f32,
 }
 
+impl FocusSettings {
+    /// [`FocusSettings::sharpness_power`] clamped to 1–8, with NaN treated as 1.
+    pub(crate) fn clamped_sharpness_power(&self) -> f32 {
+        let (min_power, max_power) = SHARPNESS_POWER_RANGE;
+        if self.sharpness_power.is_nan() {
+            min_power
+        } else {
+            self.sharpness_power.clamp(min_power, max_power)
+        }
+    }
+}
+
 impl Default for FocusSettings {
     fn default() -> Self {
         Self {
@@ -60,15 +72,9 @@ pub struct FocusMeasure {
 impl FocusMeasure {
     /// Creates a measure with `settings`. Buffers are allocated on the first frame.
     pub fn new(settings: &FocusSettings) -> Self {
-        let (min_power, max_power) = SHARPNESS_POWER_RANGE;
-        let power = if settings.sharpness_power.is_nan() {
-            min_power
-        } else {
-            settings.sharpness_power.clamp(min_power, max_power)
-        };
         Self {
             blur: GaussianKernel::new(settings.blur_sigma),
-            power,
+            power: settings.clamped_sharpness_power(),
             scratch: Vec::new(),
             sharpness: Vec::new(),
         }
