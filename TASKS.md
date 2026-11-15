@@ -191,7 +191,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
 
 ## M4b — Handheld alignment (needs the handheld test set)
 
-- [ ] **4.6 Feature matching** (M). New crate: `imageproc`.
+- [x] **4.6 Feature matching** (M). New crate: `imageproc`.
   - FAST corners and BRIEF descriptors on 1/4-scale images, then matching between neighbouring frames.
   - ✔ Check: none.
 - [ ] **4.7 RANSAC homography** (M)

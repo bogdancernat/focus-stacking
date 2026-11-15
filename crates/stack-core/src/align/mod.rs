@@ -4,6 +4,9 @@ mod align_error;
 mod alignment;
 mod common_area;
 mod ecc_sums;
+// Handheld alignment uses it from task 4.9 on.
+#[expect(dead_code, reason = "first used in task 4.9")]
+mod features;
 mod gray_image;
 mod gray_pyramid;
 mod homography;
