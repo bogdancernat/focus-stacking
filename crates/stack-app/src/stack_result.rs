@@ -8,6 +8,8 @@ pub struct StackResult {
     pub stack: usize,
     /// The stacked image, uploaded for display.
     pub texture: TextureHandle,
+    /// The depth map, uploaded for display.
+    pub depth: TextureHandle,
 }
 
 /// What the viewer's Result mode can show for the selected stack.
@@ -15,6 +17,9 @@ pub struct StackResult {
 pub enum ResultView<'a> {
     /// The stack is running: its latest live result, once one has arrived.
     Live(Option<&'a TextureHandle>),
-    /// The stack finished.
-    Final(&'a TextureHandle),
+    /// The stack finished: its image and its depth map.
+    Final {
+        image: &'a TextureHandle,
+        depth: &'a TextureHandle,
+    },
 }

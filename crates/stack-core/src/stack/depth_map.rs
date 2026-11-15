@@ -2,7 +2,13 @@
 
 use std::fmt;
 
-use crate::raster::{ImageSize, PixelRect, crop_in_place};
+use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+use rayon::slice::ParallelSliceMut;
+
+use crate::raster::{ImageSize, PixelRect, PreviewImage, crop_in_place};
+
+/// Brightness of the first (nearest) frame. Later frames get darker, down to 0.
+const NEAREST_BRIGHTNESS: u32 = 255;
 
 /// For each pixel, the index of the frame that was sharpest there.
 ///
@@ -49,6 +55,47 @@ impl DepthMap {
     pub fn sharpest_frames(&self) -> &[u16] {
         &self.sharpest
     }
+}
+
+impl DepthMap {
+    /// One gray level per pixel, row by row: the first frame, focused nearest, is
+    /// white and the last is black, evenly spaced between.
+    pub fn gray_levels(&self) -> Vec<u8> {
+        let last_index = self.last_index();
+        self.sharpest
+            .par_iter()
+            .map(|&index| brightness(index, last_index))
+            .collect()
+    }
+
+    /// The map as an image for display, in the gray levels of [`DepthMap::gray_levels`].
+    pub fn to_preview(&self) -> PreviewImage {
+        let last_index = self.last_index();
+        let mut pixels = vec![0; self.sharpest.len() * PreviewImage::CHANNELS];
+        pixels
+            .par_chunks_exact_mut(PreviewImage::CHANNELS)
+            .zip(self.sharpest.par_iter())
+            .for_each(|(pixel, &index)| {
+                let level = brightness(index, last_index);
+                pixel.copy_from_slice(&[level, level, level, u8::MAX]);
+            });
+        PreviewImage::from_pixels(self.size, pixels)
+            .expect("the buffer holds one RGBA pixel per depth index")
+    }
+
+    /// The highest frame index, at least 1 so a single-frame stack doesn't divide by zero.
+    fn last_index(&self) -> u32 {
+        u32::try_from(self.frame_count.saturating_sub(1))
+            .unwrap_or(u32::MAX)
+            .max(1)
+    }
+}
+
+/// Maps frame `index` of `0..=last_index` to a gray level, nearest brightest.
+fn brightness(index: u16, last_index: u32) -> u8 {
+    let darkening = u32::from(index).min(last_index) * NEAREST_BRIGHTNESS / last_index;
+    // In 0..=255, since `darkening` is at most `NEAREST_BRIGHTNESS`.
+    u8::try_from(NEAREST_BRIGHTNESS - darkening).unwrap_or(0)
 }
 
 // Hand-written so debug output never dumps millions of indices.

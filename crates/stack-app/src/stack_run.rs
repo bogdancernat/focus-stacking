@@ -20,6 +20,8 @@ pub struct Stacked {
     pub output: StackOutput,
     /// The result in sRGB, shrunk to fit a texture if needed, made on the job's thread.
     pub preview: PreviewImage,
+    /// The depth map in gray levels, nearest white, shrunk like `preview`.
+    pub depth_preview: PreviewImage,
 }
 
 /// How a stack run ended.
@@ -71,7 +73,12 @@ impl StackRun {
             match stack_core::stack_frames_on_gpu(&gpu, &frames, &settings, job, live) {
                 Ok(output) => {
                     let preview = PreviewImage::from_linear(&output.image).into_thumbnail(max_edge);
-                    Ok(Stacked { output, preview })
+                    let depth_preview = output.depth.to_preview().into_thumbnail(max_edge);
+                    Ok(Stacked {
+                        output,
+                        preview,
+                        depth_preview,
+                    })
                 }
                 // Kept as the bare `Cancelled`, so a stop can be told apart from a failure.
                 Err(StackError::Cancelled(cancelled)) => Err(cancelled.into()),

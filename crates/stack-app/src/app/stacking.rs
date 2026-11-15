@@ -68,7 +68,10 @@ impl StackerApp {
             .result
             .as_ref()
             .filter(|result| result.stack == stack)?;
-        Some(ResultView::Final(&result.texture))
+        Some(ResultView::Final {
+            image: &result.texture,
+            depth: &result.depth,
+        })
     }
 
     /// Asks the running stack, if any, to stop.
@@ -91,7 +94,12 @@ impl StackerApp {
         match outcome {
             RunOutcome::Finished { stacked, took } => {
                 let texture = thumbnails::upload(egui_ctx, "stack result", &stacked.preview);
-                self.result = Some(StackResult { stack, texture });
+                let depth = thumbnails::upload(egui_ctx, "depth map", &stacked.depth_preview);
+                self.result = Some(StackResult {
+                    stack,
+                    texture,
+                    depth,
+                });
                 self.show_notice(format!(
                     "Stacked into {} in {took:.1?}",
                     stacked.output.image.size()

@@ -176,7 +176,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - Scroll to zoom, drag to pan.
   - Fit / 100% buttons, also on <kbd>F</kbd> / <kbd>1</kbd>.
   - ✔ Check: you can inspect detail at 100%.
-- [ ] **5.6 Depth map view** (S)
+- [x] **5.6 Depth map view** (S)
   - A Depth view mode, also on <kbd>D</kbd>.
   - ✔ Check: the depth map shows a front-to-back gradient.
 - [ ] **5.7 Export** (S)

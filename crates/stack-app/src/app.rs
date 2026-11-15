@@ -128,14 +128,26 @@ impl StackerApp {
         }
     }
 
-    /// Switches between Frame and Result on <kbd>Space</kbd>, when there is a result.
-    /// Runs before any panel, so a focused button never also takes Space as a click.
-    fn toggle_view_on_space(&mut self, ui: &egui::Ui) {
-        if self.result_view().is_none() {
+    /// Switches between Frame and Result on <kbd>Space</kbd>, and to the depth map
+    /// and back on <kbd>D</kbd>, when the selected stack has a result. Runs before any
+    /// panel, so a focused button never also takes Space as a click.
+    fn switch_view_on_keys(&mut self, ui: &egui::Ui) {
+        let result = self.result_view();
+        if result.is_none() {
             return;
         }
-        if ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Space)) {
-            self.view = self.view.toggled();
+        let shown = self.view.shown_with(result);
+        let (space, d) = ui.input_mut(|input| {
+            (
+                input.consume_key(Modifiers::NONE, Key::Space),
+                input.consume_key(Modifiers::NONE, Key::D),
+            )
+        });
+        if space {
+            self.view = shown.after_space();
+        } else if d {
+            // The depth map exists once stacking finished; until then D does nothing.
+            self.view = shown.after_d().shown_with(result);
         }
     }
 
@@ -155,7 +167,7 @@ impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
-        self.toggle_view_on_space(ui);
+        self.switch_view_on_keys(ui);
 
         let gpu_name = self
             .gpu

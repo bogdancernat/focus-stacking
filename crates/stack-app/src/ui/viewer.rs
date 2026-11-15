@@ -42,12 +42,8 @@ pub fn show(
         .frame(Frame::new().fill(theme::CANVAS))
         .show(ui, |ui| {
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
-            let shown = if result.is_some() {
-                mode
-            } else {
-                ViewMode::Frame
-            };
-            let action = viewer_toolbar::show(ui, shown, result.is_some(), raw_decode);
+            let shown = mode.shown_with(result);
+            let action = viewer_toolbar::show(ui, shown, result, raw_decode);
             let (picked, preset) = match action {
                 Some(ToolbarAction::Show(mode)) => (Some(mode), None),
                 Some(ToolbarAction::Zoom(preset)) => (None, Some(preset)),
@@ -56,6 +52,9 @@ pub fn show(
             let mut canvas = Canvas { viewport, preset };
             match (picked.unwrap_or(shown), result, folder) {
                 (ViewMode::Result, Some(result), _) => stack_result(ui, result, &mut canvas),
+                (ViewMode::Depth, Some(ResultView::Final { depth, .. }), _) => {
+                    canvas.draw(ui, depth);
+                }
                 (_, _, Some(folder)) => selected_file(ui, folder, &mut canvas),
                 (_, _, None) => widgets::empty_state(
                     ui,
@@ -71,7 +70,9 @@ pub fn show(
 
 fn stack_result(ui: &mut egui::Ui, result: ResultView<'_>, canvas: &mut Canvas<'_>) {
     match result {
-        ResultView::Live(Some(texture)) | ResultView::Final(texture) => canvas.draw(ui, texture),
+        ResultView::Live(Some(texture)) | ResultView::Final { image: texture, .. } => {
+            canvas.draw(ui, texture);
+        }
         ResultView::Live(None) => widgets::empty_state(
             ui,
             icons::STACK,

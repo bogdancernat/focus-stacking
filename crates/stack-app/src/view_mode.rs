@@ -1,6 +1,8 @@
-//! What the viewer shows: a source frame, or the stack's result.
+//! What the viewer shows: a source frame, the stack's result, or its depth map.
 
-/// The viewer's mode, switched in its toolbar or with <kbd>Space</kbd>.
+use crate::stack_result::ResultView;
+
+/// The viewer's mode, switched in its toolbar or with <kbd>Space</kbd> and <kbd>D</kbd>.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewMode {
     /// The selected frame of the stack, or the selected single image.
@@ -8,14 +10,34 @@ pub enum ViewMode {
     Frame,
     /// The stacked result: live while stacking, then final.
     Result,
+    /// Which frame was sharpest at each pixel, nearest white. Only once stacking finished.
+    Depth,
 }
 
 impl ViewMode {
-    /// The other mode.
-    pub fn toggled(self) -> Self {
+    /// The mode the viewer can show when asked for `self`: itself, or the nearest
+    /// mode that `result` offers.
+    pub fn shown_with(self, result: Option<ResultView<'_>>) -> Self {
+        match (self, result) {
+            (_, None) => Self::Frame,
+            (Self::Depth, Some(ResultView::Live(_))) => Self::Result,
+            (mode, Some(_)) => mode,
+        }
+    }
+
+    /// The mode <kbd>Space</kbd> switches to: between the frame and the result.
+    pub fn after_space(self) -> Self {
         match self {
             Self::Frame => Self::Result,
-            Self::Result => Self::Frame,
+            Self::Result | Self::Depth => Self::Frame,
+        }
+    }
+
+    /// The mode <kbd>D</kbd> switches to: between the depth map and the result.
+    pub fn after_d(self) -> Self {
+        match self {
+            Self::Depth => Self::Result,
+            Self::Frame | Self::Result => Self::Depth,
         }
     }
 }
