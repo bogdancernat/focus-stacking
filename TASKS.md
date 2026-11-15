@@ -144,7 +144,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - ECC-style gradient descent across the pyramid.
   - Unit test: recovers a known shift and scale from a synthetic image.
   - ✔ Check: none.
-- [ ] **4.4 Warp shader** (M)
+- [x] **4.4 Warp shader** (M)
   - Bilinear warp on the GPU, plus a mask of the valid area.
   - ✔ Check: none.
 - [ ] **4.5 Alignment in the pipeline** (M)

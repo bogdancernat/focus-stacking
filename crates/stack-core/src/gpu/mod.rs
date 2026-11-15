@@ -11,6 +11,9 @@ mod gpu_scalar_image;
 mod image_shader;
 mod laplacian_pass;
 mod read_back;
+// Only alignment in the pipeline (task 4.5) will use it.
+#[expect(dead_code, reason = "first used in task 4.5")]
+mod warp_pass;
 mod workgroups;
 
 pub use gpu_context::GpuContext;
