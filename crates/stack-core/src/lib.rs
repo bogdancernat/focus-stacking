@@ -25,7 +25,10 @@ pub use raw::{
     DecodeError, FolderScanError, OrfMetadataError, PreviewError, decode_raw, find_raw_files,
     read_embedded_preview,
 };
-pub use stack::{AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, StackOutput};
+pub use stack::{
+    AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, StackError, StackOutput,
+    stack_frames,
+};
 pub use tiff_tags::{FieldType, TiffError};
 
 /// Human-readable application name, shared by the GUI and the CLI.

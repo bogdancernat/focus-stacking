@@ -1,0 +1,61 @@
+//! The `stack` command: stacks one focus stack of a folder on the CPU and saves a 16-bit TIFF.
+
+use std::path::PathBuf;
+
+use anyhow::Context as _;
+use clap::Args;
+use stack_core::{FocusSettings, FocusStack, JobContext};
+
+use crate::scanned_folder::ScannedFolder;
+
+/// Arguments of the `stack` command.
+#[derive(Debug, Args)]
+pub struct StackArgs {
+    /// The folder holding the stack's RAW files.
+    folder: PathBuf,
+    /// Which stack to use, numbered from 1 as `list` shows them.
+    #[arg(long, default_value_t = 1)]
+    stack: usize,
+    /// The 16-bit TIFF file to write. An existing file is replaced.
+    #[arg(long)]
+    out: PathBuf,
+    /// Blur of the sharpness map, in pixels. 0 turns it off.
+    #[arg(long, default_value_t = FocusSettings::default().blur_sigma)]
+    blur: f32,
+    /// Power sharpness is raised to before blending, 1 to 8. Higher favours the sharpest frame.
+    #[arg(long, default_value_t = FocusSettings::default().sharpness_power)]
+    power: f32,
+}
+
+/// Stacks the chosen stack and saves the result.
+pub fn run(args: &StackArgs) -> anyhow::Result<()> {
+    let stack = find_stack(args)?;
+    let settings = FocusSettings {
+        blur_sigma: args.blur,
+        sharpness_power: args.power,
+    };
+    tracing::info!("Stacking {} frames with {settings:?}", stack.frames.len());
+
+    let output = stack_core::stack_frames(&stack, &settings, &JobContext::detached())?;
+    stack_core::write_tiff(&output.image, &args.out)
+        .with_context(|| format!("cannot save {}", args.out.display()))
+}
+
+/// Scans the folder and takes out stack number `args.stack`.
+fn find_stack(args: &StackArgs) -> anyhow::Result<FocusStack> {
+    let folder = ScannedFolder::scan(&args.folder)?;
+    let mut stacks = folder.groups.stacks;
+    let stack_count = stacks.len();
+    let Some(index) = args
+        .stack
+        .checked_sub(1)
+        .filter(|&index| index < stack_count)
+    else {
+        anyhow::bail!(
+            "there is no stack {} in {}: it has {stack_count} stacks",
+            args.stack,
+            args.folder.display()
+        );
+    };
+    Ok(stacks.swap_remove(index))
+}

@@ -2,10 +2,14 @@
 
 mod convert;
 mod list;
+mod scanned_folder;
+mod stack;
 
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+
+use stack::StackArgs;
 
 /// Runs focus stacking steps from the command line.
 #[derive(Debug, Parser)]
@@ -29,6 +33,8 @@ enum Command {
         /// The TIFF file to write. An existing file is replaced.
         tiff: PathBuf,
     },
+    /// Stacks one focus stack of a folder on the CPU, without alignment, into a 16-bit TIFF.
+    Stack(StackArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -37,6 +43,7 @@ fn main() -> anyhow::Result<()> {
     match cli.command {
         Command::List { folder } => list::run(&folder),
         Command::Convert { raw, tiff } => convert::run(&raw, &tiff),
+        Command::Stack(args) => stack::run(&args),
     }
 }
 

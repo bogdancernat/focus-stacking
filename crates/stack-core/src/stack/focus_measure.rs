@@ -14,6 +14,14 @@ const LUMINANCE_WEIGHTS: [f32; 3] = [0.2126, 0.7152, 0.0722];
 /// Default blur, in pixels: the "Blur 3" shown in the inspector mockup (`PLAN.md` §7).
 const DEFAULT_BLUR_SIGMA: f32 = 3.0;
 
+/// Default sharpness power. Squaring keeps sensor noise in out-of-focus frames
+/// from softening the result, while still averaging away noise in flat areas.
+const DEFAULT_SHARPNESS_POWER: f32 = 2.0;
+
+/// Range the sharpness power is clamped to. Below 1, blurry frames gain weight;
+/// above 8, nothing visibly changes, and large sharpness values overflow `f32`.
+const SHARPNESS_POWER_RANGE: (f32, f32) = (1.0, 8.0);
+
 /// Settings for measuring sharpness.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FocusSettings {
@@ -22,12 +30,18 @@ pub struct FocusSettings {
     /// Larger values give smoother transitions between frames and less noise,
     /// but wider halos around edges. `0.0` turns the blur off.
     pub blur_sigma: f32,
+    /// Sharpness is raised to this power, from 1 to 8, before it weights the blend.
+    ///
+    /// Higher values let the sharpest frame dominate each pixel, giving crisper
+    /// detail but less noise averaging. `1.0` is a plain sharpness-weighted average.
+    pub sharpness_power: f32,
 }
 
 impl Default for FocusSettings {
     fn default() -> Self {
         Self {
             blur_sigma: DEFAULT_BLUR_SIGMA,
+            sharpness_power: DEFAULT_SHARPNESS_POWER,
         }
     }
 }
@@ -35,6 +49,8 @@ impl Default for FocusSettings {
 /// Measures the sharpness of every pixel of a frame, reusing its buffers from frame to frame.
 pub struct FocusMeasure {
     blur: GaussianKernel,
+    /// [`FocusSettings::sharpness_power`], clamped to its valid range.
+    power: f32,
     /// Holds the luminance, then the Laplacian blurred along rows.
     scratch: Vec<f32>,
     /// Holds the Laplacian, then the final sharpness.
@@ -44,8 +60,15 @@ pub struct FocusMeasure {
 impl FocusMeasure {
     /// Creates a measure with `settings`. Buffers are allocated on the first frame.
     pub fn new(settings: &FocusSettings) -> Self {
+        let (min_power, max_power) = SHARPNESS_POWER_RANGE;
+        let power = if settings.sharpness_power.is_nan() {
+            min_power
+        } else {
+            settings.sharpness_power.clamp(min_power, max_power)
+        };
         Self {
             blur: GaussianKernel::new(settings.blur_sigma),
+            power,
             scratch: Vec::new(),
             sharpness: Vec::new(),
         }
@@ -53,9 +76,10 @@ impl FocusMeasure {
 
     /// Computes the sharpness of every pixel of `image`, row by row from the top-left.
     ///
-    /// Sharpness is the absolute Laplacian of the luminance, smoothed by a Gaussian blur.
-    /// Higher means more in focus. Values compare the same pixel across frames of one
-    /// scene; they are not meaningful across pixels. The slice is valid until the next call.
+    /// Sharpness is the absolute Laplacian of the luminance, smoothed by a Gaussian blur,
+    /// then raised to [`FocusSettings::sharpness_power`]. Higher means more in focus.
+    /// Values compare the same pixel across frames of one scene; they are not meaningful
+    /// across pixels. The slice is valid until the next call.
     pub fn measure(&mut self, image: &LinearImage) -> &[f32] {
         let started = Instant::now();
         let size = image.size();
@@ -73,6 +97,12 @@ impl FocusMeasure {
             .blur_rows(&self.sharpness, &mut self.scratch, width);
         self.blur
             .blur_columns(&self.scratch, &mut self.sharpness, width);
+        if self.power != 1.0 {
+            let power = self.power;
+            self.sharpness
+                .par_iter_mut()
+                .for_each(|value| *value = value.powf(power));
+        }
 
         tracing::debug!("measured focus of {size} in {:.0?}", started.elapsed());
         &self.sharpness
@@ -133,7 +163,10 @@ mod tests {
 
     #[test]
     fn sharp_edge_scores_higher_than_flat_area() {
-        let mut measure = FocusMeasure::new(&FocusSettings { blur_sigma: 1.0 });
+        let mut measure = FocusMeasure::new(&FocusSettings {
+            blur_sigma: 1.0,
+            ..Default::default()
+        });
         let sharpness = measure.measure(&vertical_edge());
         let at = |x: usize, y: usize| sharpness[y * 16 + x];
 

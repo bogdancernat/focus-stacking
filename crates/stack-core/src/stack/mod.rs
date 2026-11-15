@@ -4,7 +4,9 @@ mod accumulator;
 mod depth_map;
 mod focus_measure;
 mod gaussian_blur;
+mod pipeline;
 
 pub use accumulator::{AccumulateError, Accumulator, StackOutput};
 pub use depth_map::DepthMap;
 pub use focus_measure::{FocusMeasure, FocusSettings};
+pub use pipeline::{StackError, stack_frames};

@@ -2,25 +2,17 @@
 
 use std::io::{self, Write};
 use std::path::Path;
-use std::time::Instant;
 
 use anyhow::Context as _;
-use stack_core::{FocusStack, Frame, FrameGroups, JobContext, UnreadableFile};
+use stack_core::{FocusStack, Frame, FrameGroups, UnreadableFile};
+
+use crate::scanned_folder::ScannedFolder;
 
 /// Scans `folder` and prints how its RAW files group into stacks.
 pub fn run(folder: &Path) -> anyhow::Result<()> {
-    let started = Instant::now();
-    let raw_files = stack_core::find_raw_files(folder).context("cannot list RAW files")?;
-    let file_count = raw_files.len();
-    let scan = stack_core::scan_frames(raw_files, &JobContext::detached())?;
-    let groups = stack_core::group_frames(scan.frames);
-    tracing::info!(
-        "Scanned {file_count} RAW files in {:.0?}",
-        started.elapsed()
-    );
-
+    let folder = ScannedFolder::scan(folder)?;
     let mut out = io::stdout().lock();
-    write_groups(&mut out, &groups, &scan.unreadable).context("cannot write the listing")
+    write_groups(&mut out, &folder.groups, &folder.unreadable).context("cannot write the listing")
 }
 
 fn write_groups(

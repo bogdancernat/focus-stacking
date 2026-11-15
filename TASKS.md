@@ -96,7 +96,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - A streaming accumulator. Per pixel it keeps the weighted RGB sum, the total weight, and the index of the sharpest frame (for the depth map).
   - Unit test with tiny synthetic frames: the sharper frame wins.
   - ✔ Check: none.
-- [ ] **2.5 CPU stack pipeline** (M)
+- [x] **2.5 CPU stack pipeline** (M)
   - Loop: decode → measure → accumulate, reporting progress through `JobContext` and checking for cancellation.
   - New command: `stack-cli stack <folder> --stack 1 --out result.tif`.
   - ✔ Check: stack A's result is sharp front to back. Timing appears in the log.
