@@ -1,0 +1,224 @@
+# Focus Stacking App — MVP Plan
+
+A GPU-accelerated desktop app, written in Rust, for focus stacking RAW files.
+First target: **macOS on Apple Silicon (M1 Max and newer)** and the **Olympus / OM System E-M1 Mark III** (`.ORF`).
+
+---
+
+## 1. MVP goal
+
+Open a folder of E-M1 III `.ORF` files (a whole card dump is fine), then:
+
+1. **auto-detect the focus stacks** in it and pick one,
+2. align its frames (works for **tripod and handheld** shots),
+3. stack them on the GPU (**3 to 100+ frames**),
+4. preview the result (zoom and pan),
+5. export a **16-bit TIFF**.
+
+---
+
+## 2. Libraries
+
+All are well-known, actively maintained crates.
+
+| Need | Crate | Why |
+|---|---|---|
+| GUI | `eframe` / `egui` (wgpu backend) | The simplest mature Rust GUI. It renders through Metal on macOS. |
+| GPU compute | `wgpu` + WGSL shaders | Metal backend. The device can be shared with egui, so results display without a CPU round-trip. |
+| RAW decoding | `rawler` (from the dnglab project) | Pure Rust. Supports Olympus ORF, including the E-M1 III. Handles demosaic, white balance and color matrix. |
+| Images / export | `image`, `tiff` | Standard. 16-bit TIFF output. |
+| Linear algebra | `nalgebra` | Transforms, homography solving and least squares for alignment. |
+| Feature detection | `imageproc` | FAST corners and BRIEF descriptors for coarse handheld alignment. |
+| File dialogs | `rfd` | Native macOS file picker. |
+| CPU parallelism | `rayon` | Thumbnails, decoding and alignment estimation. |
+| GPU data casting | `bytemuck` | Standard companion to wgpu. |
+| Errors | `anyhow` (app), `thiserror` (core) | Standard. |
+| Logging | `tracing`, `tracing-subscriber` | Standard. |
+
+There are no C or C++ dependencies. `opencv` is kept in reserve as a fallback for alignment (see the Risks section).
+
+---
+
+## 3. Architecture
+
+A Cargo workspace with two crates:
+
+```
+focus-stacking/
+├─ crates/
+│  ├─ stack-core/            # Library. No GUI. Testable and usable from a CLI.
+│  │  └─ src/
+│  │     ├─ raw/             decode.rs, thumbnail.rs
+│  │     ├─ grouping/        metadata.rs, olympus_makernote.rs, detect.rs
+│  │     ├─ gpu/             context.rs, focus_measure.rs, blend.rs, warp.rs, shaders/*.wgsl
+│  │     ├─ align/           features.rs, ransac.rs, refine.rs, transform.rs
+│  │     ├─ stack/           pipeline.rs, progress.rs
+│  │     └─ export/          tiff.rs
+│  └─ stack-app/             # Binary. eframe GUI plus a small CLI mode.
+│     └─ src/
+│        ├─ main.rs
+│        ├─ app.rs           app state
+│        ├─ worker.rs        background job, progress channel, cancel
+│        └─ ui/              file_list.rs, preview.rs, settings.rs
+└─ PLAN.md
+```
+
+### Code style rules
+
+- One responsibility per file. Aim for **≤ 200 lines per file**.
+- Short functions with descriptive names. No clever one-liners.
+- Comments explain *why*, not *what*.
+- `stack-core` never depends on GUI crates.
+- `cargo fmt` and `cargo clippy -- -D warnings` must pass.
+
+---
+
+## 4. Processing pipeline (streaming)
+
+A 20 MP frame (5184 × 3888) is about **320 MB** as RGBA f32, so 50 frames held at once would need about 16 GB.
+To avoid that, the pipeline **streams one frame at a time** and only keeps accumulators in memory.
+
+```
+for each frame (decode of frame N+1 overlaps GPU work on frame N):
+    1. decode ORF → linear RGB f32          (CPU, rawler)
+    2. estimate transform to reference      (CPU, downscaled grayscale)
+    3. warp frame                           (GPU)
+    4. focus measure: Laplacian energy,
+       then Gaussian smoothing               (GPU)
+    5. accumulate Σ(w·rgb), Σw, argmax depth (GPU)
+finish:
+    normalize → crop to valid area → preview texture → read back for export
+```
+
+GPU memory stays around 1 GB however many frames are in the stack.
+wgpu's default 256 MB buffer limit is raised to the adapter's real limits, or textures are used instead.
+
+### Large stacks (100+ frames)
+
+The E-M1 III can shoot up to 999 frames in Focus Bracketing mode, so 100-frame stacks must be routine.
+
+- **Memory:** the streaming design keeps RAM and GPU memory roughly constant, whether a stack has 15 frames or 100.
+- **Throughput:** decode several frames in parallel with `rayon`. Each Olympus file decodes mostly on one core, so the speed-up comes from decoding many files at once on the 8 performance cores. Alignment estimation runs in parallel too.
+- **Rough target:** under 1 minute for 100 frames of 20 MP on an M1 Max. This is an estimate, to be measured with `criterion` from M3 onward.
+- **Alignment drift:** chaining 100 neighbour transforms accumulates small errors.
+  Mitigation: use the chained transform only as the starting guess, then refine each frame directly against the reference.
+- **Disk:** about 2 GB of ORFs per 100-frame stack. No extra disk is needed for the MVP.
+  The retouch brush (post-MVP) will need an on-disk cache of aligned frames, at about 120 MB per frame as f16.
+
+---
+
+## 5. Stack auto-grouping
+
+A folder or card dump can hold many stacks, plus unrelated single shots.
+The app splits the files into groups automatically. It tries three methods, most reliable first:
+
+1. **Olympus maker-note tags.** Read the drive-mode and bracketing tags (e.g. `DriveMode` = "Focus Bracketing, shot N", `StackedImage`).
+   The shot number marks where each group starts. This must be confirmed against real E-M1 III files with `exiftool`.
+2. **Timing and settings heuristics.** Start a new group when any of these is true:
+   - the time gap between shots is larger than the burst interval,
+   - the lens, focal length, aperture, ISO or shutter speed changes,
+   - file numbers are not consecutive,
+   - the group has reached its expected size.
+3. **Image similarity.** As a last resort, compare the embedded JPEG thumbnails.
+
+**Other rules:**
+
+- If the camera's own stacked JPEG is present (from the in-camera Focus Stacking mode), it is excluded from the stack and offered as a before/after comparison.
+- Single shots that don't belong to any stack are listed separately and ignored.
+- The user can always fix a group by hand: split, merge, or exclude frames.
+
+**Implementation:** `rawler` reads image data but probably not every Olympus maker-note tag.
+If so, a small dedicated maker-note parser (`olympus_makernote.rs`, about 150 lines) reads only the tags we need.
+
+---
+
+## 6. Alignment (tripod and handheld)
+
+Handheld stacks have larger shifts, rotation and slight perspective change.
+Focus breathing also changes scale from frame to frame.
+
+The plan:
+
+1. **Reference frame:** the middle of the stack, which minimizes the maximum misalignment.
+2. **Chain to neighbours:** align each frame to its *neighbour*, not directly to the reference, and compose the transforms.
+   Neighbouring frames look similar because their focus is close, so matching is more reliable.
+3. **Coarse estimate:** match FAST corners and BRIEF descriptors on a 1/4-scale grayscale image, then fit a **homography** with RANSAC.
+4. **Fine refinement:** use ECC-style gradient descent on an image pyramid. This gives sub-pixel accuracy.
+5. **Tripod shortcut:** if the coarse estimate is nearly identity plus scale, use a similarity transform. This is faster and more stable.
+6. **Crop** the result to the area that every frame covers.
+
+Known limit: handheld **parallax** (near and far objects shifting differently) cannot be fixed by one global transform.
+Local or mesh warping is a post-MVP item.
+
+---
+
+## 7. Milestones
+
+| # | Deliverable | Done when |
+|---|---|---|
+| **M0** ✅ | Workspace, fmt and clippy set up, empty eframe window | The window opens. |
+| **M1** | Open a folder, **auto-group it into stacks**, show a stack list and thumbnail grid (from embedded JPEG previews), decode one ORF to the preview | Real E-M1 III files show correct colors, and a mixed card dump splits into the correct stacks. |
+| **M2** | **CPU reference stacker** via the CLI, no alignment | The tripod set stacks correctly. This becomes the correctness baseline. |
+| **M3** | Port the focus measure and blend to wgpu compute | GPU output matches the CPU baseline within tolerance and is much faster. |
+| **M4a** | Similarity alignment (scale, translation, rotation) | The tripod set shows no halos from focus breathing. |
+| **M4b** | Feature-based homography, RANSAC and ECC refinement, neighbour chaining | The handheld set stacks without ghosting. |
+| **M5** | GUI wiring: run, progress bar, cancel, zoom and pan the result, depth-map view, 16-bit TIFF export | Works end to end in the app. |
+
+### Test data
+
+The user will supply two sample sets:
+
+- a **tripod** set,
+- a **handheld** set.
+
+They are stored in `samples/` (git-ignored) and used for golden-image regression tests.
+
+---
+
+## 8. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Handheld alignment isn't robust enough | Neighbour chaining plus ECC refinement. Fallback: the `opencv` crate (heavy C++ dependency, installed with Homebrew). |
+| Alignment drift over 100+ frames | Chained transforms are only a starting guess; each frame is refined against the reference. |
+| The camera doesn't write usable bracketing tags | Fall back to timing, settings and similarity heuristics, plus manual group editing. |
+| Weighted-average blending gives soft edges or halos | Pyramid fusion is the first post-MVP upgrade. |
+| rawler's color differs from Olympus or Lightroom rendering | Accept it for the MVP. Later, add DNG export so the user's own RAW editor does the color work. |
+| Large stacks exceed memory | The streaming design keeps memory roughly constant. |
+
+---
+
+## 9. Nice-to-haves (post-MVP)
+
+### Stacking quality
+- **Pyramid fusion (PMax-style)**: sharper detail and fewer halos than weighted average. Offer both methods and let the user choose.
+- **Edge-aware depth-map smoothing** (guided filter): removes speckle and halos around high-contrast edges.
+- **Retouch brush**: paint pixels from a chosen source frame onto the result. This is the killer feature of Zerene and Helicon; it fixes the halos and overlap areas that algorithms miss.
+- **Motion and ghost handling**: detect pixels that move between frames (leaves, insects) and take each one from a single frame.
+- **Brightness and flicker normalization**: correct per-frame exposure differences from flash or changing light.
+- **Local or mesh warping**: fixes handheld parallax.
+
+### Workflow
+- **Focus-gap warning**: detect depth zones where no frame is sharp (blurry bands in the result) and suggest a smaller focus step for next time.
+- **Auto-trim useless frames**: drop frames that contribute no sharp pixels, e.g. extra shots focused past the subject. This speeds up long stacks.
+- **Batch processing**: queue many stacks and run them overnight.
+- **Watch folder / live stacking**: stack while you shoot, either tethered or with the card in a reader.
+- **Fast proxy preview**: stack at 1/4 resolution in seconds, then render full resolution.
+- **Frame inspector**: per-frame focus heatmap. Exclude bad frames (blur, flash misfire) with one click.
+- **Project files**: save and reopen a session (`serde` + RON), including frame selection, settings and retouch strokes.
+- **Before/after slider** and a **1:1 loupe**.
+
+### Output and integration
+- **Linear DNG export**: keeps full RAW editing latitude in Lightroom or Capture One.
+- **EXIF/XMP copy** from the reference frame to the output.
+- **Lightroom Classic "Edit In" integration**: the app accepts files from Lightroom and returns the TIFF next to the originals.
+- **Depth-map export** (16-bit PNG) for 3D or relighting experiments.
+- **3D depth view**: an interactive relief from the depth map. Nice for macro subjects.
+- **Lens corrections**: distortion and vignetting from the embedded Olympus data or lensfun.
+
+### Platform and engineering
+- **Unified-memory zero-copy**: Apple Silicon shares CPU and GPU memory, so decoded frames can upload without staging copies.
+- **More cameras**: rawler already supports many bodies. Add a test matrix (OM-1, E-M5 III, Sony, Canon, Nikon).
+- **Signed and notarized `.app` bundle** via `cargo-packager`, for easy installation on other Macs.
+- **Benchmarks** (`criterion`) and **golden-image tests** to catch quality regressions.
+- **Windows and Linux**: wgpu and egui are already cross-platform, so this is mostly packaging work.
