@@ -9,6 +9,14 @@
 mod job;
 mod raster;
 mod raw;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "capture metadata parsing (task 1.3) is its first user"
+    )
+)]
+mod tiff_tags;
 
 pub use job::{CancelToken, Cancelled, JobContext, Progress, Stage};
 pub use raster::{ImageSize, LinearImage, PixelBufferLengthError};

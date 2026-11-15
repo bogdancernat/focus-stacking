@@ -27,7 +27,7 @@ Small, ordered tasks that build the MVP in `PLAN.md`. Each task is **one commit*
   - An "Open Folder…" button and <kbd>Cmd</kbd>+<kbd>O</kbd> open the folder picker.
   - A `BackgroundJob` finds the `.ORF` files (top level only), and the left panel lists their names.
   - ✔ Check: open `test-images/`. 41 files are listed.
-- [ ] **1.2 TIFF/IFD reader** (M)
+- [x] **1.2 TIFF/IFD reader** (M)
   - Add a `stack-core` module that reads TIFF tags from an ORF.
   - It reads only the bytes it needs, by seeking, never the whole 17 MB file.
   - Unit tests use synthetic bytes.
