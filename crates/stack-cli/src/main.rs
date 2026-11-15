@@ -2,6 +2,7 @@
 
 mod convert;
 mod gpu_info;
+mod gpu_roundtrip;
 mod list;
 mod scanned_folder;
 mod stack;
@@ -39,6 +40,15 @@ enum Command {
     /// Opens the GPU and prints its name and limits. For debugging.
     #[command(hide = true)]
     GpuInfo,
+    /// Decodes a RAW file, copies it to the GPU and back, and saves it as a 16-bit TIFF.
+    /// The result should be identical to `convert`'s. For debugging.
+    #[command(hide = true)]
+    GpuRoundtrip {
+        /// The RAW file to decode.
+        raw: PathBuf,
+        /// The TIFF file to write. An existing file is replaced.
+        tiff: PathBuf,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -49,6 +59,7 @@ fn main() -> anyhow::Result<()> {
         Command::Convert { raw, tiff } => convert::run(&raw, &tiff),
         Command::Stack(args) => stack::run(&args),
         Command::GpuInfo => gpu_info::run(),
+        Command::GpuRoundtrip { raw, tiff } => gpu_roundtrip::run(&raw, &tiff),
     }
 }
 

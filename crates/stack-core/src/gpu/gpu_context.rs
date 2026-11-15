@@ -2,27 +2,11 @@
 
 use wgpu::{
     AdapterInfo, Device, DeviceDescriptor, Instance, InstanceDescriptor, PowerPreference, Queue,
-    RequestAdapterError, RequestAdapterOptions, RequestDeviceError,
+    RequestAdapterOptions,
 };
 
+use super::gpu_error::GpuError;
 use crate::byte_size::ByteSize;
-
-/// Error returned when no usable GPU can be opened.
-#[derive(Debug, thiserror::Error)]
-pub enum GpuError {
-    /// The system has no GPU that wgpu can use.
-    #[error("no GPU is available")]
-    NoAdapter(#[source] RequestAdapterError),
-    /// The GPU was found but refused to open a device.
-    #[error("cannot open the GPU {name}")]
-    RequestDevice {
-        /// The GPU's name.
-        name: String,
-        /// Why the device could not be opened.
-        #[source]
-        source: RequestDeviceError,
-    },
-}
 
 /// A GPU device and its queue, shared by every GPU stage.
 ///

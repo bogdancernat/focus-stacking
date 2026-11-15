@@ -3383,6 +3383,7 @@ dependencies = [
 name = "stack-core"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "image",
  "pollster",
  "rawler",
