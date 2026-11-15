@@ -99,7 +99,7 @@ The E-M1 III can shoot up to 999 frames in Focus Bracketing mode, so 100-frame s
 
 - **Memory:** the streaming design keeps RAM and GPU memory roughly constant, whether a stack has 15 frames or 100.
 - **Throughput:** decode several frames in parallel with `rayon`. Each Olympus file decodes mostly on one core, so the speed-up comes from decoding many files at once on the 8 performance cores. Alignment estimation runs in parallel too.
-- **Rough target:** under 1 minute for 100 frames of 20 MP on an M1 Max. This is an estimate, to be measured with `criterion` from M3 onward.
+- **Rough target:** under 1 minute for 100 frames of 20 MP on an M1 Max. This is an estimate, checked through the per-frame timing logs from M3 onward.
 - **Alignment drift:** chaining 100 neighbour transforms accumulates small errors.
   Mitigation: use the chained transform only as the starting guess, then refine each frame directly against the reference.
 - **Disk:** about 2 GB of ORFs per 100-frame stack. No extra disk is needed for the MVP.
@@ -173,7 +173,7 @@ Local or mesh warping is a post-MVP item.
 | **M0** ✅ | Workspace, fmt and clippy set up, empty eframe window | The window opens. |
 | **M1** | Open a folder, **auto-group it into stacks from metadata**, show stacks and single images with thumbnails (from embedded JPEG previews), decode any ORF to the preview | `test-images/` shows 2 stacks of 20 plus 1 single image (preview only), with correct colors. |
 | **M2** | **CPU reference stacker** via the CLI, no alignment | The tripod set stacks correctly. This becomes the correctness baseline. |
-| **M3** | Port the focus measure and blend to wgpu compute | GPU output matches the CPU baseline within tolerance and is much faster. |
+| **M3** | Port the focus measure and blend to wgpu compute | The GPU export looks the same as the CPU export (the user compares them by eye) and is much faster. |
 | **M4a** | Similarity alignment (scale, translation, rotation) | The tripod set shows no halos from focus breathing. |
 | **M4b** | Feature-based homography, RANSAC and ECC refinement, neighbour chaining | The handheld set stacks without ghosting. |
 | **M5** | GUI wiring: run, progress bar, cancel, zoom and pan the result, depth-map view, 16-bit TIFF export | Works end to end in the app. |
@@ -191,7 +191,7 @@ Current contents (41 ORFs, E-M1 III, tripod, focus step 1, f/2.8, ISO 200):
 | `E0136592`–`E0136611` | Stack B: 20 frames, 1/8 s |
 
 Still needed: a **handheld** set for M4b.
-These files are used for grouping tests and golden-image regression tests.
+These files are used by the user for manual end-to-end testing (see the testing policy in `CLAUDE.md`).
 
 ---
 
