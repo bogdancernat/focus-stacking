@@ -39,6 +39,7 @@ impl StackerApp {
         match (action, folder) {
             (LibraryAction::OpenFolder, _) => self.pick_and_open_folder(egui_ctx),
             (LibraryAction::DeleteStack(index), _) => self.delete_stack(index, egui_ctx),
+            (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
             (LibraryAction::SelectStack(index), Some(folder)) => {
                 folder.select_stack(index, egui_ctx);
             }

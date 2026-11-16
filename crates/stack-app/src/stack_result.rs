@@ -134,6 +134,18 @@ impl StackResults {
         Ok(())
     }
 
+    /// Takes out the result of the stack at index `stack`, if it has one, and stops
+    /// showing or loading it.
+    pub fn remove(&mut self, stack: usize) -> Option<StackResult> {
+        let position = self
+            .results
+            .iter()
+            .position(|result| result.stack == stack)?;
+        self.shown.take_if(|shown| shown.stack == stack);
+        self.loading.take_if(|load| load.stack == stack);
+        Some(self.results.swap_remove(position))
+    }
+
     /// Drops the result of the stack at `removed`, and moves the indices of the
     /// stacks after it up by one.
     pub fn remove_stack(&mut self, removed: usize) {

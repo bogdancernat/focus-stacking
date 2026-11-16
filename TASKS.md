@@ -302,6 +302,11 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - The number of subfolders scanned is logged.
   - ✔ Check: copy `test-images/` into `card/DCIM/100OLYMP` and `101OLYMP`, splitting stack A across both.
     Opening `card/` shows the same 2 stacks of 20 plus 1 single.
+- [x] **7.9 Remove a result** (S)
+  - A stack's right-click menu offers "Remove Result" once it has one.
+  - It deletes the result from memory and from the cache, so it doesn't come back when the folder reopens. The frames stay.
+  - No confirmation, since restacking brings the result back.
+  - ✔ Check: remove A's result. Its badge goes, the viewer's Result mode says it isn't stacked, and it stays gone after a restart.
 
 ---
 

@@ -1,4 +1,4 @@
-//! Moving a stack's files to the Trash, once the user confirms.
+//! Deleting a stack's result, or moving its files to the Trash once the user confirms.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -10,6 +10,7 @@ use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use super::StackerApp;
 use crate::display_text::display_name;
 use crate::selection::stack_index_after_removal;
+use crate::stack_result::StoredResult;
 
 /// Label of the confirmation dialog's button that deletes.
 const CONFIRM_BUTTON: &str = "Move to Trash";
@@ -22,6 +23,28 @@ enum Confirmation {
 }
 
 impl StackerApp {
+    /// Deletes the result of the stack at `index`, from the cache too, so it doesn't
+    /// come back when the folder reopens. The stack's frames stay.
+    pub(super) fn remove_result(&mut self, index: usize) {
+        let Some(result) = self.results.get(index) else {
+            return;
+        };
+        let number = index + 1;
+        // No confirmation: restacking brings the result back.
+        if let StoredResult::Cached(key) = result.stored {
+            let removed = self
+                .cache
+                .remove(key)
+                .with_context(|| format!("removing the result of Stack {number}"));
+            if let Err(error) = removed {
+                self.show_error(&error);
+                return;
+            }
+        }
+        self.results.remove(index);
+        self.show_notice(format!("Removed the result of Stack {number}"));
+    }
+
     /// Asks the user to confirm, then moves the frames of the stack at `index` to the
     /// Trash and removes the stack from the library.
     pub(super) fn delete_stack(&mut self, index: usize, egui_ctx: &egui::Context) {

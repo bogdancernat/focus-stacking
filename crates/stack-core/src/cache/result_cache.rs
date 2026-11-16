@@ -120,6 +120,22 @@ impl ResultCache {
         Ok(result)
     }
 
+    /// Deletes the result stored under `key`. Does nothing if there is none.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file exists but can't be deleted.
+    pub fn remove(&self, key: CacheKey) -> Result<(), CacheError> {
+        match fs::remove_file(self.path_of(key)) {
+            Ok(()) => {
+                tracing::info!("Removed the cached result {key}");
+                Ok(())
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(CacheError::Remove(error)),
+        }
+    }
+
     fn path_of(&self, key: CacheKey) -> PathBuf {
         self.folder.join(format!("{key}.{EXTENSION}"))
     }

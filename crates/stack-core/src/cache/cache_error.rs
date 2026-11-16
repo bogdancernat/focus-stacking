@@ -30,6 +30,9 @@ pub enum CacheError {
     /// The result couldn't be read, e.g. because it was deleted.
     #[error("cannot read the cached result")]
     Read(#[source] io::Error),
+    /// The result couldn't be deleted, e.g. because of the folder's permissions.
+    #[error("cannot delete the cached result")]
+    Remove(#[source] io::Error),
     /// The file isn't a cached result in a layout this version knows.
     #[error("the cached result is in an unknown format")]
     UnknownFormat,

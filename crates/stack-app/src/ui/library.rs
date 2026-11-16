@@ -26,6 +26,8 @@ pub enum LibraryAction {
     SelectStack(usize),
     /// Show the single image at this index in the viewer.
     SelectSingle(usize),
+    /// Delete the result of the stack at this index, from memory and the cache.
+    RemoveResult(usize),
     /// Move the files of the stack at this index to the Trash, once the user confirms.
     DeleteStack(usize),
 }

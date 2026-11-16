@@ -62,17 +62,34 @@ fn stacks_section(
         if response.clicked() {
             action = Some(LibraryAction::SelectStack(index));
         }
-        if let Some(picked) = stack_context_menu(&response, index) {
+        if let Some(picked) = stack_context_menu(&response, index, result) {
             action = Some(picked);
         }
     }
     action
 }
 
-/// The right-click menu of the stack at `index`. Returns the action picked from it, if any.
-fn stack_context_menu(response: &egui::Response, index: usize) -> Option<LibraryAction> {
+/// The right-click menu of the stack at `index`, offering to remove its `result` if it
+/// has one. Returns the action picked from it, if any.
+fn stack_context_menu(
+    response: &egui::Response,
+    index: usize,
+    result: Option<&StackResult>,
+) -> Option<LibraryAction> {
     let mut picked = None;
     response.context_menu(|ui| {
+        if result.is_some() {
+            let label = widgets::icon_and_text(icons::ERASER, "Remove Result", theme::TEXT);
+            if ui
+                .button(label)
+                .on_hover_text("Delete the stacked image. The frames stay.")
+                .clicked()
+            {
+                picked = Some(LibraryAction::RemoveResult(index));
+                ui.close();
+            }
+            ui.separator();
+        }
         let label = widgets::icon_and_text(icons::TRASH, "Move to Trash…", theme::ERROR);
         if ui.button(label).clicked() {
             picked = Some(LibraryAction::DeleteStack(index));
