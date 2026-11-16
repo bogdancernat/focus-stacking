@@ -29,6 +29,8 @@ identifier = "com.rewindbytes.focus-stacker"
 category = "Photography"
 before-packaging-command = "cargo build --release -p stack-app"
 formats = ["app"]
+# Relative to this crate. Regenerate with `assets/icon/render_icon.swift`.
+icons = ["assets/icon/AppIcon.icns"]
 
 [package.metadata.packager.macos]
 # Lowest macOS that Apple Silicon Macs still get updates for; not tested lower.

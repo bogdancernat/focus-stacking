@@ -35,7 +35,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title(stack_core::APP_NAME)
             .with_inner_size([1400.0, 900.0])
-            .with_min_inner_size([900.0, 600.0]),
+            .with_min_inner_size([900.0, 600.0])
+            .with_icon(app_icon()),
         // wgpu uses Metal on macOS. Stacking shares the same GPU device.
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_options(),
@@ -50,6 +51,22 @@ fn main() -> eframe::Result {
         options,
         Box::new(|creation_context| Ok(Box::new(StackerApp::new(creation_context)))),
     )
+}
+
+/// The app icon, 512 px. Rendered by `assets/icon/render_icon.swift`.
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/icon/app-icon.png");
+
+/// The Dock icon. Without one, eframe replaces the icon at runtime with its own egui
+/// logo, even inside the `.app` bundle.
+fn app_icon() -> egui::IconData {
+    match eframe::icon_data::from_png_bytes(APP_ICON_PNG) {
+        Ok(icon) => icon,
+        Err(error) => {
+            tracing::warn!("cannot decode the app icon: {error}");
+            // An empty icon keeps the bundle's icon instead of egui's logo.
+            egui::IconData::default()
+        }
+    }
 }
 
 /// Opens the GPU device with the adapter's full limits, because stacking shares
