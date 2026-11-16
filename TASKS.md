@@ -269,7 +269,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - Unit tests with synthetic bytes.
   - The inspector's Details section shows the camera, lens and focal length.
   - ✔ Check: the Details section shows "E-M1MarkIII" and the right lens and focal length for a stack.
-- [ ] **7.5 EXIF in the exported TIFF** (M)
+- [x] **7.5 EXIF in the exported TIFF** (M)
   - Copy these from the stack's reference frame into the TIFF:
     - capture time, make, model and lens,
     - focal length, f-number, exposure time and ISO,

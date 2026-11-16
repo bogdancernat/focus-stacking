@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{FocusStack, Frame, ResultCache};
+use stack_core::{CaptureInfo, FocusStack, Frame, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::stack_result::StoredResult;
@@ -20,18 +20,22 @@ pub struct Export {
 }
 
 impl Export {
-    /// Starts writing the `stored` result to `path`, replacing any file there.
-    /// A cached result is read back from `cache` first.
+    /// Starts writing the `stored` result to `path`, replacing any file there, with
+    /// the metadata of `capture`, the stack's reference frame. A cached result is read
+    /// back from `cache` first.
     pub fn start(
         stored: StoredResult,
         cache: ResultCache,
+        capture: Option<CaptureInfo>,
         path: PathBuf,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
         let target = path.clone();
         let job = BackgroundJob::spawn("export", egui_ctx, move |_| {
             stored
-                .read(&cache, |image, _| stack_core::write_tiff(image, &target))?
+                .read(&cache, |image, _| {
+                    stack_core::write_tiff(image, capture.as_ref(), &target)
+                })?
                 .with_context(|| format!("cannot save {}", target.display()))
         })?;
         Ok(Self { path, job })

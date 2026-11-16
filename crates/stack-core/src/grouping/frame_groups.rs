@@ -5,6 +5,7 @@ use std::mem;
 
 use super::drive_mode::{DriveMode, ShotNumber};
 use super::frame::Frame;
+use crate::align;
 
 /// Fewest frames that make a focus stack. A lone bracketed frame cannot be stacked.
 const MIN_STACK_FRAMES: usize = 2;
@@ -23,6 +24,12 @@ impl FocusStack {
             DriveMode::FocusBracket { shot } => Some(shot),
             DriveMode::Single | DriveMode::Other => None,
         }
+    }
+
+    /// The frame the others are aligned to: the middle one. Its capture settings
+    /// stand for the stack's, e.g. in an exported result's metadata.
+    pub fn reference_frame(&self) -> Option<&Frame> {
+        self.frames.get(align::reference_index(self.frames.len()))
     }
 }
 

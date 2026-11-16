@@ -59,6 +59,20 @@ impl CaptureTime {
         capture_time.is_valid().then_some(capture_time)
     }
 
+    /// Formats as an Exif date and time, `YYYY:MM:DD HH:MM:SS`, the format
+    /// [`Self::parse_exif`] reads.
+    pub(crate) fn to_exif(self) -> String {
+        let Self {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+        } = self;
+        format!("{year:04}:{month:02}:{day:02} {hour:02}:{minute:02}:{second:02}")
+    }
+
     fn is_valid(&self) -> bool {
         (1..=12).contains(&self.month)
             && (1..=31).contains(&self.day)
@@ -91,6 +105,7 @@ mod tests {
             second: 7,
         };
         assert_eq!(parsed, Some(expected));
+        assert_eq!(expected.to_exif(), "2026:11:15 09:41:07");
     }
 
     #[test]

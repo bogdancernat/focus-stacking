@@ -77,7 +77,8 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
     );
 
     let output = stack_on_chosen_device(args, &stack, &settings)?;
-    stack_core::write_tiff(&output.image, &args.out)
+    let reference_info = stack.reference_frame().map(|frame| &frame.info);
+    stack_core::write_tiff(&output.image, reference_info, &args.out)
         .with_context(|| format!("cannot save {}", args.out.display()))?;
     if let Some(depth_path) = &args.depth {
         stack_core::write_depth_png(&output.depth, depth_path)

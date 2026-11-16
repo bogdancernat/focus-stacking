@@ -1,4 +1,5 @@
-//! Writing a linear image as a 16-bit sRGB TIFF, losslessly compressed, with an sRGB ICC profile.
+//! Writing a linear image as a 16-bit sRGB TIFF, losslessly compressed, with an sRGB ICC
+//! profile and the source frame's capture metadata.
 
 use std::fs::File;
 use std::io;
@@ -13,6 +14,8 @@ use tiff::encoder::colortype::RGB16;
 use tiff::encoder::{Compression, DeflateLevel, Predictor, TiffEncoder};
 use tiff::tags::{Tag, Type};
 
+use super::tiff_metadata;
+use crate::grouping::CaptureInfo;
 use crate::raster::{LinearImage, srgb};
 
 /// A compact sRGB ICC profile (480 bytes), so apps know the file is sRGB.
@@ -42,17 +45,25 @@ pub enum TiffExportError {
 /// compressed losslessly with Deflate and a horizontal predictor, and the file
 /// embeds an sRGB ICC profile. Alpha is not saved.
 ///
+/// The file names this app as its software. With `capture`, the settings of the frame
+/// the image came from, it also carries that frame's capture time, camera, lens and
+/// exposure, as Exif. Text that isn't plain ASCII is left out.
+///
 /// # Errors
 ///
 /// Returns [`TiffExportError`] when the file cannot be created or written,
 /// or the encoder rejects the image.
-pub fn write_tiff(image: &LinearImage, path: &Path) -> Result<(), TiffExportError> {
+pub fn write_tiff(
+    image: &LinearImage,
+    capture: Option<&CaptureInfo>,
+    path: &Path,
+) -> Result<(), TiffExportError> {
     let started = Instant::now();
     let samples = to_srgb16(image);
 
     let file = File::create(path).map_err(TiffExportError::Create)?;
     let mut writer = BufWriter::new(file);
-    encode(&mut writer, image, &samples)?;
+    encode(&mut writer, image, capture, &samples)?;
     writer.flush().map_err(TiffExportError::Write)?;
 
     tracing::info!(
@@ -67,6 +78,7 @@ pub fn write_tiff(image: &LinearImage, path: &Path) -> Result<(), TiffExportErro
 fn encode(
     writer: &mut BufWriter<File>,
     image: &LinearImage,
+    capture: Option<&CaptureInfo>,
     samples: &[u16],
 ) -> Result<(), TiffExportError> {
     let size = image.size();
@@ -74,12 +86,21 @@ fn encode(
         .with_compression(Compression::Deflate(DeflateLevel::Balanced))
         // Storing each sample's difference from its left neighbour makes photos compress much better.
         .with_predictor(Predictor::Horizontal);
+    // Written first: the image's directory borrows the encoder until its data is written.
+    let exif = match capture {
+        Some(capture) => Some((capture, tiff_metadata::write_exif_ifd(&mut tiff, capture)?)),
+        None => None,
+    };
     let mut tiff_image = tiff.new_image::<RGB16>(size.width, size.height)?;
 
     // The TIFF spec types the ICC profile tag as UNDEFINED, which `write_tag` cannot write.
     let directory = tiff_image.encoder();
     let profile = directory.write_entry_bytes(Type::UNDEFINED, SRGB_PROFILE)?;
     directory.extend_from(&Directory::from_iter([(Tag::IccProfile, profile)]));
+    tiff_metadata::write_software(directory)?;
+    if let Some((capture, exif_ifd)) = exif {
+        tiff_metadata::write_camera_tags(directory, capture, exif_ifd)?;
+    }
 
     tiff_image.write_data(samples)?;
     Ok(())

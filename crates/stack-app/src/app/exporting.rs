@@ -37,7 +37,9 @@ impl StackerApp {
             return;
         };
         let stored = result.stored.clone();
-        match Export::start(stored, self.cache.clone(), path, egui_ctx) {
+        // Capture info is a few short strings, so cloning it for the export thread is cheap.
+        let capture = frames.reference_frame().map(|frame| frame.info.clone());
+        match Export::start(stored, self.cache.clone(), capture, path, egui_ctx) {
             Ok(export) => {
                 self.show_notice(format!("Saving {}…", display_name(&export.path)));
                 self.export = Some(export);

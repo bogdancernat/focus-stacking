@@ -8,6 +8,6 @@ use anyhow::Context as _;
 pub fn run(raw_path: &Path, tiff_path: &Path) -> anyhow::Result<()> {
     let image = stack_core::decode_raw(raw_path)
         .with_context(|| format!("cannot decode {}", raw_path.display()))?;
-    stack_core::write_tiff(&image, tiff_path)
+    stack_core::write_tiff(&image, None, tiff_path)
         .with_context(|| format!("cannot save {}", tiff_path.display()))
 }

@@ -24,6 +24,6 @@ pub fn run(raw_path: &Path, tiff_path: &Path) -> anyhow::Result<()> {
         started.elapsed() - uploaded_in
     );
 
-    stack_core::write_tiff(&image, tiff_path)
+    stack_core::write_tiff(&image, None, tiff_path)
         .with_context(|| format!("cannot save {}", tiff_path.display()))
 }
