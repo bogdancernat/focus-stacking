@@ -1,31 +1,35 @@
-//! The `stack` command: stacks one focus stack of a folder on the GPU, or the CPU,
-//! and saves a 16-bit TIFF.
+//! The `stack` command: stacks one focus stack of a folder on the GPU with pyramid
+//! fusion, or on the CPU with the reference weighted average, and saves a 16-bit TIFF.
 
 use std::path::PathBuf;
 
 use anyhow::Context as _;
 use clap::{Args, ValueEnum};
 use stack_core::{
-    Alignment, BlendMethod, FocusSettings, FocusStack, GpuContext, JobContext, StackOutput,
+    Alignment, FocusSettings, FocusStack, GpuContext, JobContext, Smoothing, StackOutput,
     StackSettings,
 };
 
 use crate::scanned_folder::ScannedFolder;
 
-/// How the frames are blended, as `--method` names it.
+/// How much the finest detail is averaged where frames are alike, as `--smoothing`
+/// names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum Method {
-    /// Pyramid fusion: crisp in-focus edges without halos.
-    Pyramid,
-    /// Sharpness-weighted average: smoother, but with halos around in-focus edges.
-    Weighted,
+enum SmoothingArg {
+    /// The crispest fine detail, with about a single frame's noise.
+    Low,
+    /// Crisp edges, with noise averaged where frames are alike.
+    Medium,
+    /// The most averaging, for noisy high-ISO stacks.
+    High,
 }
 
-impl From<Method> for BlendMethod {
-    fn from(method: Method) -> Self {
-        match method {
-            Method::Pyramid => Self::Pyramid,
-            Method::Weighted => Self::WeightedAverage,
+impl From<SmoothingArg> for Smoothing {
+    fn from(smoothing: SmoothingArg) -> Self {
+        match smoothing {
+            SmoothingArg::Low => Self::Low,
+            SmoothingArg::Medium => Self::Medium,
+            SmoothingArg::High => Self::High,
         }
     }
 }
@@ -44,21 +48,23 @@ pub struct StackArgs {
     /// Also save which frame was sharpest at each pixel as a grayscale PNG, nearest white.
     #[arg(long)]
     depth: Option<PathBuf>,
-    /// Blur of the sharpness map, in pixels. 0 turns it off.
+    /// Blur of the sharpness map behind the depth map, in pixels. 0 turns it off.
     #[arg(long, default_value_t = FocusSettings::default().blur_sigma)]
     blur: f32,
-    /// Power sharpness is raised to before blending, 1 to 8. Higher favours the sharpest frame.
+    /// Power sharpness is raised to, 1 to 8. The CPU reference's blend uses it: higher
+    /// favours the sharpest frame. On the GPU, only the depth map's ranking sees it.
     #[arg(long, default_value_t = FocusSettings::default().sharpness_power)]
     power: f32,
-    /// How to blend the frames.
-    #[arg(long, value_enum, default_value_t = Method::Pyramid)]
-    method: Method,
+    /// How much the finest detail is averaged where frames are alike [default: medium].
+    /// The CPU reference doesn't use it.
+    #[arg(long, value_enum)]
+    smoothing: Option<SmoothingArg>,
     /// Stack the frames as shot, without correcting focus breathing or movement.
     #[arg(long)]
     no_align: bool,
     /// Stack on the CPU with the reference implementation instead of the GPU.
-    /// It never aligns and only blends with `--method weighted`, so compare it with a
-    /// `--no-align --method weighted` GPU stack.
+    /// It never aligns and blends with a sharpness-weighted average, not pyramid
+    /// fusion, so only its depth map matches a `--no-align` GPU stack's.
     #[arg(long)]
     cpu: bool,
 }
@@ -70,11 +76,7 @@ pub fn run(args: &StackArgs) -> anyhow::Result<()> {
         blur_sigma: args.blur,
         sharpness_power: args.power,
     };
-    tracing::info!(
-        "Stacking {} frames with {:?} blending, {settings:?}",
-        stack.frames.len(),
-        args.method
-    );
+    tracing::info!("Stacking {} frames, {settings:?}", stack.frames.len());
 
     let output = stack_on_chosen_device(args, &stack, &settings)?;
     let reference_info = stack.reference_frame().map(|frame| &frame.info);
@@ -95,11 +97,13 @@ fn stack_on_chosen_device(
 ) -> anyhow::Result<StackOutput> {
     let job = JobContext::detached();
     let output = if args.cpu {
-        if args.method != Method::Weighted {
-            anyhow::bail!("the CPU reference only blends with --method weighted");
-        }
         if !args.no_align {
             tracing::warn!("the CPU reference doesn't align: stacking the frames as shot");
+        }
+        if args.smoothing.is_some() {
+            tracing::warn!(
+                "the CPU reference blends with a weighted average: --smoothing is ignored"
+            );
         }
         stack_core::stack_frames(stack, settings, &job)?
     } else {
@@ -112,8 +116,11 @@ fn stack_on_chosen_device(
         let settings = StackSettings {
             alignment,
             focus: *settings,
-            blend: args.method.into(),
+            smoothing: args
+                .smoothing
+                .map_or_else(Smoothing::default, Smoothing::from),
         };
+        tracing::info!("Fusing with {:?} smoothing", settings.smoothing);
         stack_core::stack_frames_on_gpu(&gpu, stack, &settings, &job, None)?
     };
     Ok(output)

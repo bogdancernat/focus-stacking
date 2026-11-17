@@ -1,41 +1,32 @@
-//! The inspector's Stack section: whether to align the frames, how to blend them,
-//! and the blur of the weighted average.
-
-use std::ops::RangeInclusive;
+//! The inspector's Stack section: whether to align the frames, and how much pyramid
+//! fusion smooths the finest detail.
 
 use eframe::egui;
 use egui::{RichText, Sense, Vec2};
-use stack_core::{Alignment, BlendMethod, StackSettings};
+use stack_core::{Alignment, Smoothing, StackSettings};
 
 use crate::ui::headings;
 use crate::ui::segmented::{self, Segment, SegmentState};
-use crate::ui::slider::Slider;
 use crate::ui::theme;
 use crate::ui::toggle::Toggle;
-use crate::ui::widgets;
 
-/// The blend methods the inspector offers: each one's label and tooltip.
-const BLEND_METHODS: [(BlendMethod, &str, &str); 2] = [
+/// The smoothing levels the inspector offers, in order, each with its tooltip.
+const SMOOTHING_LEVELS: [(Smoothing, &str); 3] = [
     (
-        BlendMethod::Pyramid,
-        "Pyramid",
-        "Keeps the sharpest detail at every scale: crisp edges without halos. \
+        Smoothing::Low,
+        "The crispest fine detail. Smooth areas keep about a single frame's noise.",
+    ),
+    (
+        Smoothing::Medium,
+        "Crisp edges, with noise averaged away where frames are alike. \
         Best for most stacks.",
     ),
     (
-        BlendMethod::WeightedAverage,
-        "Weighted",
-        "Averages the frames, weighted by sharpness: smoother and lower in noise, \
-        but blurred frames show as a soft outline around in-focus edges.",
+        Smoothing::High,
+        "The smoothest backgrounds, for noisy high-ISO stacks. \
+        The very finest detail may soften slightly.",
     ),
 ];
-
-/// Blur of the sharpness map, in pixels (the Gaussian's sigma). 0 turns it off;
-/// past 10, transitions between frames turn soft.
-const BLUR_RANGE: RangeInclusive<f32> = 0.0..=10.0;
-
-/// The blur slider snaps to steps this large, in pixels.
-const BLUR_STEP: f32 = 0.5;
 
 /// Space between the settings, so each reads as its own line.
 const SETTING_GAP: f32 = 6.0;
@@ -60,32 +51,25 @@ pub fn show(ui: &mut egui::Ui, settings: &mut StackSettings) {
     }
 
     ui.add_space(SETTING_GAP);
-    blend_method_switch(ui, &mut settings.blend);
-    // Pyramid fusion picks detail per band, without the sharpness map the blur smooths.
-    if settings.blend != BlendMethod::WeightedAverage {
-        return;
-    }
-    ui.add_space(SETTING_GAP);
-    let blur = &mut settings.focus.blur_sigma;
-    widgets::labeled_value(ui, "Blur", format!("{blur:.1} px"));
-    let blur_hint = "How far sharpness spreads to neighbouring pixels. \
-        More gives smoother transitions between frames, less keeps finer detail.";
-    if ui
-        .add(Slider::new(blur, BLUR_RANGE))
-        .on_hover_text(blur_hint)
-        .changed()
-    {
-        *blur = (*blur / BLUR_STEP).round() * BLUR_STEP;
+    smoothing_switch(ui, &mut settings.smoothing);
+}
+
+/// The name of a smoothing level, as the inspector and the result's details show it.
+pub fn smoothing_label(smoothing: Smoothing) -> &'static str {
+    match smoothing {
+        Smoothing::Low => "Low",
+        Smoothing::Medium => "Medium",
+        Smoothing::High => "High",
     }
 }
 
-/// A label above a segmented control with one segment per blend method.
-fn blend_method_switch(ui: &mut egui::Ui, blend: &mut BlendMethod) {
-    ui.label(RichText::new("Method").color(theme::TEXT_WEAK));
-    let segments = BLEND_METHODS.map(|(method, label, hint)| Segment {
-        label,
+/// A label above a segmented control with one segment per smoothing level.
+fn smoothing_switch(ui: &mut egui::Ui, smoothing: &mut Smoothing) {
+    ui.label(RichText::new("Smoothing").color(theme::TEXT_WEAK));
+    let segments = SMOOTHING_LEVELS.map(|(level, hint)| Segment {
+        label: smoothing_label(level),
         hint,
-        state: if *blend == method {
+        state: if *smoothing == level {
             SegmentState::Chosen
         } else {
             SegmentState::Available
@@ -93,9 +77,9 @@ fn blend_method_switch(ui: &mut egui::Ui, blend: &mut BlendMethod) {
     });
     let size = Vec2::new(ui.available_width(), segmented::HEIGHT);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    if let Some(index) = segmented::show_at(ui, rect, "blend_method", &segments)
-        && let Some((method, _, _)) = BLEND_METHODS.get(index)
+    if let Some(index) = segmented::show_at(ui, rect, "smoothing", &segments)
+        && let Some((level, _)) = SMOOTHING_LEVELS.get(index)
     {
-        *blend = *method;
+        *smoothing = *level;
     }
 }

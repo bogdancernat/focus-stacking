@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+use rayon::iter::ParallelIterator;
+use rayon::slice::ParallelSliceMut;
+
 use super::ImageSize;
 use super::pixel_rect::{PixelRect, crop_in_place};
 
@@ -60,6 +63,13 @@ impl LinearImage {
     /// Mutable access to the interleaved RGBA values.
     pub fn pixels_mut(&mut self) -> &mut [f32] {
         &mut self.pixels
+    }
+
+    /// Multiplies every pixel's red, green and blue by `factor`. Alpha stays as it is.
+    pub(crate) fn scale_color(&mut self, factor: f32) {
+        self.pixels
+            .par_chunks_exact_mut(Self::CHANNELS)
+            .for_each(|pixel| pixel[..3].iter_mut().for_each(|value| *value *= factor));
     }
 
     /// Consumes the image and returns its buffer, so the memory can be reused.

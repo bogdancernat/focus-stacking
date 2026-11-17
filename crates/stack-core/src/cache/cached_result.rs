@@ -116,7 +116,7 @@ mod tests {
 
     use super::*;
     use crate::raster::ImageSize;
-    use crate::stack::BlendMethod;
+    use crate::stack::Smoothing;
 
     #[test]
     fn a_result_reads_back_as_written() {
@@ -128,7 +128,7 @@ mod tests {
             depth: DepthMap::new(size, 3, vec![2, 0]),
         };
         let settings = StackSettings {
-            blend: BlendMethod::WeightedAverage,
+            smoothing: Smoothing::Low,
             ..StackSettings::default()
         };
 

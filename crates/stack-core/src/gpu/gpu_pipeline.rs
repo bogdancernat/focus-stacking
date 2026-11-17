@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use nalgebra::{Point2, Vector2};
 use wgpu::PollType;
 
+use super::frame_gain::average_tone;
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::gpu_stacker::GpuStacker;
@@ -24,6 +25,8 @@ struct Stacking {
     stacker: GpuStacker,
     /// `None` when frames are stacked as shot.
     aligner: Option<StackAligner>,
+    /// Each fused frame's gain, which matched its brightness to the reference's.
+    gains: Vec<f32>,
 }
 
 impl Stacking {
@@ -41,12 +44,33 @@ impl Stacking {
         Ok(Self {
             stacker: GpuStacker::new(gpu, image.size(), settings)?,
             aligner,
+            gains: Vec::new(),
         })
     }
 
-    /// Reads the result back, cropped to the area every frame covers when aligning.
+    /// Reads the latest frame's gain back and keeps it. Returns the part of the
+    /// frame's log line about it.
+    fn note_gain(&mut self, gpu: &GpuContext) -> String {
+        match self.stacker.last_gain(gpu) {
+            Ok(gain) => {
+                self.gains.push(gain);
+                format!(", brightness ×{gain:.3}")
+            }
+            Err(error) => {
+                tracing::warn!("cannot read the frame's gain back: {error}");
+                String::new()
+            }
+        }
+    }
+
+    /// Reads the result back, at the frames' average brightness, and cropped to the
+    /// area every frame covers when aligning.
     fn finish(self, gpu: &GpuContext) -> Result<StackOutput, StackError> {
-        let output = self.stacker.finish(gpu)?;
+        let mut output = self.stacker.finish(gpu)?;
+        if let Some(tone) = average_tone(&self.gains) {
+            tracing::info!("scaled the result ×{tone:.3} to the frames' average brightness");
+            output.image.scale_color(tone);
+        }
         let Some(aligner) = self.aligner else {
             return Ok(output);
         };
@@ -68,11 +92,11 @@ impl Stacking {
 /// one's neighbour toward the reference was aligned before it. When aligning, the
 /// result is cropped to the area every frame covers. Frames are decoded on the CPU,
 /// the next two in the background. Progress is reported once per frame, as
-/// [`Stage::Stacking`]. The settings' blend method picks pyramid fusion or the
-/// weighted average; with the weighted average and no alignment, the result matches
-/// the CPU reference [`stack_frames`](crate::stack_frames) up to float rounding.
+/// [`Stage::Stacking`]. Frames are fused with pyramid fusion. Without alignment, the
+/// depth map matches that of the CPU reference [`stack_frames`](crate::stack_frames)
+/// up to float rounding.
 ///
-/// When `on_live_result` is given, it receives a downscaled copy of the blend so far
+/// When `on_live_result` is given, it receives a downscaled copy of the fusion so far
 /// after a frame, at most every half second, on the calling thread. It is uncropped.
 ///
 /// # Errors
@@ -129,12 +153,13 @@ pub fn stack_frames_on_gpu(
         gpu.device()
             .poll(PollType::wait_indefinitely())
             .map_err(GpuError::Poll)?;
+        let gpu_time = gpu_started.elapsed();
+        let gain = stacking.note_gain(gpu);
 
         tracing::info!(
-            "frame {}/{total} {}: decoded in {decode_time:.0?} (waited {waited:.0?}){aligned}, GPU in {:.0?}",
+            "frame {}/{total} {}: decoded in {decode_time:.0?} (waited {waited:.0?}){aligned}{gain}, GPU in {gpu_time:.0?}",
             index + 1,
             frame.path.display(),
-            gpu_started.elapsed()
         );
         job.report(Progress::new(Stage::Stacking, done, total));
 

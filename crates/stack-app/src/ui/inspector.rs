@@ -102,7 +102,7 @@ fn exclude_unused_button(ui: &mut egui::Ui, count: usize) -> Option<InspectorAct
     let label = format!("Exclude Unused Frames ({count})");
     let hint = "Leave out the frames marked Unused in the filmstrip: they are the sharpest \
         almost nowhere in the result, so restacking without them is faster. \
-        Only a hint: with Pyramid blending, an unused frame can still add some coarse detail.";
+        Only a hint: fusion weighs detail differently, so an unused frame can still add some.";
     ui.add(secondary_button(ui, icons::BROOM, &label))
         .on_hover_text(hint)
         .clicked()

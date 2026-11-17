@@ -1,5 +1,5 @@
 //! A segmented control: mutually exclusive options side by side in one rounded track,
-//! the chosen one lit with the accent, as the view switch and the blend method use.
+//! the chosen one lit with the accent, as the view switch and the smoothing setting use.
 
 use eframe::egui;
 use egui::{Align2, Color32, CornerRadius, FontFamily, FontId, Rect, Sense, Vec2};

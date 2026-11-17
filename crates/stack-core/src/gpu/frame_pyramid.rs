@@ -1,13 +1,11 @@
 //! One frame's Laplacian pyramid, rebuilt in the same buffers for every frame.
 
-use std::iter;
-
 use wgpu::CommandEncoder;
 
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
-use super::pyramid_pass::{Combine, PyramidPass};
+use super::pyramid_pass::PyramidPass;
 use crate::raster::ImageSize;
 
 /// The levels of a frame's Laplacian pyramid above the full-size one.
@@ -35,23 +33,20 @@ impl FramePyramid {
         Ok(Self { upper })
     }
 
-    /// Records building `frame`'s pyramid: `frame` becomes its finest detail level,
-    /// and the levels above hold the coarser detail and the top.
-    pub(crate) fn encode_build(
+    /// Records reducing `frame` all the way up: the levels above it become its
+    /// Gaussian pyramid, up to the top. Turning them into detail is up to the caller,
+    /// from the bottom up, since each detail level needs the Gaussian level above it.
+    pub(crate) fn encode_reduce(
         &self,
         gpu: &GpuContext,
         encoder: &mut CommandEncoder,
         pass: &PyramidPass,
         frame: &GpuImage,
     ) {
-        // Reduce all the way up first: each detail level needs the Gaussian level
-        // above it, so detail is taken from the bottom up, before that level changes.
-        let levels: Vec<&GpuImage> = iter::once(frame).chain(&self.upper).collect();
-        for pair in levels.windows(2) {
-            pass.encode_reduce(gpu, encoder, pair[0], pair[1]);
-        }
-        for pair in levels.windows(2) {
-            pass.encode_expand(gpu, encoder, pair[1], pair[0], Combine::Subtract);
+        let mut finer = frame;
+        for coarser in &self.upper {
+            pass.encode_reduce(gpu, encoder, finer, coarser);
+            finer = coarser;
         }
     }
 

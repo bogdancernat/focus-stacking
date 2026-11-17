@@ -1,4 +1,4 @@
-//! The depth map on the GPU: which frame is sharpest at each pixel, whatever the blend.
+//! The depth map on the GPU: which frame is sharpest at each pixel.
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoder};

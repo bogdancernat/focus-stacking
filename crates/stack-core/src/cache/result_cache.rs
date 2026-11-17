@@ -86,21 +86,31 @@ impl ResultCache {
     }
 
     /// The header of the result stored under `key`, or `None` if there is none.
+    /// A result from an older version of the app is deleted and counts as none, so it
+    /// doesn't take up space until the cache fills up.
     ///
     /// Cheap: only the header is read, not the pixels.
     ///
     /// # Errors
     ///
-    /// Returns an error if the file can't be read, or is damaged or from an unknown
-    /// version of the app.
+    /// Returns an error if the file can't be read or is damaged.
     pub fn header(&self, key: CacheKey) -> Result<Option<ResultHeader>, CacheError> {
         let file = match File::open(self.path_of(key)) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(CacheError::Read(error)),
         };
-        let (header, _) = read_header(file)?;
-        Ok(Some(header))
+        match read_header(file) {
+            Ok((header, _)) => Ok(Some(header)),
+            Err(CacheError::UnknownFormat) => {
+                tracing::info!(
+                    "Deleting the cached result {key}: it is damaged or from an older version"
+                );
+                self.remove(key)?;
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     /// Reads the result stored under `key`, and marks it as recently used.

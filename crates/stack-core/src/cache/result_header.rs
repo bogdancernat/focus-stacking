@@ -10,19 +10,16 @@ use bytemuck::{Pod, Zeroable};
 use super::cache_error::CacheError;
 use crate::align::Alignment;
 use crate::raster::ImageSize;
-use crate::stack::{BlendMethod, FocusSettings, StackSettings};
+use crate::stack::{FocusSettings, Smoothing, StackSettings};
 
 /// Marks a file as a cached Focus Stacker result.
 const MAGIC: [u8; 8] = *b"FSRESULT";
 
-/// Version of the file layout. Bump it when the layout changes, so older files are
-/// rejected instead of misread.
-const FORMAT_VERSION: u32 = 2;
-
-/// The layout from before frames could be excluded: every frame of the stack was
-/// stacked, so no frame list follows the fixed fields. Still read, so earlier
-/// results survive the update.
-const ALL_FRAMES_VERSION: u32 = 1;
+/// Version of the file layout. Bump it when the layout changes, or when results are
+/// stacked differently enough to be redone, so older files are rejected instead of
+/// misread. Version 3 dropped the weighted average and changed how pyramid fusion
+/// measures detail and evens out brightness.
+const FORMAT_VERSION: u32 = 3;
 
 /// Most frames a result can be stacked from: the depth map stores frame indices as `u16`.
 /// Also bounds what a damaged header can make us allocate.
@@ -45,7 +42,7 @@ struct RawHeader {
     height: u32,
     frame_count: u32,
     alignment: u32,
-    blend: u32,
+    smoothing: u32,
     blur_sigma: f32,
     sharpness_power: f32,
 }
@@ -87,7 +84,7 @@ impl ResultHeader {
             height: self.size.height,
             frame_count,
             alignment: alignment_code(self.settings.alignment),
-            blend: blend_code(self.settings.blend),
+            smoothing: smoothing_code(self.settings.smoothing),
             blur_sigma: self.settings.focus.blur_sigma,
             sharpness_power: self.settings.focus.sharpness_power,
         };
@@ -101,25 +98,18 @@ impl ResultHeader {
         reader
             .read_exact(bytemuck::bytes_of_mut(&mut raw))
             .map_err(CacheError::Read)?;
-        let (Some(alignment), Some(blend), Ok(frame_count)) = (
+        let (Some(alignment), Some(smoothing), Ok(frame_count)) = (
             alignment_from_code(raw.alignment),
-            blend_from_code(raw.blend),
+            smoothing_from_code(raw.smoothing),
             usize::try_from(raw.frame_count),
         ) else {
             return Err(CacheError::UnknownFormat);
         };
-        if raw.magic != MAGIC || frame_count > MAX_STACKED_FRAMES {
+        if raw.magic != MAGIC || raw.version != FORMAT_VERSION || frame_count > MAX_STACKED_FRAMES {
             return Err(CacheError::UnknownFormat);
         }
-        let (stacked_frames, len) = match raw.version {
-            ALL_FRAMES_VERSION => ((0..frame_count).collect(), RAW_LEN),
-            FORMAT_VERSION => {
-                let stacked_frames = read_frame_list(reader, frame_count)?;
-                let list_len = u64::from(raw.frame_count) * BYTES_PER_FRAME_INDEX;
-                (stacked_frames, RAW_LEN + list_len)
-            }
-            _ => return Err(CacheError::UnknownFormat),
-        };
+        let stacked_frames = read_frame_list(reader, frame_count)?;
+        let len = RAW_LEN + u64::from(raw.frame_count) * BYTES_PER_FRAME_INDEX;
         let focus = FocusSettings {
             blur_sigma: raw.blur_sigma,
             sharpness_power: raw.sharpness_power,
@@ -127,7 +117,7 @@ impl ResultHeader {
         let settings = StackSettings {
             alignment,
             focus,
-            blend,
+            smoothing,
         };
         let header = Self {
             size: ImageSize::new(raw.width, raw.height),
@@ -174,17 +164,19 @@ fn alignment_from_code(code: u32) -> Option<Alignment> {
     }
 }
 
-fn blend_code(blend: BlendMethod) -> u32 {
-    match blend {
-        BlendMethod::Pyramid => 0,
-        BlendMethod::WeightedAverage => 1,
+fn smoothing_code(smoothing: Smoothing) -> u32 {
+    match smoothing {
+        Smoothing::Low => 0,
+        Smoothing::Medium => 1,
+        Smoothing::High => 2,
     }
 }
 
-fn blend_from_code(code: u32) -> Option<BlendMethod> {
+fn smoothing_from_code(code: u32) -> Option<Smoothing> {
     match code {
-        0 => Some(BlendMethod::Pyramid),
-        1 => Some(BlendMethod::WeightedAverage),
+        0 => Some(Smoothing::Low),
+        1 => Some(Smoothing::Medium),
+        2 => Some(Smoothing::High),
         _ => None,
     }
 }

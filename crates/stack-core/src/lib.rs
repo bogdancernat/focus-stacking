@@ -34,7 +34,7 @@ pub use raw::{
     read_embedded_preview,
 };
 pub use stack::{
-    AccumulateError, Accumulator, BlendMethod, DepthMap, FocusMeasure, FocusSettings, FrameShares,
+    AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, FrameShares, Smoothing,
     StackError, StackOutput, StackSettings, stack_frames,
 };
 pub use tiff_tags::{FieldType, TiffError};

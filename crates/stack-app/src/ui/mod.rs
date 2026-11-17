@@ -26,7 +26,6 @@ mod segmented;
 pub mod selection_details;
 mod side_grip;
 mod single_row;
-mod slider;
 pub mod stack_controls;
 mod stack_rename;
 mod stack_row;

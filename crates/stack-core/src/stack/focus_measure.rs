@@ -8,7 +8,8 @@ use rayon::slice::{ParallelSlice, ParallelSliceMut};
 use super::gaussian_blur::GaussianKernel;
 use crate::raster::{LinearImage, luminance};
 
-/// Default blur, in pixels: the "Blur 3" shown in the inspector mockup (`PLAN.md` §7).
+/// Default blur, in pixels: the "Blur 3" of the inspector mockup (`PLAN.md` §7), which
+/// gives the depth map smooth transitions between frames.
 const DEFAULT_BLUR_SIGMA: f32 = 3.0;
 
 /// Default sharpness power. Squaring keeps sensor noise in out-of-focus frames
@@ -22,12 +23,15 @@ const SHARPNESS_POWER_RANGE: (f32, f32) = (1.0, 8.0);
 /// Settings for measuring sharpness.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FocusSettings {
-    /// Standard deviation, in pixels, of the Gaussian blur that smooths the sharpness map.
+    /// Standard deviation, in pixels, of the Gaussian blur that smooths the sharpness
+    /// map behind the depth map.
     ///
-    /// Larger values give smoother transitions between frames and less noise,
-    /// but wider halos around edges. `0.0` turns the blur off.
+    /// Larger values give smoother transitions between frames and less noise in the
+    /// depth map, and in the CPU reference's blend, wider halos around edges.
+    /// `0.0` turns the blur off.
     pub blur_sigma: f32,
-    /// Sharpness is raised to this power, from 1 to 8, before it weights the blend.
+    /// Sharpness is raised to this power, from 1 to 8, before it weights the CPU
+    /// reference's blend.
     ///
     /// Higher values let the sharpest frame dominate each pixel, giving crisper
     /// detail but less noise averaging. `1.0` is a plain sharpness-weighted average.

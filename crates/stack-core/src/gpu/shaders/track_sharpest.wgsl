@@ -8,7 +8,7 @@ struct Params {
     height: u32,
     frame_index: u32,
     sharpness_power: f32,
-    // Added to every weight, as in `accumulate.wgsl`.
+    // Added to every weight, as `WEIGHT_FLOOR` in `stack/accumulator.rs`.
     weight_floor: f32,
     _padding0: u32,
     _padding1: u32,

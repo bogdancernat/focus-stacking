@@ -1,23 +1,21 @@
 //! The GPU work for each frame: warp it onto the reference, measure its sharpness,
-//! note it in the depth map and blend it in.
+//! note it in the depth map and fuse it in.
 
 use wgpu::CommandEncoderDescriptor;
 
 use super::blur_pass::BlurPass;
 use super::depth_tracker::DepthTracker;
-use super::gpu_accumulator::GpuAccumulator;
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
 use super::gpu_scalar_image::GpuScalarImage;
 use super::laplacian_pass::LaplacianPass;
-use super::live_result_pass::LiveResultPass;
 use super::pyramid_fusion::PyramidFusion;
 use super::warp_pass::WarpPass;
 use crate::align::Homography;
 use crate::grouping::Frame;
 use crate::raster::{ImageSize, LinearImage, PreviewImage};
-use crate::stack::{AccumulateError, BlendMethod, StackError, StackOutput, StackSettings};
+use crate::stack::{AccumulateError, StackError, StackOutput, StackSettings};
 
 /// The warp shader and its output, made for the first frame that is warped.
 struct Warp {
@@ -26,19 +24,9 @@ struct Warp {
     warped: GpuImage,
 }
 
-/// How frames are blended, with the GPU state each method keeps.
-enum Blend {
-    WeightedAverage {
-        accumulator: GpuAccumulator,
-        /// Made for the first live result.
-        live_result: Option<LiveResultPass>,
-    },
-    Pyramid(PyramidFusion),
-}
-
 /// The compiled shaders and GPU buffers for stacking frames of one size, reused for
-/// every frame, however many there are. For a 20 MP stack: about 1 GB with the
-/// weighted average, 1.4 GB with pyramid fusion, and 320 MB more when aligning.
+/// every frame, however many there are. For a 20 MP stack: about 1.4 GB, and 320 MB
+/// more when aligning.
 pub(crate) struct GpuStacker {
     laplacian: LaplacianPass,
     blur: BlurPass,
@@ -47,7 +35,7 @@ pub(crate) struct GpuStacker {
     sharpness: GpuScalarImage,
     blur_scratch: GpuScalarImage,
     depth: DepthTracker,
-    blend: Blend,
+    fusion: PyramidFusion,
 }
 
 impl GpuStacker {
@@ -61,13 +49,6 @@ impl GpuStacker {
         size: ImageSize,
         settings: &StackSettings,
     ) -> Result<Self, GpuError> {
-        let blend = match settings.blend {
-            BlendMethod::WeightedAverage => Blend::WeightedAverage {
-                accumulator: GpuAccumulator::new(gpu, size, &settings.focus)?,
-                live_result: None,
-            },
-            BlendMethod::Pyramid => Blend::Pyramid(PyramidFusion::new(gpu, size)?),
-        };
         Ok(Self {
             laplacian: LaplacianPass::new(gpu),
             blur: BlurPass::new(gpu, settings.focus.blur_sigma),
@@ -76,13 +57,13 @@ impl GpuStacker {
             sharpness: GpuScalarImage::new(gpu, size, "sharpness")?,
             blur_scratch: GpuScalarImage::new(gpu, size, "blur scratch")?,
             depth: DepthTracker::new(gpu, size, &settings.focus)?,
-            blend,
+            fusion: PyramidFusion::new(gpu, size, settings.smoothing)?,
         })
     }
 
     /// Uploads `image`, frame `index` of the stack, and submits its GPU work as one
     /// batch: warping it onto the reference's grid when `reference_to_frame` is given,
-    /// then measuring its sharpness, noting it in the depth map and blending it in.
+    /// then measuring its sharpness, noting it in the depth map and fusing it in.
     /// Doesn't wait for the GPU.
     ///
     /// # Errors
@@ -137,37 +118,29 @@ impl GpuStacker {
         self.depth
             .encode_add(gpu, &mut encoder, index, &self.sharpness)
             .map_err(accumulate_error)?;
-        match &mut self.blend {
-            Blend::WeightedAverage { accumulator, .. } => {
-                accumulator.encode_add(gpu, &mut encoder, placed, &self.sharpness);
-            }
-            // Last, since it overwrites the frame with its finest detail.
-            Blend::Pyramid(fusion) => fusion.encode_add(gpu, &mut encoder, placed),
-        }
+        // Last, since it overwrites the frame with its finest detail.
+        self.fusion.encode_add(gpu, &mut encoder, placed);
         gpu.queue().submit([encoder.finish()]);
         Ok(())
     }
 
-    /// A downscaled copy of the blend so far, for watching it build up. Blocks until done.
+    /// The gain the latest frame was scaled by to match the reference's brightness,
+    /// for the log. Blocks until the GPU is done.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GpuError`] when the GPU fails while reading back.
+    pub(crate) fn last_gain(&self, gpu: &GpuContext) -> Result<f32, GpuError> {
+        self.fusion.last_gain(gpu)
+    }
+
+    /// A downscaled copy of the fusion so far, for watching it build up. Blocks until done.
     ///
     /// # Errors
     ///
     /// Returns [`GpuError`] when the GPU fails, or the preview buffer doesn't fit.
-    pub(crate) fn live_result(&mut self, gpu: &GpuContext) -> Result<PreviewImage, GpuError> {
-        match &mut self.blend {
-            Blend::WeightedAverage {
-                accumulator,
-                live_result,
-            } => {
-                let pass = match live_result {
-                    Some(pass) => pass,
-                    None => live_result.insert(LiveResultPass::new(gpu, self.frame.size())?),
-                };
-                let (weighted_sum, total_weight) = accumulator.sums();
-                pass.render(gpu, weighted_sum, total_weight)
-            }
-            Blend::Pyramid(fusion) => fusion.live_result(gpu),
-        }
+    pub(crate) fn live_result(&self, gpu: &GpuContext) -> Result<PreviewImage, GpuError> {
+        self.fusion.live_result(gpu)
     }
 
     /// Finishes the blend and reads the stacked image and depth map back. Blocks until done.
@@ -177,10 +150,7 @@ impl GpuStacker {
     /// Returns [`GpuError`] when no frame was added, or the GPU fails.
     pub(crate) fn finish(self, gpu: &GpuContext) -> Result<StackOutput, GpuError> {
         let depth = self.depth.finish(gpu)?;
-        let image = match self.blend {
-            Blend::WeightedAverage { accumulator, .. } => accumulator.finish(gpu)?,
-            Blend::Pyramid(fusion) => fusion.finish(gpu)?,
-        };
+        let image = self.fusion.finish(gpu)?;
         Ok(StackOutput { image, depth })
     }
 }

@@ -4,11 +4,12 @@
 use eframe::egui;
 use egui::{RichText, WidgetText};
 use egui_phosphor::regular as icons;
-use stack_core::{Alignment, BlendMethod, CaptureInfo, ImageSize, StackSettings};
+use stack_core::{Alignment, CaptureInfo, ImageSize, StackSettings};
 
 use crate::display_text::{format_aperture, format_capture_time, format_exposure};
 use crate::ui::headings;
 use crate::ui::info_card;
+use crate::ui::stack_settings;
 use crate::ui::theme;
 use crate::ui::two_line_text::TwoLineText;
 use crate::ui::widgets;
@@ -127,18 +128,9 @@ fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
             let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, theme::ACCENT);
             widgets::labeled_value(ui, "Size", check);
             widgets::labeled_value(ui, "Stacked", frames_text(*stacked_count, frame_count));
-            widgets::labeled_value(ui, "Method", method_text(settings));
+            let smoothing = stack_settings::smoothing_label(settings.smoothing);
+            widgets::labeled_value(ui, "Smoothing", smoothing);
             widgets::labeled_value(ui, "Aligned", alignment_text(settings.alignment));
-        }
-    }
-}
-
-/// The blend method, with the blur for the weighted average, the only method it changes.
-fn method_text(settings: &StackSettings) -> String {
-    match settings.blend {
-        BlendMethod::Pyramid => "Pyramid".to_owned(),
-        BlendMethod::WeightedAverage => {
-            format!("Weighted, blur {:.1} px", settings.focus.blur_sigma)
         }
     }
 }

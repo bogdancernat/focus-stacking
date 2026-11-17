@@ -90,13 +90,14 @@ for each frame (decode of frame N+1 overlaps GPU work on frame N):
     4. focus measure: Laplacian energy,
        then Gaussian smoothing               (GPU)
     5. depth: argmax of sharpness            (GPU)
-    6. blend, by the chosen method           (GPU)
-       pyramid:  build the frame's Laplacian pyramid in place; per detail level and
-                 pixel keep the frame with the strongest 3×3 detail (the two finest
-                 levels: a soft maximum, so noise averages out); average the top
-       weighted: accumulate Σ(w·rgb), Σw
+    6. pyramid fusion                        (GPU)
+       build the frame's Laplacian pyramid in place, scaled by a gain that matches its
+       brightness to the reference's; per detail level and pixel keep the frame with
+       the strongest 3×3 contrast against local brightness (the two finest levels: a
+       soft maximum, so noise averages out); average the top
 finish:
-    collapse the pyramid, or normalize → crop to valid area → preview texture → read back for export
+    collapse the pyramid → scale to the frames' average brightness → crop to valid area
+    → preview texture → read back for export
 ```
 
 GPU memory stays around 1 GB however many frames are in the stack.
@@ -250,7 +251,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | **M4a** | Similarity alignment (scale, translation, rotation) | The tripod set shows no halos from focus breathing. |
 | **M4b** | Feature-based homography, RANSAC and ECC refinement, neighbour chaining | The handheld set stacks without ghosting. |
 | **M5** | GUI wiring: run, progress bar, cancel, zoom and pan the result, depth-map view, 16-bit TIFF export | Works end to end in the app. |
-| **M6** | Pyramid fusion (PMax-style) on the GPU, as the default blend; weighted average stays as an option | In-focus edges have no blurred outline, matching Affinity's focus merge. |
+| **M6** | Pyramid fusion (PMax-style) on the GPU, as the default blend. The weighted average was removed later; only the CPU reference keeps it | In-focus edges have no blurred outline, matching Affinity's focus merge. |
 | **M7** | Workflow: results cached on disk, Stack All, EXIF in the exported TIFF, frame exclusion, card-dump subfolders | A card dump stacks in one click into Lightroom-ready TIFFs, and memory stays flat. |
 
 ### Test data

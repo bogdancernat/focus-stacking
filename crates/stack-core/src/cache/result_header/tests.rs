@@ -18,7 +18,10 @@ fn a_header_reads_back_as_written() {
     let header = ResultHeader {
         size: ImageSize::new(4, 2),
         stacked_frames: vec![0, 2, 5],
-        settings: StackSettings::default(),
+        settings: StackSettings {
+            smoothing: Smoothing::High,
+            ..StackSettings::default()
+        },
     };
     let mut file = Vec::new();
     header.write_to(&mut file).expect("writing to memory");
@@ -30,12 +33,12 @@ fn a_header_reads_back_as_written() {
 }
 
 #[test]
-fn a_first_version_header_stacked_every_frame() {
-    let file = bytemuck::bytes_of(&raw_header(ALL_FRAMES_VERSION, 3)).to_vec();
+fn an_older_version_is_rejected() {
+    let mut file = bytemuck::bytes_of(&raw_header(FORMAT_VERSION - 1, 1)).to_vec();
+    file.extend_from_slice(bytemuck::cast_slice(&[0_u32]));
 
-    let (read, len) = ResultHeader::read_from(&mut Cursor::new(&file)).expect("a valid header");
-    assert_eq!(read.stacked_frames, [0, 1, 2]);
-    assert_eq!(len, RAW_LEN);
+    let read = ResultHeader::read_from(&mut Cursor::new(&file));
+    assert!(matches!(read, Err(CacheError::UnknownFormat)));
 }
 
 #[test]
