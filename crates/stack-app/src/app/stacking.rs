@@ -5,10 +5,13 @@ use std::time::Duration;
 use eframe::egui;
 
 use super::StackerApp;
+use crate::display_text::display_name;
 use crate::excluded_frames::MIN_STACKED_FRAMES;
 use crate::selection::Selection;
-use crate::stack_result::{ResultView, StackResult};
-use crate::stack_run::{RunOutcome, StackRun, Stacked};
+use crate::stack_queue::{RunEnd, StackQueue};
+use crate::stack_result::StackResult;
+use crate::stack_run::{RunOutcome, StackRun};
+use crate::stacked::Stacked;
 use crate::ui::stack_controls::StackButton;
 use crate::view_mode::ViewMode;
 
@@ -18,6 +21,7 @@ impl StackerApp {
         if let Some(run) = &self.stack_run {
             return StackButton::Running {
                 progress: run.progress(),
+                queue: self.queue.as_ref().map(StackQueue::position),
                 cancelling: run.is_cancelling(),
             };
         }
@@ -77,50 +81,14 @@ impl StackerApp {
         }
     }
 
-    /// What the viewer's Result mode can show for the selected stack, if anything.
-    pub(super) fn result_view(&self) -> Option<ResultView<'_>> {
-        let stack = self.selected_stack()?;
-        if let Some(run) = self.stack_run.as_ref().filter(|run| run.stack == stack) {
-            return Some(ResultView::Live(run.live_result()));
-        }
-        self.selected_result()?;
-        let Some(shown) = self.results.shown(stack) else {
-            return Some(ResultView::Loading);
-        };
-        Some(ResultView::Final {
-            image: &shown.image,
-            depth: &shown.depth,
-        })
-    }
-
-    /// Keeps the viewer's result in step with the selected stack. Call once per frame.
-    pub(super) fn follow_selected_result(&mut self, egui_ctx: &egui::Context) {
-        let selected = self.selected_stack();
-        if let Err(error) = self
-            .results
-            .follow_selection(selected, &self.cache, egui_ctx)
-        {
-            self.show_error(&error);
-        }
-    }
-
-    /// The index of the selected stack, if a stack is selected.
-    pub(super) fn selected_stack(&self) -> Option<usize> {
-        match self.folder.as_ref()?.selection? {
-            Selection::StackFrame { stack, .. } => Some(stack),
-            Selection::Single(_) => None,
-        }
-    }
-
-    /// The selected stack's finished result, if it has one.
-    pub(super) fn selected_result(&self) -> Option<&StackResult> {
-        self.results.get(self.selected_stack()?)
-    }
-
-    /// Asks the running stack, if any, to stop.
+    /// Asks the running stack, if any, to stop, and drops the stacks Stack All has
+    /// waiting.
     pub(super) fn cancel_stacking(&mut self) {
         if let Some(run) = &mut self.stack_run {
             run.cancel();
+        }
+        if let Some(queue) = &mut self.queue {
+            queue.cancel();
         }
     }
 
@@ -134,23 +102,31 @@ impl StackerApp {
         };
         let stack = run.stack;
         self.stack_run = None;
-        match outcome {
+        let end = match outcome {
             RunOutcome::Finished { stacked, took } => {
                 self.keep_result(stack, stacked, took, egui_ctx)
             }
-            RunOutcome::Cancelled => self.show_notice("Stacking cancelled".to_owned()),
-            RunOutcome::Failed(error) => self.show_error(&error),
-        }
+            RunOutcome::Cancelled => {
+                self.show_notice("Stacking cancelled".to_owned());
+                RunEnd::Cancelled
+            }
+            RunOutcome::Failed(error) => {
+                self.show_error(&error.context(format!("Stack {}", stack + 1)));
+                RunEnd::Failed
+            }
+        };
+        self.continue_batch(end, egui_ctx);
     }
 
     /// Keeps the result of the stack at `stack`, and shows it if that stack is selected.
+    /// Returns whether it counts as stacked: a TIFF that couldn't be saved fails it.
     fn keep_result(
         &mut self,
         stack: usize,
         stacked: Stacked,
         took: Duration,
         egui_ctx: &egui::Context,
-    ) {
+    ) -> RunEnd {
         let Stacked {
             previews,
             size,
@@ -158,6 +134,7 @@ impl StackerApp {
             stacked_frames,
             stored,
             cache_error,
+            exported,
         } = stacked;
         self.results.insert(StackResult {
             stack,
@@ -172,6 +149,19 @@ impl StackerApp {
         if let Some(error) = cache_error {
             self.show_error(&error);
         }
-        self.show_notice(format!("Stacked into {size} in {took:.1?}"));
+        match exported {
+            None => {
+                self.show_notice(format!("Stacked into {size} in {took:.1?}"));
+                RunEnd::Stacked
+            }
+            Some(Ok(path)) => {
+                self.show_notice(format!("Saved {} in {took:.1?}", display_name(&path)));
+                RunEnd::Stacked
+            }
+            Some(Err(error)) => {
+                self.show_error(&error);
+                RunEnd::Failed
+            }
+        }
     }
 }

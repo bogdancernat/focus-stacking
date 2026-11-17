@@ -1,38 +1,22 @@
 //! Stacking one stack of the opened folder on a background thread.
 
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
 use stack_core::{
-    CacheKey, Cancelled, GpuContext, ImageSize, JobContext, PreviewImage, Progress, ResultCache,
-    StackError, StackOutput, StackSettings, Stage,
+    Cancelled, GpuContext, JobContext, PreviewImage, Progress, ResultCache, StackError,
+    StackSettings, Stage,
 };
 
 use crate::background_job::BackgroundJob;
+use crate::export;
 use crate::frame_contributions;
 use crate::frame_preview::max_texture_edge;
 use crate::shown_result::ResultPreviews;
 use crate::stack_request::StackRequest;
-use crate::stack_result::StoredResult;
+use crate::stacked::Stacked;
 use crate::viewer_texture::ViewerTexture;
-
-/// What a finished run hands back.
-pub struct Stacked {
-    /// The result and its depth map, shrunk for display on the job's thread.
-    pub previews: ResultPreviews,
-    /// Width and height of the full-size result.
-    pub size: ImageSize,
-    /// The settings it was stacked with.
-    pub settings: StackSettings,
-    /// The frames it was stacked from, by index into the stack's frames.
-    pub stacked_frames: Vec<usize>,
-    /// Where the full-size result is kept.
-    pub stored: StoredResult,
-    /// Why the result couldn't be cached, if it couldn't. It is then kept in memory.
-    pub cache_error: Option<anyhow::Error>,
-}
 
 /// How a stack run ended.
 pub enum RunOutcome {
@@ -98,7 +82,12 @@ impl StackRun {
             let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
             frame_contributions::log(request.stack, &request.stacked_frames, &previews.shares);
             job.report(Progress::new(Stage::Saving, 0, 1));
-            Ok(Stacked::keep(output, previews, request, &settings, &cache))
+            let exported = request.export_folder.as_deref().map(|folder| {
+                export::save_in_folder(&output.image, &request.frames, &included, folder)
+            });
+            let mut stacked = Stacked::keep(output, previews, request, &settings, &cache);
+            stacked.exported = exported;
+            Ok(stacked)
         })?;
         Ok(Self {
             stack,
@@ -148,45 +137,5 @@ impl StackRun {
     /// The latest progress report, if one has arrived.
     pub fn progress(&self) -> Option<Progress> {
         self.job.progress()
-    }
-}
-
-impl Stacked {
-    /// Saves `output`, the result of `request`, to `cache` and frees its memory, or
-    /// keeps it in memory if it can't be cached.
-    fn keep(
-        output: StackOutput,
-        previews: ResultPreviews,
-        request: StackRequest,
-        settings: &StackSettings,
-        cache: &ResultCache,
-    ) -> Self {
-        let size = output.image.size();
-        let StackRequest {
-            frames,
-            stacked_frames,
-            ..
-        } = request;
-        let cached = CacheKey::of_stack(&frames).and_then(|key| {
-            cache
-                .store(key, &output, settings, &stacked_frames)
-                .map(|()| key)
-        });
-        let (stored, cache_error) = match cached {
-            Ok(key) => (StoredResult::Cached(key), None),
-            Err(error) => {
-                let error = anyhow::Error::new(error)
-                    .context("cannot save the result to the cache, so it stays in memory");
-                (StoredResult::InMemory(Arc::new(output)), Some(error))
-            }
-        };
-        Self {
-            previews,
-            size,
-            settings: *settings,
-            stacked_frames,
-            stored,
-            cache_error,
-        }
     }
 }

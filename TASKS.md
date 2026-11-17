@@ -252,10 +252,14 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - The cache has a size limit (a named constant, about 10 GB). The least recently used results are deleted first.
   - The inspector's Details section shows the settings a result was made with.
   - ✔ Check: stack A, quit and reopen the app. A still has its badge, and its result shows without restacking.
-- [ ] **7.3 Stack all** (M)
-  - A "Stack All" button in the library header, also on <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>.
+- [x] **7.3 Stack all** (M)
+  - Several stacks can be selected in the library: <kbd>Cmd</kbd>-click adds or removes one,
+    <kbd>Shift</kbd>-click selects the range from the shown stack.
+  - A button in the library header, also on <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>:
+    "Stack Selected (N)" when several stacks are selected, otherwise "Stack All (N)".
   - It asks for an output folder once (default: `<folder>/Stacked/`).
-    Then it stacks every stack, one after another, with the current settings, and exports each one as a TIFF.
+    Then it stacks those stacks, one after another, with the current settings and each stack's included frames,
+    and exports each one as a TIFF.
   - Existing files are never overwritten. A clash gets a ` (2)` suffix.
   - Progress shows the queue and the stage, e.g. "Stack 3 of 7 · Aligning 12/20". Each badge appears as its stack finishes.
   - <kbd>Esc</kbd> cancels the rest of the queue, and the files already written stay.

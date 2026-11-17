@@ -1,10 +1,10 @@
 //! Saving a stacked result as a 16-bit TIFF, on a background thread.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CaptureInfo, FocusStack, Frame, ResultCache};
+use stack_core::{CaptureInfo, FocusStack, Frame, LinearImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::stack_result::StoredResult;
@@ -44,6 +44,43 @@ impl Export {
     /// Returns the outcome once the file is written. Call once per frame.
     pub fn poll(&mut self) -> Option<anyhow::Result<()>> {
         self.job.poll()
+    }
+}
+
+/// Saves `image`, the result of `stack`, in `folder` under its default name, and
+/// returns where. Never replaces a file: a clash gets a ` (2)` suffix, or the next
+/// free number. `stacked` are the frames it was stacked from; the TIFF takes its
+/// reference frame's metadata. Slow: call it off the UI thread.
+pub fn save_in_folder(
+    image: &LinearImage,
+    stack: &FocusStack,
+    stacked: &FocusStack,
+    folder: &Path,
+) -> anyhow::Result<PathBuf> {
+    let path = unused_path(folder, &default_file_name(stack));
+    let capture = stacked.reference_frame().map(|frame| &frame.info);
+    stack_core::write_tiff(image, capture, &path)
+        .with_context(|| format!("cannot save {}", path.display()))?;
+    Ok(path)
+}
+
+/// `name` in `folder`, or if a file of that name exists, the first of `name (2)`,
+/// `name (3)`, … that doesn't.
+fn unused_path(folder: &Path, name: &str) -> PathBuf {
+    let path = folder.join(name);
+    if !path.exists() {
+        return path;
+    }
+    let name = Path::new(name);
+    let stem = name.file_stem().unwrap_or_default().to_string_lossy();
+    let extension = name.extension().unwrap_or_default().to_string_lossy();
+    let mut number = 2;
+    loop {
+        let candidate = folder.join(format!("{stem} ({number}).{extension}"));
+        if !candidate.exists() {
+            return candidate;
+        }
+        number += 1;
     }
 }
 

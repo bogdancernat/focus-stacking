@@ -5,6 +5,7 @@ use egui::{Align, Button, Label, Layout};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
+use crate::stack_queue::QueuePosition;
 use crate::ui::glass::{self, Glass};
 use crate::ui::stack_controls;
 use crate::ui::theme;
@@ -12,6 +13,9 @@ use crate::ui::widgets;
 
 /// Width of the progress bar, in points.
 const PROGRESS_WIDTH: f32 = 160.0;
+
+/// Width of the progress bar during Stack All, in points: room for "Stack 3 of 7 · ".
+const QUEUE_PROGRESS_WIDTH: f32 = 250.0;
 
 /// Room kept free for the app version at the right end, in points.
 const VERSION_WIDTH: f32 = 140.0;
@@ -27,6 +31,8 @@ pub enum StatusAction {
 pub struct Status<'a> {
     /// Progress of the running stack, once it has reported any.
     pub progress: Option<Progress>,
+    /// Where the running stack stands in its batch, when Stack All is running.
+    pub queue: Option<QueuePosition>,
     /// The most recent error.
     pub last_error: Option<&'a str>,
     /// The most recent notice, such as a finished or cancelled stack.
@@ -52,9 +58,13 @@ pub fn show(
 
             if let Some(progress) = status.progress {
                 ui.separator();
+                let width = match status.queue {
+                    Some(_) => QUEUE_PROGRESS_WIDTH,
+                    None => PROGRESS_WIDTH,
+                };
                 ui.scope(|ui| {
-                    ui.set_width(PROGRESS_WIDTH);
-                    stack_controls::progress_bar(ui, Some(progress));
+                    ui.set_width(width);
+                    stack_controls::progress_bar(ui, Some(progress), status.queue);
                 });
             }
             if let Some(notice) = status.notice {

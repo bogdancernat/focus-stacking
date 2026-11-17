@@ -5,6 +5,7 @@ use egui::{Button, Key, KeyboardShortcut, Modifiers, ProgressBar, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
+use crate::stack_queue::QueuePosition;
 use crate::ui::theme;
 use crate::ui::widgets;
 
@@ -23,6 +24,8 @@ pub enum StackButton {
     /// A stack is being stacked.
     Running {
         progress: Option<Progress>,
+        /// Where the stack stands in its batch, when Stack All is running.
+        queue: Option<QueuePosition>,
         /// The user asked to stop, and the job is finishing its current frame.
         cancelling: bool,
     },
@@ -53,17 +56,22 @@ pub fn show(ui: &mut egui::Ui, button: &StackButton) -> Option<StackAction> {
         }
         StackButton::Running {
             progress,
+            queue,
             cancelling,
         } => {
-            let action = cancel_button(ui, *cancelling);
+            let action = cancel_button(ui, *cancelling, *queue);
             ui.add_space(theme::SECTION_GAP_BELOW);
-            progress_bar(ui, *progress);
+            progress_bar(ui, *progress, *queue);
             action
         }
     }
 }
 
-fn cancel_button(ui: &mut egui::Ui, cancelling: bool) -> Option<StackAction> {
+fn cancel_button(
+    ui: &mut egui::Ui,
+    cancelling: bool,
+    queue: Option<QueuePosition>,
+) -> Option<StackAction> {
     let size = Vec2::new(ui.available_width(), theme::PRIMARY_BUTTON_HEIGHT);
     if cancelling {
         let button = Button::new((widgets::icon(icons::X), "Cancelling…")).min_size(size);
@@ -71,18 +79,30 @@ fn cancel_button(ui: &mut egui::Ui, cancelling: bool) -> Option<StackAction> {
         return None;
     }
     let shortcut = ui.input_mut(|input| input.consume_shortcut(&CANCEL_SHORTCUT));
+    let hint = match queue {
+        Some(_) => {
+            "Stop after the frame being stacked, and skip the stacks still waiting. \
+            The TIFFs already saved stay. (Esc)"
+        }
+        None => "Stop after the frame being stacked (Esc)",
+    };
     let clicked = ui
         .add(Button::new((widgets::icon(icons::X), "Cancel")).min_size(size))
-        .on_hover_text("Stop after the frame being stacked (Esc)")
+        .on_hover_text(hint)
         .clicked();
     (clicked || shortcut).then_some(StackAction::Cancel)
 }
 
-/// A bar labelled with the stage and frame count, such as "Stacking 12/20".
-pub fn progress_bar(ui: &mut egui::Ui, progress: Option<Progress>) {
-    let (fraction, label) = match progress {
+/// A bar labelled with the stage and frame count, such as "Stacking 12/20", after
+/// the place in the batch, if any, such as "Stack 3 of 7 · Stacking 12/20".
+pub fn progress_bar(ui: &mut egui::Ui, progress: Option<Progress>, queue: Option<QueuePosition>) {
+    let (fraction, stage) = match progress {
         Some(progress) => (progress.fraction(), progress.to_string()),
         None => (0.0, "Starting…".to_owned()),
+    };
+    let label = match queue {
+        Some(queue) => format!("{queue} · {stage}"),
+        None => stage,
     };
     ui.add(ProgressBar::new(fraction).text(label).fill(theme::ACCENT));
 }

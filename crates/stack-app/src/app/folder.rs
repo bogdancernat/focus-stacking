@@ -40,8 +40,9 @@ impl StackerApp {
             (LibraryAction::OpenFolder, _) => self.pick_and_open_folder(egui_ctx),
             (LibraryAction::DeleteStack(index), _) => self.delete_stack(index, egui_ctx),
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
-            (LibraryAction::SelectStack(index), Some(folder)) => {
-                folder.select_stack(index, egui_ctx);
+            (LibraryAction::StackAll, _) => self.start_batch(egui_ctx),
+            (LibraryAction::SelectStack(index, click), Some(folder)) => {
+                folder.click_stack(index, click, egui_ctx);
             }
             (LibraryAction::SelectSingle(index), Some(folder)) => {
                 folder.select_single(index, egui_ctx);
@@ -99,9 +100,10 @@ impl StackerApp {
         match OpenedFolder::open(path, self.cache.clone(), egui_ctx) {
             Ok(folder) => {
                 // Replacing the old folder drops its scan job and its stack run,
-                // which cancels them.
+                // which cancels them, and ends any Stack All.
                 self.folder = Some(folder);
                 self.stack_run = None;
+                self.queue = None;
                 self.results = StackResults::default();
                 self.viewport = Viewport::Fit;
                 self.last_error = None;

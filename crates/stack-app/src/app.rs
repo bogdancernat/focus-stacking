@@ -1,5 +1,6 @@
 //! Top-level application state and the per-frame UI entry point.
 
+mod batch;
 mod deleting;
 mod details;
 mod exporting;
@@ -18,13 +19,14 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 use crate::cache_folder;
 use crate::export::Export;
 use crate::opened_folder::OpenedFolder;
+use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
 use crate::ui::stack_controls::StackAction;
-use crate::ui::status_bar::{Status, StatusAction};
+use crate::ui::status_bar::StatusAction;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
 
@@ -47,6 +49,8 @@ pub struct StackerApp {
     settings: StackSettings,
     /// The stack being stacked, if any.
     stack_run: Option<StackRun>,
+    /// The stacks Stack All has still to stack, while it runs.
+    queue: Option<StackQueue>,
     /// The finished stacks of the opened folder.
     results: StackResults,
     /// Where finished stacks are kept on disk, so they needn't stay in memory.
@@ -92,6 +96,7 @@ impl StackerApp {
             folder: None,
             settings: StackSettings::default(),
             stack_run: None,
+            queue: None,
             results: StackResults::default(),
             cache,
             export: None,
@@ -119,21 +124,16 @@ impl StackerApp {
     /// Shows the panels as glass and the viewer between them, and handles what the user
     /// did in them. Returns the image the viewer placed on the canvas.
     fn show_panels(&mut self, ui: &mut egui::Ui, glass: &mut Glass) -> Option<PlacedImage> {
-        let gpu_name = self
-            .gpu
-            .as_ref()
-            .map_or("No GPU renderer", GpuContext::name);
-        let status = Status {
-            progress: self.stack_run.as_ref().and_then(StackRun::progress),
-            last_error: self.last_error.as_deref(),
-            notice: self.notice.as_deref(),
-        };
-        if let Some(StatusAction::DismissError) = ui::status_bar::show(ui, glass, gpu_name, &status)
+        let status = self.status();
+        if let Some(StatusAction::DismissError) =
+            ui::status_bar::show(ui, glass, self.gpu_name(), &status)
         {
             self.last_error = None;
         }
         // The side panels run from top to status bar; the filmstrip sits between them.
-        let library_action = ui::library::show(ui, glass, self.folder.as_ref(), &self.results);
+        let batch = self.batch_button();
+        let library_action =
+            ui::library::show(ui, glass, self.folder.as_ref(), &self.results, &batch);
         let inspector = Inspector {
             stack: self.stack_button(),
             export: self.export_button(),

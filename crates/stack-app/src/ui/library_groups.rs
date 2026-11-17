@@ -7,6 +7,7 @@ use stack_core::{Frame, UnreadableFile};
 
 use crate::display_text::{display_name, error_message};
 use crate::scanned_folder::ScannedFolder;
+use crate::selected_stacks::{SelectedStacks, StackClick};
 use crate::selection::Selection;
 use crate::stack_result::StackResults;
 use crate::thumbnails::Thumbnails;
@@ -17,19 +18,27 @@ use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::widgets;
 
+/// What is selected in the library.
+pub struct LibrarySelection<'a> {
+    /// The entry the viewer shows.
+    pub shown: Option<Selection>,
+    /// The selected stacks, lit in the list.
+    pub stacks: &'a SelectedStacks,
+}
+
 /// Shows the stacks, single images and unreadable files.
 /// Returns what the user asked for with a click or a context menu, if anything.
 pub fn show(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
     thumbnails: &Thumbnails,
-    selection: Option<Selection>,
+    selection: &LibrarySelection<'_>,
     results: &StackResults,
 ) -> Option<LibraryAction> {
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         let groups = &folder.groups;
-        let stack = stacks_section(ui, folder, thumbnails, selection, results);
-        let single = singles_section(ui, &groups.singles, thumbnails, selection);
+        let stack = stacks_section(ui, folder, thumbnails, selection.stacks, results);
+        let single = singles_section(ui, &groups.singles, thumbnails, selection.shown);
         if !folder.unreadable.is_empty() {
             unreadable_section(ui, &folder.unreadable);
         }
@@ -43,7 +52,7 @@ fn stacks_section(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
     thumbnails: &Thumbnails,
-    selection: Option<Selection>,
+    selected: &SelectedStacks,
     results: &StackResults,
 ) -> Option<LibraryAction> {
     let stacks = &folder.groups.stacks;
@@ -54,9 +63,10 @@ fn stacks_section(
     }
     let mut action = None;
     for (index, stack) in stacks.iter().enumerate() {
-        let row = match selection {
-            Some(Selection::StackFrame { stack, .. }) if stack == index => RowSelection::Selected,
-            _ => RowSelection::NotSelected,
+        let row = if selected.contains(index) {
+            RowSelection::Selected
+        } else {
+            RowSelection::NotSelected
         };
         let result = results.get(index);
         let included = folder
@@ -72,13 +82,25 @@ fn stacks_section(
         };
         let response = stack_row::show(ui, &row_contents, thumbnails, row);
         if response.clicked() {
-            action = Some(LibraryAction::SelectStack(index));
+            let click = stack_click(ui.input(|input| input.modifiers));
+            action = Some(LibraryAction::SelectStack(index, click));
         }
         if let Some(picked) = stack_row::context_menu(&response, index, result) {
             action = Some(picked);
         }
     }
     action
+}
+
+/// What a click with `modifiers` held does to the selected stacks, as in Finder.
+fn stack_click(modifiers: egui::Modifiers) -> StackClick {
+    if modifiers.command {
+        StackClick::Toggle
+    } else if modifiers.shift {
+        StackClick::Range
+    } else {
+        StackClick::Only
+    }
 }
 
 /// Shows the single images. Returns the index of one the user clicked.

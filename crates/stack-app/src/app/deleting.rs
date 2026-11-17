@@ -95,6 +95,7 @@ impl StackerApp {
             Some(run)
         });
         self.results.remove_stack(index);
+        self.batch_after_stack_removed(index, egui_ctx);
     }
 }
 

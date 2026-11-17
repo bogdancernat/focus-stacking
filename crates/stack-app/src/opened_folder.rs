@@ -1,13 +1,16 @@
 //! The folder the user opened: its grouped RAW files, the selection, thumbnails and preview.
 
+mod selecting;
+
 use std::path::PathBuf;
 
 use eframe::egui;
-use stack_core::{FocusStack, ResultCache};
+use stack_core::ResultCache;
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::FramePreview;
 use crate::scanned_folder::ScannedFolder;
+use crate::selected_stacks::SelectedStacks;
 use crate::selection::Selection;
 use crate::thumbnails::Thumbnails;
 
@@ -23,8 +26,11 @@ pub enum FolderContents {
 pub struct OpenedFolder {
     pub path: PathBuf,
     pub contents: FolderContents,
-    /// The selected library entry, whose file the viewer shows.
+    /// The library entry the viewer shows.
     pub selection: Option<Selection>,
+    /// The stacks selected in the library. Always holds the shown stack, if a stack
+    /// is shown, and nothing while a single image is.
+    pub selected_stacks: SelectedStacks,
     pub thumbnails: Thumbnails,
     /// The embedded preview of the selected file.
     pub preview: FramePreview,
@@ -49,6 +55,7 @@ impl OpenedFolder {
             path,
             contents: FolderContents::Scanning(job),
             selection: None,
+            selected_stacks: SelectedStacks::default(),
             thumbnails: Thumbnails::new(),
             preview: FramePreview::new(),
         })
@@ -79,62 +86,6 @@ impl OpenedFolder {
         Ok(())
     }
 
-    /// Selects the stack at `index`, showing its first frame, and starts loading its thumbnails.
-    pub fn select_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
-        let FolderContents::Scanned(scanned) = &self.contents else {
-            return;
-        };
-        let Some(stack) = scanned.groups.stacks.get(index) else {
-            return;
-        };
-        let paths = stack.frames.iter().map(|frame| frame.path.as_path());
-        self.thumbnails.request(paths, egui_ctx);
-        let first_frame = Selection::StackFrame {
-            stack: index,
-            frame: 0,
-        };
-        self.select(first_frame, egui_ctx);
-    }
-
-    /// Shows the frame at `frame` of the selected stack.
-    pub fn select_frame(&mut self, frame: usize, egui_ctx: &egui::Context) {
-        let Some(Selection::StackFrame { stack, .. }) = self.selection else {
-            return;
-        };
-        self.select(Selection::StackFrame { stack, frame }, egui_ctx);
-    }
-
-    /// Selects the single image at `index` and shows it.
-    pub fn select_single(&mut self, index: usize, egui_ctx: &egui::Context) {
-        self.select(Selection::Single(index), egui_ctx);
-    }
-
-    /// The selected stack and the index of its frame shown in the viewer, if a stack is selected.
-    pub fn selected_stack(&self) -> Option<(&FocusStack, usize)> {
-        let Some(Selection::StackFrame { stack, frame }) = self.selection else {
-            return None;
-        };
-        let FolderContents::Scanned(scanned) = &self.contents else {
-            return None;
-        };
-        Some((scanned.groups.stacks.get(stack)?, frame))
-    }
-
-    /// The files of the stack at `index`, in shot order, or `None` if there is no such stack.
-    pub fn stack_paths(&self, index: usize) -> Option<Vec<PathBuf>> {
-        let FolderContents::Scanned(scanned) = &self.contents else {
-            return None;
-        };
-        let stack = scanned.groups.stacks.get(index)?;
-        Some(
-            stack
-                .frames
-                .iter()
-                .map(|frame| frame.path.clone())
-                .collect(),
-        )
-    }
-
     /// The folder's grouped files, once the scan has finished.
     pub fn scanned(&self) -> Option<&ScannedFolder> {
         match &self.contents {
@@ -151,11 +102,23 @@ impl OpenedFolder {
         }
     }
 
+    /// The files of the stack at `index`, in shot order, or `None` if there is no such stack.
+    pub fn stack_paths(&self, index: usize) -> Option<Vec<PathBuf>> {
+        let stack = self.scanned()?.groups.stacks.get(index)?;
+        Some(
+            stack
+                .frames
+                .iter()
+                .map(|frame| frame.path.clone())
+                .collect(),
+        )
+    }
+
     /// Forgets the stack at `index`, e.g. after its files were moved to the Trash.
     ///
-    /// If it was selected, the stack that takes its place in the list is selected instead.
+    /// If it was shown, the stack that takes its place in the list is selected instead.
     pub fn remove_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
-        let FolderContents::Scanned(scanned) = &mut self.contents else {
+        let Some(scanned) = self.scanned_mut() else {
             return;
         };
         if index >= scanned.groups.stacks.len() {
@@ -163,6 +126,7 @@ impl OpenedFolder {
         }
         scanned.remove_stack(index);
         let remaining = scanned.groups.stacks.len();
+        self.selected_stacks = self.selected_stacks.after_stack_removed(index);
 
         let Some(selection) = self.selection else {
             return;
@@ -178,17 +142,5 @@ impl OpenedFolder {
         if let Some(last) = remaining.checked_sub(1) {
             self.select_stack(index.min(last), egui_ctx);
         }
-    }
-
-    /// Selects `selection` and starts loading its preview, if it points at a frame.
-    fn select(&mut self, selection: Selection, egui_ctx: &egui::Context) {
-        let FolderContents::Scanned(scanned) = &self.contents else {
-            return;
-        };
-        let Some(frame) = scanned.frame(selection) else {
-            return;
-        };
-        self.preview.show(&frame.path, egui_ctx);
-        self.selection = Some(selection);
     }
 }

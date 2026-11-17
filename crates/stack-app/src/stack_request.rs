@@ -1,5 +1,7 @@
 //! One stack to stack: its frames, and which of them take part.
 
+use std::path::PathBuf;
+
 use stack_core::FocusStack;
 
 use crate::excluded_frames;
@@ -13,6 +15,8 @@ pub struct StackRequest {
     pub frames: FocusStack,
     /// The frames to stack, by index into `frames`, in shot order.
     pub stacked_frames: Vec<usize>,
+    /// Folder to save the result in as a TIFF, when stacking a batch.
+    pub export_folder: Option<PathBuf>,
 }
 
 impl StackRequest {

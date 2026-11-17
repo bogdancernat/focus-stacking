@@ -1,11 +1,54 @@
-//! Switching the viewer's mode from the keyboard.
+//! What the viewer shows: the selected stack's result, and switching the viewer's
+//! mode from the keyboard.
 
 use eframe::egui;
 use egui::{Key, Modifiers};
 
 use super::StackerApp;
+use crate::selection::Selection;
+use crate::stack_result::{ResultView, StackResult};
 
 impl StackerApp {
+    /// What the viewer's Result mode can show for the selected stack, if anything.
+    pub(super) fn result_view(&self) -> Option<ResultView<'_>> {
+        let stack = self.selected_stack()?;
+        if let Some(run) = self.stack_run.as_ref().filter(|run| run.stack == stack) {
+            return Some(ResultView::Live(run.live_result()));
+        }
+        self.selected_result()?;
+        let Some(shown) = self.results.shown(stack) else {
+            return Some(ResultView::Loading);
+        };
+        Some(ResultView::Final {
+            image: &shown.image,
+            depth: &shown.depth,
+        })
+    }
+
+    /// Keeps the viewer's result in step with the selected stack. Call once per frame.
+    pub(super) fn follow_selected_result(&mut self, egui_ctx: &egui::Context) {
+        let selected = self.selected_stack();
+        if let Err(error) = self
+            .results
+            .follow_selection(selected, &self.cache, egui_ctx)
+        {
+            self.show_error(&error);
+        }
+    }
+
+    /// The index of the selected stack, if a stack is selected.
+    pub(super) fn selected_stack(&self) -> Option<usize> {
+        match self.folder.as_ref()?.selection? {
+            Selection::StackFrame { stack, .. } => Some(stack),
+            Selection::Single(_) => None,
+        }
+    }
+
+    /// The selected stack's finished result, if it has one.
+    pub(super) fn selected_result(&self) -> Option<&StackResult> {
+        self.results.get(self.selected_stack()?)
+    }
+
     /// Switches between Frame and Result on <kbd>Space</kbd>, and to the depth map
     /// and back on <kbd>D</kbd>, when the selected stack has a result. Runs before any
     /// panel, so a focused button never also takes Space as a click.
