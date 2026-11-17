@@ -409,7 +409,7 @@ stacks selected in the library:
 - **The row is always one button high**, so the footer never jumps while browsing stacks.
 - **Restack is offered prominently only when the result is out of date**: the settings changed, or frames were
   excluded or included, since it was stacked. Otherwise it is just the small icon.
-- **Stack All becomes Select All, then Stack**, with a "Select All" link in the library header and
+- **Stack All becomes Select All, then Stack**, with a "Select All" link on the library's Stacks heading and
   <kbd>Cmd</kbd>+<kbd>A</kbd>.
 
 ```
@@ -438,9 +438,9 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - The selection details say "Out of date: settings changed" or "…frames changed".
   - Unit test: the out-of-date rule, on small synthetic settings and frame lists.
   - ✔ Check: change the smoothing of a stacked stack: Restack turns accent. Change it back: Export does.
-- [ ] **10.3 Select all stacks** (S)
-  - A "Select All" text link in the library header, and <kbd>Cmd</kbd>+<kbd>A</kbd> in the library, select every
-    stack, except while a stack is being renamed.
+- [x] **10.3 Select all stacks** (S)
+  - A "Select All" link on the library's Stacks heading, next to its count, and <kbd>Cmd</kbd>+<kbd>A</kbd>,
+    select every stack, except while a stack is being renamed. The link hides once every stack is selected.
   - ✔ Check: both highlight every stack, and the library's Stack All button reads "Stack Selected (N)".
 - [ ] **10.4 Selection summary** (S)
   - With two or more stacks selected, the inspector's details show a summary instead of the shown stack's:

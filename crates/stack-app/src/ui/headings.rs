@@ -4,7 +4,8 @@
 use eframe::egui;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, CornerRadius, FontFamily, FontId, Layout, Rect, Sense, TextFormat, Vec2,
+    Align, Align2, CornerRadius, FontFamily, FontId, Layout, Link, Rect, RichText, Sense,
+    TextFormat, UiBuilder, Vec2,
 };
 
 use crate::ui::fonts;
@@ -26,6 +27,8 @@ const GAP_BELOW: f32 = 5.0;
 const HEIGHT: f32 = 18.0;
 /// Space between a group's count and the edge of its pill.
 const COUNT_PILL_PADDING: Vec2 = Vec2::new(6.0, 1.0);
+/// Space between a group's link and its count pill.
+const LINK_GAP: f32 = 8.0;
 
 /// A panel's title, with `add_buttons` laid out right to left at the row's right end.
 /// Returns what `add_buttons` returns.
@@ -54,6 +57,26 @@ pub fn section(ui: &mut egui::Ui, text: &str) {
 /// The title of a group of entries, with how many there are on the right.
 pub fn group(ui: &mut egui::Ui, text: &str, count: usize) {
     let line = heading_line(ui, text);
+    paint_count(ui, line, count);
+    ui.add_space(GAP_BELOW);
+}
+
+/// The title of a group of entries, with how many there are on the right and a small
+/// accent `link` before that count. Returns the link's response.
+pub fn group_with_link(ui: &mut egui::Ui, text: &str, count: usize, link: &str) -> egui::Response {
+    let line = heading_line(ui, text);
+    let pill = paint_count(ui, line, count);
+    let room = line.with_max_x(pill.left() - LINK_GAP);
+    let layout = Layout::right_to_left(Align::Center);
+    let mut row = ui.new_child(UiBuilder::new().max_rect(room).layout(layout));
+    let accent = theme::palette(ui.ctx()).accent;
+    let response = row.add(Link::new(RichText::new(link).small().color(accent)));
+    ui.add_space(GAP_BELOW);
+    response
+}
+
+/// Paints `count` in a pill at the right end of a heading's `line`. Returns the pill.
+fn paint_count(ui: &egui::Ui, line: Rect, count: usize) -> Rect {
     let palette = theme::palette(ui.ctx());
     let painter = ui.painter();
     let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
@@ -66,7 +89,7 @@ pub fn group(ui: &mut egui::Ui, text: &str, count: usize) {
         palette.card_fill,
     );
     painter.galley(pill.min + COUNT_PILL_PADDING, count, palette.text_weak);
-    ui.add_space(GAP_BELOW);
+    pill
 }
 
 /// Allocates a heading's line, with the space above it, and paints `text` on it.

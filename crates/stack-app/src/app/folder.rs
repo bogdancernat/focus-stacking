@@ -63,6 +63,9 @@ impl StackerApp {
             (LibraryAction::SelectSingle(index), Some(folder)) => {
                 folder.select_single(index, egui_ctx);
             }
+            (LibraryAction::SelectAllStacks, Some(folder)) => {
+                folder.select_all_stacks(egui_ctx);
+            }
             // No folder is open, so there is nothing to select.
             (_, None) => {}
         }

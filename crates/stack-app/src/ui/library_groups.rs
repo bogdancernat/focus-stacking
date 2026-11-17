@@ -18,6 +18,7 @@ use crate::ui::library_row::{ROW_GAP, RowSelection};
 use crate::ui::single_row;
 use crate::ui::stack_rename::StackRename;
 use crate::ui::stack_row::{self, StackActivity, StackRow};
+use crate::ui::stacks_heading;
 use crate::ui::theme;
 use crate::ui::widgets;
 
@@ -64,7 +65,7 @@ fn stacks_group(
     marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     let stacks = &folder.groups.stacks;
-    headings::group(ui, "Stacks", stacks.len());
+    let select_all = stacks_heading::show(ui, stacks.len(), marks.selected_stacks);
     if stacks.is_empty() {
         ui.weak("No focus-bracketed frames in this folder.");
         return None;
@@ -77,7 +78,7 @@ fn stacks_group(
             action = Some(picked);
         }
     }
-    action
+    action.or(select_all)
 }
 
 /// Shows the stack at `index`, with a field over its title if `renaming` it.

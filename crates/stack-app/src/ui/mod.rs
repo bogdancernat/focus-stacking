@@ -33,6 +33,7 @@ pub mod stack_controls;
 mod stack_rename;
 mod stack_row;
 mod stack_settings;
+mod stacks_heading;
 pub mod theme;
 mod theme_menu;
 mod thumbnail_view;

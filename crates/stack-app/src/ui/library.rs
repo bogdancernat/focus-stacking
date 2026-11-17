@@ -18,6 +18,7 @@ use crate::ui::library_footer::{self, BatchButton, STACK_ALL_SHORTCUT};
 use crate::ui::library_groups::{self, LibraryMarks};
 use crate::ui::library_header::{self, ADD_FOLDER_SHORTCUT};
 use crate::ui::side_grip::Side;
+use crate::ui::stacks_heading::SELECT_ALL_SHORTCUT;
 
 /// Space above the line telling that the folder is being scanned or is empty.
 const HINT_GAP: f32 = 16.0;
@@ -61,6 +62,8 @@ pub enum LibraryAction {
     RenameStack(usize, String),
     /// Stack the selected stacks, or all of them, and save each result as a TIFF.
     StackAll,
+    /// Select every stack in the shown folder.
+    SelectAllStacks,
 }
 
 /// Shows the panel. Returns what the user asked for in it, if anything.
@@ -69,6 +72,10 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
     // Taken whether or not the button is ready, so it never starts a single stack.
     let stack_all_pressed = ui.input_mut(|input| input.consume_shortcut(&STACK_ALL_SHORTCUT));
     let stack_all_ready = matches!(library.batch, BatchButton::Ready(_));
+    // While a stack is being renamed, Cmd+A selects its name's text instead.
+    let typing = ui.ctx().text_edit_focused();
+    let select_all_pressed =
+        !typing && ui.input_mut(|input| input.consume_shortcut(&SELECT_ALL_SHORTCUT));
 
     let panel_action = glass.side_panel(ui, Side::Left, "library", |ui| {
         let add_clicked = library_header::title_row(ui);
@@ -84,6 +91,8 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
         Some(LibraryAction::AddFolder)
     } else if stack_all_pressed && stack_all_ready {
         Some(LibraryAction::StackAll)
+    } else if select_all_pressed {
+        Some(LibraryAction::SelectAllStacks)
     } else {
         panel_action
     }
