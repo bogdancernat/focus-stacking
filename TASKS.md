@@ -442,7 +442,7 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - A "Select All" link on the library's Stacks heading, next to its count, and <kbd>Cmd</kbd>+<kbd>A</kbd>,
     select every stack, except while a stack is being renamed. The link hides once every stack is selected.
   - ✔ Check: both highlight every stack, and the library's Stack All button reads "Stack Selected (N)".
-- [ ] **10.4 Selection summary** (S)
+- [x] **10.4 Selection summary** (S)
   - With two or more stacks selected, the inspector's details show a summary instead of the shown stack's:
     "3 stacks · 60 frames · 1 stacked".
   - ✔ Check: Cmd-click a second stack: the summary appears. A plain click brings back one stack's details.

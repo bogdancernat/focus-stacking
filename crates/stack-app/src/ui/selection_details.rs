@@ -29,6 +29,14 @@ pub enum Details {
     },
     /// A single image.
     Single { name: String, info: CaptureInfo },
+    /// Several stacks selected in the library, which the inspector's actions act on.
+    Stacks {
+        stack_count: usize,
+        /// All their frames, included or not.
+        frame_count: usize,
+        /// How many of them have a result.
+        stacked_count: usize,
+    },
 }
 
 /// How far the selected stack has got towards a result.
@@ -69,6 +77,19 @@ pub fn show(ui: &mut egui::Ui, details: &Details) {
             card(ui, icons::IMAGE, name, info);
             headings::section(ui, "Details");
             capture_rows(ui, info);
+        }
+        Details::Stacks {
+            stack_count,
+            frame_count,
+            stacked_count,
+        } => {
+            let title = format!("{stack_count} stacks selected");
+            let subtitle = format!("{frame_count} frames · {stacked_count} stacked");
+            let text = TwoLineText {
+                title: &title,
+                subtitle: &subtitle,
+            };
+            info_card::show(ui, icons::STACK, &text);
         }
     }
 }

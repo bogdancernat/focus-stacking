@@ -4,16 +4,22 @@ use super::StackerApp;
 use crate::display_text::{display_name, stack_title};
 use crate::opened_folder::FolderContents;
 use crate::result_freshness::Freshness;
+use crate::scanned_folder::ScannedFolder;
+use crate::selected_stacks::SelectedStacks;
 use crate::selection::Selection;
 use crate::ui::selection_details::{Details, ResultState};
 
 impl StackerApp {
-    /// The details of the selected stack or single image, if one is selected.
+    /// The details of the selected stack or single image, if one is selected, or a
+    /// summary when several stacks are.
     pub(super) fn selection_details(&self) -> Option<Details> {
         let folder = self.folder.as_ref()?;
         let FolderContents::Scanned(scanned) = &folder.contents else {
             return None;
         };
+        if folder.selected_stacks.len() >= 2 {
+            return Some(self.stacks_summary(&folder.selected_stacks, scanned));
+        }
         match folder.selection? {
             Selection::StackFrame { stack, .. } => {
                 let frames = &scanned.groups.stacks.get(stack)?.frames;
@@ -36,6 +42,25 @@ impl StackerApp {
                     info: frame.info.clone(),
                 })
             }
+        }
+    }
+
+    /// A summary of the `selected` stacks of `scanned`: how many, their frames, and how
+    /// many have a result.
+    fn stacks_summary(&self, selected: &SelectedStacks, scanned: &ScannedFolder) -> Details {
+        let frame_count = selected
+            .iter()
+            .filter_map(|stack| scanned.groups.stacks.get(stack))
+            .map(|stack| stack.frames.len())
+            .sum();
+        let stacked_count = selected
+            .iter()
+            .filter(|&stack| self.results.get(stack).is_some())
+            .count();
+        Details::Stacks {
+            stack_count: selected.len(),
+            frame_count,
+            stacked_count,
         }
     }
 
