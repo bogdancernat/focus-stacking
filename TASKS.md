@@ -378,7 +378,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
   - The fit time is logged.
   - ✔ Check: when the JPEG is replaced by the decoded RAW, colors and brightness barely change.
 - [x] **9.4 Look toggle** (S)
-  - A toolbar button next to the RAW status: "Look", accent-colored while on. When off, it reads "As exported".
+  - A toolbar button next to the RAW status: "Camera Colors", accent-colored while on. When off, it reads "As Exported".
   - <kbd>\\</kbd> flips it, except while a stack is being renamed.
   - It is on by default, and remembered across runs like the theme.
   - Its tooltip says the TIFF is exported neutral. When the shown image has no camera layer, the tooltip says why.

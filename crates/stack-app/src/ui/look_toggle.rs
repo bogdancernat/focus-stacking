@@ -86,16 +86,16 @@ pub fn show(ui: &mut egui::Ui, toggle: &LookToggle) -> Option<ViewerLook> {
     let palette = theme::palette(ui.ctx());
     let (text, color, hint) = match toggle.look {
         ViewerLook::Camera => (
-            "Look",
+            "Camera Colors",
             palette.accent,
-            "Camera look: colors and tones matched to the camera's JPEG, for viewing only. \
-            The exported TIFF is neutral: switch to As exported to see it.",
+            "Camera Colors: colors and tones matched to the camera's JPEG, for viewing only. \
+            The exported TIFF is neutral: switch to As Exported to see it.",
         ),
         ViewerLook::AsExported => (
-            "As exported",
+            "As Exported",
             palette.text_weak,
-            "As exported: the neutral rendering the TIFF is saved with. \
-            Switch back to see the camera look.",
+            "As Exported: the neutral rendering the TIFF is saved with. \
+            Switch back to see Camera Colors.",
         ),
     };
     let shortcut = ui.ctx().format_shortcut(&LOOK_SHORTCUT);
