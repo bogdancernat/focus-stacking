@@ -114,7 +114,8 @@ impl OpenedFolder {
         let Some(frame) = scanned.frame(selection) else {
             return;
         };
-        self.preview.show(&frame.path, egui_ctx);
+        self.preview
+            .show(&frame.path, frame.info.orientation, egui_ctx);
         self.selection = Some(selection);
     }
 }

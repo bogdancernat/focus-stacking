@@ -8,6 +8,7 @@ use std::time::Duration;
 use super::capture_info_error::CaptureInfoError;
 use super::capture_time::CaptureTime;
 use super::drive_mode::DriveMode;
+use crate::raster::Orientation;
 use crate::raw::orf_metadata;
 use crate::tiff_tags::{Ifd, Rational, TiffError, TiffReader};
 
@@ -63,6 +64,8 @@ pub struct CaptureInfo {
     pub lens: Option<String>,
     /// The focal length in millimetres, such as 60.0, if recorded.
     pub focal_length_mm: Option<f64>,
+    /// How the camera was held, so the frame can be shown upright.
+    pub orientation: Orientation,
 }
 
 /// Reads the capture info of the RAW file at `path`, touching only its metadata.
@@ -95,6 +98,7 @@ fn read_from<R: Read + Seek>(source: R) -> Result<CaptureInfo, CaptureInfoError>
         model: read_text(&mut tiff, &ifd0, MODEL_TAG),
         lens: read_lens(&mut tiff, &exif, &maker_note),
         focal_length_mm: read_focal_length(&mut tiff, &exif),
+        orientation: orf_metadata::read_orientation(&mut tiff, &ifd0),
     })
 }
 

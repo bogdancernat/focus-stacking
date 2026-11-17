@@ -7,7 +7,7 @@ use std::path::Path;
 use image::ImageFormat;
 
 use super::orf_metadata::{self, OrfMetadataError};
-use crate::raster::{ImageSize, PreviewImage};
+use crate::raster::{ImageSize, Orientation, PreviewImage};
 use crate::tiff_tags::{IfdEntry, TiffError, TiffReader};
 
 /// `PreviewImageStart` in the maker note's `CameraSettings` IFD: where the JPEG
@@ -42,7 +42,8 @@ pub enum PreviewError {
     Decode(#[source] image::ImageError),
 }
 
-/// Reads the preview JPEG embedded in the ORF at `path` and decodes it to 8-bit sRGB.
+/// Reads the preview JPEG embedded in the ORF at `path`, decodes it to 8-bit sRGB,
+/// and turns it upright as the camera was held.
 ///
 /// This is much faster than decoding the RAW data, so it suits thumbnails and
 /// quick previews. Only the maker note and the JPEG are read from the file.
@@ -53,13 +54,22 @@ pub enum PreviewError {
 /// the preview is not a valid JPEG.
 pub fn read_embedded_preview(path: &Path) -> Result<PreviewImage, PreviewError> {
     let file = File::open(path).map_err(PreviewError::Open)?;
-    let jpeg = read_preview_jpeg(BufReader::new(file))?;
-    decode_jpeg(&jpeg)
+    let (jpeg, orientation) = read_preview_jpeg(BufReader::new(file))?;
+    let preview = decode_jpeg(&jpeg)?;
+    // The camera stores the preview in the sensor's landscape layout. One that is
+    // already taller than wide was turned upright when it was made.
+    let size = preview.size();
+    if orientation.swaps_sides() && size.height > size.width {
+        return Ok(preview);
+    }
+    Ok(preview.upright(orientation))
 }
 
-fn read_preview_jpeg<R: Read + Seek>(source: R) -> Result<Vec<u8>, PreviewError> {
+/// Reads the preview's JPEG bytes, and how the camera was held.
+fn read_preview_jpeg<R: Read + Seek>(source: R) -> Result<(Vec<u8>, Orientation), PreviewError> {
     let mut tiff = TiffReader::new(source)?;
     let ifd0 = tiff.read_first_ifd()?;
+    let orientation = orf_metadata::read_orientation(&mut tiff, &ifd0);
     let exif = orf_metadata::read_exif_ifd(&mut tiff, &ifd0)?;
     let maker_note = orf_metadata::read_maker_note(&mut tiff, &exif)?;
     let camera_settings = orf_metadata::read_camera_settings(&mut tiff, &maker_note)?;
@@ -77,7 +87,8 @@ fn read_preview_jpeg<R: Read + Seek>(source: R) -> Result<Vec<u8>, PreviewError>
     }
     // Like every offset in the maker note, the start counts from the maker-note start.
     let position = start_entry.layout.position_of(start);
-    Ok(tiff.read_bytes_at(position, u64::from(length))?)
+    let jpeg = tiff.read_bytes_at(position, u64::from(length))?;
+    Ok((jpeg, orientation))
 }
 
 fn read_first_u32<R: Read + Seek>(

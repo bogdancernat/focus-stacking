@@ -81,14 +81,17 @@ pub(super) fn write_software<W: Write + Seek>(
     image.write_tag(Tag::Software, software.as_str())
 }
 
-/// Writes the camera and capture time of `capture` to the image IFD, and points it
-/// to the Exif IFD at `exif_ifd`.
+/// Writes the camera, capture time and orientation of `capture` to the image IFD, and
+/// points it to the Exif IFD at `exif_ifd`.
 pub(super) fn write_camera_tags<W: Write + Seek>(
     image: &mut DirectoryEncoder<'_, W, TiffKindStandard>,
     capture: &CaptureInfo,
     exif_ifd: u32,
 ) -> TiffResult<()> {
     image.write_tag(Tag::ExifDirectory, exif_ifd)?;
+    // The pixels stay as the sensor stored them, like the camera's own files; photo
+    // apps turn them upright by this tag.
+    image.write_tag(Tag::Orientation, capture.orientation.to_exif())?;
     // Apps that ignore Exif fall back to `DateTime`, so it carries the capture time too.
     image.write_tag(Tag::DateTime, capture.capture_time.to_exif().as_str())?;
     if let Some(make) = capture.make.as_deref().and_then(ascii) {

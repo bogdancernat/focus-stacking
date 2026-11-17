@@ -7,6 +7,7 @@ use tiff::encoder::colortype::RGB16;
 
 use super::*;
 use crate::grouping::{CaptureTime, DriveMode, ShotNumber};
+use crate::raster::Orientation;
 use crate::tiff_tags::{Ifd, TiffReader};
 
 fn fraction(rational: Option<Rational>) -> Option<(u32, u32)> {
@@ -52,6 +53,7 @@ fn capture(lens: &str) -> CaptureInfo {
         model: Some("E-M1MarkIII".to_owned()),
         lens: Some(lens.to_owned()),
         focal_length_mm: Some(60.0),
+        orientation: Orientation::TurnedLeft,
     }
 }
 
@@ -98,6 +100,8 @@ fn the_exported_tiff_carries_the_capture_metadata() {
         text(&mut tiff, &ifd0, 0x0132).as_deref(),
         Some("2026:11:15 09:41:07")
     );
+    let orientation = ifd0.entry(0x0112).expect("an Orientation tag");
+    assert_eq!(tiff.read_u16s(orientation).expect("a SHORT tag"), [6]);
 
     let exif_entry = ifd0.entry(0x8769).expect("an Exif IFD pointer");
     let exif = tiff.read_sub_ifd(exif_entry).expect("an Exif IFD");

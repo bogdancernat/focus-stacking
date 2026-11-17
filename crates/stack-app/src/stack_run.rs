@@ -64,10 +64,11 @@ impl StackRun {
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
         let max_edge = max_texture_edge(egui_ctx);
+        let orientation = request.frames.orientation();
         let job = BackgroundJob::spawn("stacking", egui_ctx, move |job: &JobContext| {
-            let send_live_result = |preview| {
+            let send_live_result = |preview: PreviewImage| {
                 // A send error means the run was dropped, so nobody needs the preview.
-                let _ = sender.send(preview);
+                let _ = sender.send(preview.upright(orientation));
                 repaint_ctx.request_repaint();
             };
             let live = Some(&send_live_result as &dyn Fn(PreviewImage));
@@ -79,7 +80,7 @@ impl StackRun {
                     Err(StackError::Cancelled(cancelled)) => return Err(cancelled.into()),
                     Err(error) => return Err(error.into()),
                 };
-            let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
+            let previews = ResultPreviews::of(&output.image, &output.depth, max_edge, orientation);
             frame_contributions::log(request.stack, &request.stacked_frames, &previews.shares);
             job.report(Progress::new(Stage::Saving, 0, 1));
             let exported = request

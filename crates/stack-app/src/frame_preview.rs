@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use stack_core::{CancelToken, PreviewImage};
+use stack_core::{CancelToken, Orientation, PreviewImage};
 
 use crate::display_text::display_name;
 use crate::preview_source::PreviewSource;
@@ -54,6 +54,8 @@ pub enum RawDecode {
 pub struct FramePreview {
     /// The file shown in the viewer, if any.
     path: Option<PathBuf>,
+    /// How the camera was held for that file, to show its decoded RAW upright.
+    orientation: Orientation,
     state: PreviewState,
     raw: RawDecode,
     sender: Sender<LoadedPreview>,
@@ -67,6 +69,7 @@ impl FramePreview {
         let (sender, receiver) = mpsc::channel();
         Self {
             path: None,
+            orientation: Orientation::Upright,
             state: PreviewState::Loading,
             raw: RawDecode::AwaitingEmbedded,
             sender,
@@ -75,14 +78,16 @@ impl FramePreview {
         }
     }
 
-    /// Starts loading the preview of `path`, unless it is already the one shown.
-    pub fn show(&mut self, path: &Path, egui_ctx: &egui::Context) {
+    /// Starts loading the preview of `path`, unless it is already the one shown. It is
+    /// shown turned upright by `orientation`.
+    pub fn show(&mut self, path: &Path, orientation: Orientation, egui_ctx: &egui::Context) {
         if self.path.as_deref() == Some(path) {
             return;
         }
         self.cancel.cancel();
         self.cancel = CancelToken::new();
         self.path = Some(path.to_owned());
+        self.orientation = orientation;
         self.state = PreviewState::Loading;
         self.raw = RawDecode::AwaitingEmbedded;
         self.spawn_load(path.to_owned(), PreviewSource::EmbeddedJpeg, egui_ctx);
@@ -178,12 +183,13 @@ impl FramePreview {
         let sender = self.sender.clone();
         let cancel = self.cancel.clone();
         let max_edge = max_texture_edge(egui_ctx);
+        let orientation = self.orientation;
         let egui_ctx = egui_ctx.clone();
         rayon::spawn(move || {
             if cancel.is_cancelled() {
                 return;
             }
-            let result = source.load(&path, max_edge);
+            let result = source.load(&path, orientation, max_edge);
             // Another file was shown meanwhile, so nobody needs this one.
             if cancel.is_cancelled() {
                 return;

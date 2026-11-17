@@ -3,6 +3,7 @@
 
 use eframe::egui;
 use egui::{Key, Modifiers};
+use stack_core::Orientation;
 
 use super::StackerApp;
 use crate::selection::Selection;
@@ -28,9 +29,14 @@ impl StackerApp {
     /// Keeps the viewer's result in step with the selected stack. Call once per frame.
     pub(super) fn follow_selected_result(&mut self, egui_ctx: &egui::Context) {
         let selected = self.selected_stack();
-        if let Err(error) = self
-            .results
-            .follow_selection(selected, &self.cache, egui_ctx)
+        let orientation = self
+            .folder
+            .as_ref()
+            .and_then(|folder| folder.selected_stack())
+            .map_or(Orientation::Upright, |(stack, _)| stack.orientation());
+        if let Err(error) =
+            self.results
+                .follow_selection(selected, orientation, &self.cache, egui_ctx)
         {
             self.show_error(&error);
         }

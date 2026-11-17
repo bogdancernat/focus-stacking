@@ -1,12 +1,16 @@
 //! Finds the Exif IFD and the Olympus maker note's `CameraSettings` and `Equipment`
-//! IFDs in an ORF.
+//! IFDs in an ORF, and reads how the camera was held.
 
 use std::io::{Read, Seek};
 
+use crate::raster::Orientation;
 use crate::tiff_tags::{ByteOrder, Ifd, IfdLayout, IfdLocation, TiffError, TiffReader, ValueData};
 
 /// Exif IFD pointer in IFD 0 (Exif 2.32 spec, section 4.6.3).
 const EXIF_IFD_TAG: u16 = 0x8769;
+
+/// `Orientation` in IFD 0 (Exif 2.32 spec, section 4.6.4).
+const ORIENTATION_TAG: u16 = 0x0112;
 
 /// `MakerNote` in the Exif IFD (Exif 2.32 spec, section 4.6.5).
 const MAKER_NOTE_TAG: u16 = 0x927C;
@@ -120,6 +124,28 @@ pub(crate) fn read_equipment<R: Read + Seek>(
         return Ok(None);
     };
     tiff.read_sub_ifd(equipment_entry).map(Some)
+}
+
+/// Reads how the camera was held from `ifd0`'s `Orientation` tag. A missing, damaged
+/// or unknown value reads as upright: the frame then shows as stored, as before.
+pub(crate) fn read_orientation<R: Read + Seek>(
+    tiff: &mut TiffReader<R>,
+    ifd0: &Ifd,
+) -> Orientation {
+    let Some(entry) = ifd0.entry(ORIENTATION_TAG) else {
+        return Orientation::Upright;
+    };
+    let value = match tiff.read_u16s(entry) {
+        Ok(values) => values.first().copied(),
+        Err(error) => {
+            tracing::debug!("Cannot read the orientation: {error}");
+            None
+        }
+    };
+    value.and_then(Orientation::from_exif).unwrap_or_else(|| {
+        tracing::debug!("Unknown orientation {value:?}, showing the frame as stored");
+        Orientation::Upright
+    })
 }
 
 /// Checks the maker-note signature and returns the byte order the header names.

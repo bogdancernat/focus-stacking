@@ -6,7 +6,7 @@ use image::{ImageBuffer, Rgba, imageops};
 use rayon::iter::{IndexedParallelIterator, ParallelIterator};
 use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
-use super::{ImageSize, LinearImage, PixelBufferLengthError, srgb};
+use super::{ImageSize, LinearImage, Orientation, PixelBufferLengthError, srgb};
 
 /// An 8-bit sRGB image stored as interleaved RGBA bytes, for display only.
 ///
@@ -85,6 +85,34 @@ impl PreviewImage {
             size,
             pixels: small.into_raw(),
         }
+    }
+
+    /// Turns or mirrors the image as `orientation` asks, so it shows upright.
+    ///
+    /// An upright image is returned unchanged, without copying. Otherwise the pixels
+    /// move to a new buffer, since a quarter turn moves every pixel to another row;
+    /// an 8-bit preview is a quarter of a linear image's size. Runs on rayon's thread pool.
+    pub fn upright(self, orientation: Orientation) -> Self {
+        if orientation == Orientation::Upright {
+            return self;
+        }
+        let size = orientation.upright_size(self.size);
+        let row_bytes = size.width as usize * Self::CHANNELS;
+        let mut pixels = vec![0; self.pixels.len()];
+        pixels
+            .par_chunks_exact_mut(row_bytes)
+            .enumerate()
+            .for_each(|(y, row)| {
+                let (row_pixels, _) = row.as_chunks_mut::<{ Self::CHANNELS }>();
+                for (x, pixel) in row_pixels.iter_mut().enumerate() {
+                    // Both fit in u32: they index an image whose sides are u32.
+                    let (from_x, from_y) = orientation.stored_pixel(x as u32, y as u32, self.size);
+                    let from = (from_y as usize * self.size.width as usize + from_x as usize)
+                        * Self::CHANNELS;
+                    pixel.copy_from_slice(&self.pixels[from..from + Self::CHANNELS]);
+                }
+            });
+        Self { size, pixels }
     }
 }
 

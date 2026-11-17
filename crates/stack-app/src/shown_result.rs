@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{DepthMap, FrameShares, LinearImage, PreviewImage, ResultCache};
+use stack_core::{DepthMap, FrameShares, LinearImage, Orientation, PreviewImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::max_texture_edge;
@@ -22,12 +22,21 @@ pub struct ResultPreviews {
 }
 
 impl ResultPreviews {
-    /// Makes the previews of `image` and `depth`, at most `max_edge` pixels on a side.
+    /// Makes the previews of `image` and `depth`, at most `max_edge` pixels on a side
+    /// and turned upright by `orientation`, how the camera was held for the stack.
     /// Slow for a full-size result: call it off the UI thread.
-    pub fn of(image: &LinearImage, depth: &DepthMap, max_edge: u32) -> Self {
+    pub fn of(
+        image: &LinearImage,
+        depth: &DepthMap,
+        max_edge: u32,
+        orientation: Orientation,
+    ) -> Self {
+        // Shrunk first, so turning moves fewer pixels.
+        let image_preview = PreviewImage::from_linear(image).into_thumbnail(max_edge);
+        let depth_preview = depth.to_preview().into_thumbnail(max_edge);
         Self {
-            image: PreviewImage::from_linear(image).into_thumbnail(max_edge),
-            depth: depth.to_preview().into_thumbnail(max_edge),
+            image: image_preview.upright(orientation),
+            depth: depth_preview.upright(orientation),
             shares: FrameShares::of(depth),
         }
     }
@@ -65,10 +74,12 @@ pub struct ResultLoad {
 }
 
 impl ResultLoad {
-    /// Starts making the previews of `stored`, the result of the stack at index `stack`.
+    /// Starts making the previews of `stored`, the result of the stack at index `stack`,
+    /// turned upright by `orientation`.
     pub fn start(
         stack: usize,
         stored: StoredResult,
+        orientation: Orientation,
         cache: ResultCache,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
@@ -76,7 +87,7 @@ impl ResultLoad {
         let job = BackgroundJob::spawn("result load", egui_ctx, move |_| {
             let started = Instant::now();
             let previews = stored.read(&cache, |image, depth| {
-                ResultPreviews::of(image, depth, max_edge)
+                ResultPreviews::of(image, depth, max_edge, orientation)
             })?;
             let number = stack + 1;
             tracing::debug!(

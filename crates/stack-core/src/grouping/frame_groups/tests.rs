@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::grouping::capture_info::CaptureInfo;
 use crate::grouping::capture_time::CaptureTime;
+use crate::raster::Orientation;
 
 /// A frame named `name`, taken `second` seconds into the same minute.
 fn frame(name: &str, second: u8, drive_mode: DriveMode) -> Frame {
@@ -28,6 +29,7 @@ fn frame(name: &str, second: u8, drive_mode: DriveMode) -> Frame {
             model: None,
             lens: None,
             focal_length_mm: None,
+            orientation: Orientation::Upright,
         },
     }
 }
