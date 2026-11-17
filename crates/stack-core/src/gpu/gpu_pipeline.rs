@@ -13,7 +13,7 @@ use super::gpu_stacker::GpuStacker;
 use crate::align::{Alignment, Motion, StackAligner, middle_out_order};
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
-use crate::raster::{ImageSize, LinearImage, PreviewImage};
+use crate::raster::{ImageSize, LinearImage};
 use crate::stack::{DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings};
 
 /// Live results are sent at most this often: about twice a second, often enough to
@@ -96,8 +96,9 @@ impl Stacking {
 /// depth map matches that of the CPU reference [`stack_frames`](crate::stack_frames)
 /// up to float rounding.
 ///
-/// When `on_live_result` is given, it receives a downscaled copy of the fusion so far
-/// after a frame, at most every half second, on the calling thread. It is uncropped.
+/// When `on_live_result` is given, it receives a downscaled copy of the fusion so far,
+/// in linear light, after a frame, at most every half second, on the calling thread.
+/// It is uncropped, and the caller renders it for display as it likes.
 ///
 /// # Errors
 ///
@@ -109,7 +110,7 @@ pub fn stack_frames_on_gpu(
     stack: &FocusStack,
     settings: &StackSettings,
     job: &JobContext,
-    on_live_result: Option<&dyn Fn(PreviewImage)>,
+    on_live_result: Option<&dyn Fn(&LinearImage)>,
 ) -> Result<StackOutput, StackError> {
     let started = Instant::now();
     let mut last_live_result: Option<Instant> = None;
@@ -170,7 +171,7 @@ pub fn stack_frames_on_gpu(
             && done < total
         {
             match stacking.stacker.live_result(gpu) {
-                Ok(preview) => send(preview),
+                Ok(linear) => send(&linear),
                 Err(error) => tracing::warn!("cannot show the live result: {error}"),
             }
             last_live_result = Some(Instant::now());

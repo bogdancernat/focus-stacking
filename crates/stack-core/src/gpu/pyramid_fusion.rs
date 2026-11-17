@@ -31,7 +31,7 @@ use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
 use super::pyramid_levels::pyramid_level_sizes;
 use super::pyramid_pass::{Combine, PyramidPass};
-use crate::raster::{ImageSize, LinearImage, PreviewImage};
+use crate::raster::{ImageSize, LinearImage};
 use crate::stack::Smoothing;
 
 /// Fuses frames one at a time into a Laplacian pyramid on the GPU.
@@ -143,12 +143,12 @@ impl PyramidFusion {
     }
 
     /// Rebuilds the image so far down to a level small enough to read back quickly,
-    /// and reads it back as a preview. Blocks until done.
+    /// and reads it back in linear light. Blocks until done.
     ///
     /// # Errors
     ///
     /// Returns [`GpuError`] when the GPU fails while rendering or reading back.
-    pub(crate) fn live_result(&self, gpu: &GpuContext) -> Result<PreviewImage, GpuError> {
+    pub(crate) fn live_result(&self, gpu: &GpuContext) -> Result<LinearImage, GpuError> {
         // The frame pyramid's buffers are free between frames.
         let scratch = self.frame_pyramid.upper_levels();
         self.fused

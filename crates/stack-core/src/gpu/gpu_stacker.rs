@@ -14,7 +14,7 @@ use super::pyramid_fusion::PyramidFusion;
 use super::warp_pass::WarpPass;
 use crate::align::Homography;
 use crate::grouping::Frame;
-use crate::raster::{ImageSize, LinearImage, PreviewImage};
+use crate::raster::{ImageSize, LinearImage};
 use crate::stack::{AccumulateError, StackError, StackOutput, StackSettings};
 
 /// The warp shader and its output, made for the first frame that is warped.
@@ -139,7 +139,7 @@ impl GpuStacker {
     /// # Errors
     ///
     /// Returns [`GpuError`] when the GPU fails, or the preview buffer doesn't fit.
-    pub(crate) fn live_result(&self, gpu: &GpuContext) -> Result<PreviewImage, GpuError> {
+    pub(crate) fn live_result(&self, gpu: &GpuContext) -> Result<LinearImage, GpuError> {
         self.fusion.live_result(gpu)
     }
 

@@ -389,7 +389,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
     The depth map stays as it is.
   - ✔ Check: switching Frame ↔ Result with <kbd>Space</kbd> keeps the same brightness and colors.
     The toggle flips the result too.
-- [ ] **9.6 Camera look for the live result** (S)
+- [x] **9.6 Camera look for the live result** (S)
   - `on_live_result` hands the app a `&LinearImage` instead of a finished preview, so `stack-core` knows nothing
     about looks.
   - The stack run reads the reference frame's target once at the start, and fits each live update against it.

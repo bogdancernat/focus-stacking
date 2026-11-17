@@ -5,11 +5,12 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use stack_core::{
-    Cancelled, GpuContext, JobContext, PreviewImage, Progress, ResultCache, StackError,
-    StackSettings, Stage,
+    Cancelled, GpuContext, JobContext, LinearImage, Progress, ResultCache, StackError,
+    StackSettings, Stage, ToneCurves,
 };
 
 use crate::background_job::BackgroundJob;
+use crate::camera_look;
 use crate::frame_contributions;
 use crate::frame_preview::max_texture_edge;
 use crate::look_previews::LookPreviews;
@@ -72,13 +73,23 @@ impl StackRun {
         let display = ResultDisplay::of(&request.frames);
         let orientation = display.orientation;
         let job = BackgroundJob::spawn("stacking", egui_ctx, move |job: &JobContext| {
-            let send_live_result = |preview: PreviewImage| {
+            // Read once: every live update is matched to the same JPEG.
+            let target = display
+                .reference_frame
+                .as_deref()
+                .and_then(camera_look::read_target);
+            let send_live_result = |linear: &LinearImage| {
+                // Fitted to each update, as its tones change while frames add detail.
+                // Not through `camera_look::fit`, which would log every half second.
+                let curves = target
+                    .as_ref()
+                    .and_then(|target| ToneCurves::fit(linear, target));
+                let previews = LookPreviews::render(linear, curves.as_ref(), max_edge, orientation);
                 // A send error means the run was dropped, so nobody needs the preview.
-                let previews = LookPreviews::single(preview.upright(orientation));
                 let _ = sender.send(PreviewWithThumbnail::new(previews));
                 repaint_ctx.request_repaint();
             };
-            let live = Some(&send_live_result as &dyn Fn(PreviewImage));
+            let live = Some(&send_live_result as &dyn Fn(&LinearImage));
             let included = request.included();
             let output =
                 match stack_core::stack_frames_on_gpu(&gpu, &included, &settings, job, live) {

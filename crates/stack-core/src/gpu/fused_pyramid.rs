@@ -10,7 +10,7 @@ use super::gpu_image::GpuImage;
 use super::gpu_scalar_image::GpuScalarImage;
 use super::pyramid_levels::first_level_within;
 use super::pyramid_pass::{Combine, PyramidPass};
-use crate::raster::{DisplayLook, ImageSize, LinearImage, PreviewImage};
+use crate::raster::{ImageSize, LinearImage};
 
 /// The live result's longer edge stays at most this long: enough to fill the
 /// viewer, while reading it back each time takes milliseconds, not a full frame's 320 MB.
@@ -97,8 +97,8 @@ impl FusedPyramid {
     }
 
     /// Rebuilds the image so far down to a level small enough to read back quickly,
-    /// in `scratch`, a frame pyramid's levels above full size, and reads it back as a
-    /// preview. Blocks until done.
+    /// in `scratch`, a frame pyramid's levels above full size, and reads it back in
+    /// linear light. Blocks until done.
     ///
     /// # Errors
     ///
@@ -109,7 +109,7 @@ impl FusedPyramid {
         pass: &PyramidPass,
         fusion: &FusionPass,
         scratch: &[GpuImage],
-    ) -> Result<PreviewImage, GpuError> {
+    ) -> Result<LinearImage, GpuError> {
         // Level k's scratch buffer sits at k - 1.
         let top = self.levels.len() - 1;
         let mut encoder = gpu
@@ -127,8 +127,7 @@ impl FusedPyramid {
             pass.encode_expand(gpu, &mut encoder, rebuilt_above, target, Combine::Add);
         }
         gpu.queue().submit([encoder.finish()]);
-        let linear = scratch[self.live_level - 1].read_back(gpu)?;
-        Ok(PreviewImage::from_linear(&linear, DisplayLook::Neutral))
+        scratch[self.live_level - 1].read_back(gpu)
     }
 
     /// Collapses the pyramid into the stacked image and copies it back to the CPU.
