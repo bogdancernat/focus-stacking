@@ -1,5 +1,5 @@
 //! The Stack action the inspector offers for the selection: Stack, Restack, or
-//! Stack N Stacks when several are selected.
+//! Stack Selected (N) when several are selected.
 
 use egui_phosphor::regular as icons;
 
@@ -49,17 +49,17 @@ impl StackerApp {
         let skipped = selected - needing;
         let availability = self.gpu_availability();
         if needing == 0 {
-            let label = format!("Restack {selected} Stacks");
+            let label = format!("Restack Selected ({selected})");
             let hint = "Stack the selected stacks again, replacing their results".to_owned();
             return offer(icons::ARROW_CLOCKWISE, label, hint, availability);
         }
         let (label, hint) = match skipped {
             0 => (
-                format!("Stack {needing} Stacks"),
+                format!("Stack Selected ({needing})"),
                 "Stack the selected stacks, one after another".to_owned(),
             ),
             _ => (
-                format!("Stack {needing} Remaining"),
+                format!("Stack Remaining ({needing})"),
                 format!(
                     "Stack the {needing} selected stacks without an up-to-date result, one after \
                     another. The {skipped} up to date are skipped."

@@ -416,7 +416,7 @@ stacks selected in the library:
 No result               [≡ Stack              ⌘↩]
 Result up to date       [⇪ Export…        ⌘E] [↻]
 Result out of date      [↻ Restack        ⌘↩] [⇪]
-3 selected, 2 unstacked [≡ Stack 2 Stacks ⌘↩] [⇪]
+3 selected, 2 unstacked [≡ Stack Selected (2) ⌘↩] [⇪]
 3 selected, all done    [⇪ Export 3 Results…] [↻]
 ```
 
@@ -455,12 +455,12 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - Progress reads "Saving 2 of 5".
   - ✔ Check: stack both test stacks, select both, Export 2 Results… writes 2 TIFFs to `Stacked/`.
 - [x] **10.6 Stack follows the selection** (S)
-  - With two or more stacks selected, the row's Stack reads "Stack N Stacks", or "Stack N Remaining" when some
-    are already up to date and skipped, as its tooltip says; "Restack N Stacks" when all are. They run through
+  - With two or more stacks selected, the row's Stack reads "Stack Selected (N)", or "Stack Remaining (N)" when
+    some are already up to date and skipped, as its tooltip says; "Restack Selected (N)" when all are. They run through
     the existing queue, which no longer asks for a folder or saves files.
   - The library's footer, its Stack All button and <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> go away.
   - `PLAN.md`'s layout table follows.
-  - ✔ Check: Cmd+A, then Stack 2 Stacks stacks both, with "Stack 1 of 2" in the progress line, and writes no
+  - ✔ Check: Cmd+A, then Stack Selected (2) stacks both, with "Stack 1 of 2" in the progress line, and writes no
     files. Export 2 Results… then saves them.
 
 ---
