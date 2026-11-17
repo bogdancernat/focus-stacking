@@ -3,13 +3,14 @@
 use std::collections::BTreeMap;
 
 use eframe::egui;
+use egui::containers::menu;
 use egui::style::{WidgetVisuals, Widgets};
-use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme};
+use egui::{Color32, FontFamily, FontId, Stroke, Style, TextStyle, Theme};
 
 use super::palette::Palette;
 use super::{
-    BODY_SIZE, BUTTON_PADDING, CORNER_RADIUS, HEADING_SIZE, ITEM_SPACING, MONOSPACE_SIZE,
-    SMALL_SIZE,
+    BODY_SIZE, BUTTON_PADDING, CORNER_RADIUS, HEADING_SIZE, ITEM_SPACING, MENU_ITEM_PADDING_X,
+    MONOSPACE_SIZE, SMALL_SIZE,
 };
 use crate::ui::fonts;
 
@@ -47,6 +48,19 @@ fn visuals(theme: Theme) -> egui::Visuals {
     visuals.slider_trailing_fill = true;
     style_widgets(&mut visuals.widgets, palette);
     visuals
+}
+
+/// The style of the app's popup menus: egui's own, with more room beside each item,
+/// and the item under the pointer lit with a wash of the accent.
+pub fn menu_style(style: &mut Style) {
+    menu::menu_style(style);
+    style.spacing.button_padding.x = MENU_ITEM_PADDING_X;
+    let palette = Palette::of(Theme::from_dark_mode(style.visuals.dark_mode));
+    let widgets = &mut style.visuals.widgets;
+    for state in [&mut widgets.hovered, &mut widgets.active] {
+        state.bg_fill = palette.selection_fill;
+        state.weak_bg_fill = palette.selection_fill;
+    }
 }
 
 fn style_widgets(widgets: &mut Widgets, palette: &Palette) {

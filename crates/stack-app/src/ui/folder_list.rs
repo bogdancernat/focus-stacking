@@ -85,7 +85,7 @@ fn folder_entry(
 /// The right-click menu of the folder at `path`. Returns the action picked from it.
 fn context_menu(response: &egui::Response, path: &Path) -> Option<LibraryAction> {
     let mut picked = None;
-    response.context_menu(|ui| {
+    widgets::context_menu(response, |ui| {
         let text = theme::palette(ui.ctx()).text;
         let label = widgets::icon_and_text(icons::FOLDER_MINUS, "Remove from Library", text);
         if ui

@@ -11,7 +11,7 @@ mod egui_style;
 mod light;
 mod palette;
 
-pub use egui_style::apply;
+pub use egui_style::{apply, menu_style};
 pub use palette::{GridLines, Palette, palette};
 
 // Overlays drawn over the photo stay dark in every theme: the photo is what they must
@@ -53,6 +53,9 @@ pub const OVERLAY_ICON_SIZE: f32 = 24.0;
 
 /// Gap between neighbouring widgets.
 const ITEM_SPACING: Vec2 = Vec2::new(8.0, 6.0);
+/// Space between a menu item's highlight and its contents, on the left and right.
+/// egui's menus leave only 2 points, crowding the text against the highlight's end.
+const MENU_ITEM_PADDING_X: f32 = 8.0;
 /// Space between a button's label and its edge.
 const BUTTON_PADDING: Vec2 = Vec2::new(10.0, 5.0);
 /// Rounding of buttons and other controls.

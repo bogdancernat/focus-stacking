@@ -104,7 +104,7 @@ pub fn context_menu(
     result: Option<&StackResult>,
 ) -> Option<LibraryAction> {
     let mut picked = None;
-    response.context_menu(|ui| {
+    widgets::context_menu(response, |ui| {
         let text = theme::palette(ui.ctx()).text;
         let label = widgets::icon_and_text(icons::PENCIL_SIMPLE, "Rename…", text);
         if ui

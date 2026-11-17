@@ -54,8 +54,8 @@ pub struct Palette {
 
     /// The empty part of a frame's contribution bar under a filmstrip thumbnail.
     pub bar_track: Color32,
-    /// Background of the library entry the viewer shows: a wash of [`Self::accent`]
-    /// that lets the glass show through.
+    /// Background of the library entry the viewer shows, and of the menu item under the
+    /// pointer: a wash of [`Self::accent`] that lets the glass show through.
     pub selection_fill: Color32,
     /// Background of the other selected library entries: a fainter wash of
     /// [`Self::accent`], so the entry the viewer shows stands out among them.

@@ -44,7 +44,7 @@ fn subtitle(frame: &Frame) -> String {
 /// from it, if any.
 pub fn context_menu(response: &egui::Response, index: usize) -> Option<LibraryAction> {
     let mut picked = None;
-    response.context_menu(|ui| {
+    widgets::context_menu(response, |ui| {
         if widgets::trash_menu_button(ui) {
             picked = Some(LibraryAction::DeleteSingle(index));
         }

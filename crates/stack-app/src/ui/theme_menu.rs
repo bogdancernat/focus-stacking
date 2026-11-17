@@ -4,10 +4,11 @@
 //! it with the rest of egui's memory, so it is remembered across runs.
 
 use eframe::egui;
-use egui::containers::menu::MenuButton;
+use egui::containers::menu::{MenuButton, MenuConfig};
 use egui::{Button, ThemePreference};
 use egui_phosphor::regular as icons;
 
+use crate::ui::theme;
 use crate::ui::widgets;
 
 /// The menu's choices, in order.
@@ -21,7 +22,9 @@ const CHOICES: [ThemePreference; 3] = [
 pub fn show(ui: &mut egui::Ui) {
     let current = ui.ctx().options(|options| options.theme_preference);
     let button = widgets::toolbar_button(widgets::icon(glyph(current)));
-    let (response, _) = MenuButton::from_button(button).ui(ui, |ui| {
+    let config = MenuConfig::new().style(theme::menu_style);
+    let menu = MenuButton::from_button(button).config(config);
+    let (response, _) = menu.ui(ui, |ui| {
         for choice in CHOICES {
             let item = Button::selectable(
                 choice == current,

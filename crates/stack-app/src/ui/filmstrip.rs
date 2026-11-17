@@ -152,7 +152,7 @@ fn context_menu(
         FrameUse::Excluded => (icons::PLUS_CIRCLE, "Include in Stack"),
     };
     let mut picked = None;
-    response.context_menu(|ui| {
+    widgets::context_menu(response, |ui| {
         let text = theme::palette(ui.ctx()).text;
         let button = Button::new(widgets::icon_and_text(glyph, label, text)).shortcut_text("X");
         if ui.add(button).clicked() {

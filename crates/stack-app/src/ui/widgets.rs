@@ -6,8 +6,8 @@
 use eframe::egui;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Button, Color32, FontFamily, FontId, IntoAtoms, Label, Layout, RichText, TextFormat,
-    Vec2, WidgetText,
+    Align, Button, Color32, FontFamily, FontId, IntoAtoms, Label, Layout, Popup, RichText,
+    TextFormat, Vec2, WidgetText,
 };
 use egui_phosphor::regular as icons;
 
@@ -83,6 +83,13 @@ pub fn primary_button(ui: &egui::Ui, glyph: &str, text: &str) -> Button<'static>
         .fill(palette.accent)
         .corner_radius(theme::ROW_CORNER_RADIUS)
         .min_size(size)
+}
+
+/// Shows `add_contents` as `response`'s right-click menu, in the app's menu style.
+pub fn context_menu(response: &egui::Response, add_contents: impl FnOnce(&mut egui::Ui)) {
+    Popup::context_menu(response)
+        .style(theme::menu_style)
+        .show(add_contents);
 }
 
 /// A toolbar button: its frame shows only under the pointer, and it is as tall as the
