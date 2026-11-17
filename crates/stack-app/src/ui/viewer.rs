@@ -75,8 +75,8 @@ pub fn show(
                     widgets::empty_state(
                         ui,
                         icons::IMAGES,
-                        "Open a folder of .ORF files to begin",
-                        "Press Cmd+O, or use Open Folder in the library",
+                        "Pick a folder of .ORF files to begin",
+                        "Choose one in the library, drop one here, or press Cmd+O to add one",
                     );
                     None
                 }

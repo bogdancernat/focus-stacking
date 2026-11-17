@@ -6,7 +6,7 @@ use stack_core::Frame;
 use crate::display_text::{display_name, format_aperture, format_clock_time, format_exposure};
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
-use crate::ui::library_row::{self, RowSelection};
+use crate::ui::library_row::{self, Leading, RowSelection};
 use crate::ui::two_line_text::TwoLineText;
 use crate::ui::widgets;
 
@@ -24,7 +24,8 @@ pub fn show(
         subtitle: &subtitle,
     };
     let thumbnail = thumbnails.get(&frame.path);
-    library_row::show(ui, selection, thumbnail, &text, |_| {}).response
+    let leading = Leading::Thumbnail(thumbnail);
+    library_row::show(ui, selection, leading, &text, |_| {}).response
 }
 
 /// "09:41 · 1/250 s · f/5.6", leaving out what the file doesn't record.

@@ -17,7 +17,11 @@ pub fn show(ctx: &egui::Context) {
     let window = ctx.content_rect();
     painter.rect_filled(window, 0.0, theme::DROP_OVERLAY);
 
-    let hint = widgets::icon_and_text(icons::FOLDER_OPEN, "Drop a folder to open it", theme::TEXT);
+    let hint = widgets::icon_and_text(
+        icons::FOLDER_PLUS,
+        "Drop folders to add them to the library",
+        theme::TEXT,
+    );
     let galley = painter.layout_job(hint);
     let position = Align2::CENTER_CENTER
         .align_size_within_rect(galley.size(), window)

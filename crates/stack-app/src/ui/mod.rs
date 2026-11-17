@@ -5,6 +5,7 @@
 
 pub mod drop_overlay;
 pub mod filmstrip;
+mod folder_list;
 mod fonts;
 mod frame_thumbnail;
 pub mod glass;
@@ -12,6 +13,7 @@ mod headings;
 mod info_card;
 pub mod inspector;
 pub mod library;
+mod library_empty;
 pub mod library_footer;
 mod library_groups;
 mod library_header;

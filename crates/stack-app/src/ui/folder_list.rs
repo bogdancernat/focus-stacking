@@ -1,0 +1,99 @@
+//! The library's folders, at the top of the library panel, the shown one lit.
+
+use std::path::Path;
+
+use eframe::egui;
+use egui::ScrollArea;
+use egui_phosphor::regular as icons;
+
+use crate::display_text::{display_name, display_path};
+use crate::library_folders::{LibraryFolder, LibraryFolders, Presence};
+use crate::ui::headings;
+use crate::ui::library::LibraryAction;
+use crate::ui::library_row::{self, ICON_ROW_HEIGHT, Leading, ROW_GAP, RowSelection};
+use crate::ui::theme;
+use crate::ui::two_line_text::TwoLineText;
+use crate::ui::widgets;
+
+/// How many folders the list shows before it scrolls, so the stacks under it keep
+/// most of the panel.
+const VISIBLE_FOLDERS: f32 = 5.0;
+
+/// Shows the folders, lighting the one at `shown`. Returns what the user asked for
+/// on one, by click or context menu.
+pub fn show(
+    ui: &mut egui::Ui,
+    folders: &LibraryFolders,
+    shown: Option<&Path>,
+) -> Option<LibraryAction> {
+    headings::group(ui, "Library", folders.len());
+    let max_height = VISIBLE_FOLDERS * (ICON_ROW_HEIGHT + ROW_GAP);
+    ScrollArea::vertical()
+        .id_salt("library_folders")
+        .max_height(max_height)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = ROW_GAP;
+            let mut action = None;
+            for folder in folders.iter() {
+                if let Some(picked) = folder_entry(ui, folder, shown) {
+                    action = Some(picked);
+                }
+            }
+            action
+        })
+        .inner
+}
+
+/// One folder: its name over where it is, or that it can't be found. Hovering it
+/// shows its full path.
+fn folder_entry(
+    ui: &mut egui::Ui,
+    folder: &LibraryFolder,
+    shown: Option<&Path>,
+) -> Option<LibraryAction> {
+    let is_shown = shown == Some(folder.path.as_path());
+    let (selection, glyph, color) = match (is_shown, folder.presence) {
+        (true, _) => (RowSelection::Shown, icons::FOLDER_OPEN, theme::ACCENT),
+        (false, Presence::Found) => (RowSelection::NotSelected, icons::FOLDER, theme::TEXT_WEAK),
+        (false, Presence::Missing) => (
+            RowSelection::NotSelected,
+            icons::FOLDER_DASHED,
+            theme::WARNING,
+        ),
+    };
+    let name = display_name(&folder.path);
+    let subtitle = match folder.presence {
+        Presence::Found => folder.path.parent().map(display_path).unwrap_or_default(),
+        Presence::Missing => "Not found. Is its card or drive connected?".to_owned(),
+    };
+    let text = TwoLineText {
+        title: &name,
+        subtitle: &subtitle,
+    };
+    let entry = library_row::show(ui, selection, Leading::Icon(glyph, color), &text, |_| {});
+    let response = entry
+        .response
+        .on_hover_text(folder.path.display().to_string());
+    let clicked = response
+        .clicked()
+        .then(|| LibraryAction::ShowFolder(folder.path.clone()));
+    context_menu(&response, &folder.path).or(clicked)
+}
+
+/// The right-click menu of the folder at `path`. Returns the action picked from it.
+fn context_menu(response: &egui::Response, path: &Path) -> Option<LibraryAction> {
+    let mut picked = None;
+    response.context_menu(|ui| {
+        let label = widgets::icon_and_text(icons::FOLDER_MINUS, "Remove from Library", theme::TEXT);
+        if ui
+            .button(label)
+            .on_hover_text("Stop showing the folder here. Its files stay where they are.")
+            .clicked()
+        {
+            picked = Some(LibraryAction::RemoveFolder(path.to_owned()));
+            ui.close();
+        }
+    });
+    picked
+}

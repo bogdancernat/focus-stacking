@@ -1,5 +1,5 @@
-//! One clickable library entry: a thumbnail, a title over a subtitle, and badges on
-//! the right, on a highlight that reaches a little into the panel's padding.
+//! One clickable library entry: a thumbnail or an icon, a title over a subtitle, and
+//! badges on the right, on a highlight that reaches a little into the panel's padding.
 
 use eframe::egui;
 use egui::{
@@ -7,6 +7,7 @@ use egui::{
 };
 
 use crate::thumbnails::Thumbnail;
+use crate::ui::fonts;
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::two_line_text::TwoLineText;
@@ -19,8 +20,13 @@ const PADDING_Y: f32 = 5.0;
 /// The contents then line up with the panel's other contents, and the highlight
 /// still leaves them room.
 const BLEED: f32 = 6.0;
-/// Space between the thumbnail and the text.
-const THUMBNAIL_GAP: f32 = 10.0;
+/// Height of an entry with an icon instead of a thumbnail: room for its two lines.
+pub const ICON_ROW_HEIGHT: f32 = 38.0;
+/// Size of an entry's icon: a little bigger than the icons in text, as it stands
+/// beside two lines.
+const ICON_SIZE: f32 = 20.0;
+/// Space between the thumbnail or icon and the text.
+const LEADING_GAP: f32 = 10.0;
 /// Space between the text and the badges.
 const BADGE_GAP: f32 = 6.0;
 /// Space between neighbouring entries, so their highlights don't touch.
@@ -36,13 +42,22 @@ pub enum RowSelection {
     NotSelected,
 }
 
-/// What the user did to an entry, and where its thumbnail went.
+/// What an entry shows at its left end.
+#[derive(Clone, Copy)]
+pub enum Leading<'a> {
+    /// A thumbnail, or its placeholder while it loads.
+    Thumbnail(Option<&'a Thumbnail>),
+    /// A Phosphor icon in a color, for an entry without an image, such as a folder.
+    Icon(&'a str, Color32),
+}
+
+/// What the user did to an entry, and where its thumbnail or icon went.
 pub struct RowResponse {
     /// Clicks on the entry. It also answers right-clicks, so callers can attach a
     /// context menu to it.
     pub response: egui::Response,
-    /// Where the thumbnail is drawn, for marks painted over it.
-    pub thumbnail: Rect,
+    /// Where the thumbnail or icon is drawn, for marks painted over it.
+    pub leading: Rect,
     /// The title's line, for a field to rename the entry in place.
     pub title: Rect,
 }
@@ -52,11 +67,15 @@ pub struct RowResponse {
 pub fn show(
     ui: &mut egui::Ui,
     selection: RowSelection,
-    thumbnail: Option<&Thumbnail>,
+    leading: Leading<'_>,
     text: &TwoLineText<'_>,
     add_badges: impl FnOnce(&mut egui::Ui),
 ) -> RowResponse {
-    let size = Vec2::new(ui.available_width(), THUMBNAIL_SIZE.y + 2.0 * PADDING_Y);
+    let height = match leading {
+        Leading::Thumbnail(_) => THUMBNAIL_SIZE.y + 2.0 * PADDING_Y,
+        Leading::Icon(..) => ICON_ROW_HEIGHT,
+    };
+    let size = Vec2::new(ui.available_width(), height);
     // Not focusable, so ← / → keep stepping through frames after an entry is clicked.
     let (rect, response) = ui.allocate_exact_size(size, Sense::CLICK);
 
@@ -65,10 +84,8 @@ pub fn show(
     ui.painter()
         .rect_filled(highlight, theme::ROW_CORNER_RADIUS, fill);
 
-    let thumbnail_rect = Align2::LEFT_CENTER.align_size_within_rect(THUMBNAIL_SIZE, rect);
-    thumbnail_view::paint(&ui.painter_at(thumbnail_rect), thumbnail, thumbnail_rect);
-
-    let text_left = thumbnail_rect.right() + THUMBNAIL_GAP;
+    let leading_rect = paint_leading(ui, rect, leading);
+    let text_left = leading_rect.right() + LEADING_GAP;
     let badges = badges_rect(ui, rect, text_left, add_badges);
     let text_right = badges.map_or(rect.right(), |badges| badges.left() - BADGE_GAP);
     let text_rect = Rect::from_x_y_ranges(text_left..=text_right, rect.y_range());
@@ -77,8 +94,27 @@ pub fn show(
 
     RowResponse {
         response,
-        thumbnail: thumbnail_rect,
+        leading: leading_rect,
         title,
+    }
+}
+
+/// Paints `leading` at the left end of `row`. Returns where it went.
+fn paint_leading(ui: &egui::Ui, row: Rect, leading: Leading<'_>) -> Rect {
+    match leading {
+        Leading::Thumbnail(thumbnail) => {
+            let slot = Align2::LEFT_CENTER.align_size_within_rect(THUMBNAIL_SIZE, row);
+            thumbnail_view::paint(&ui.painter_at(slot), thumbnail, slot);
+            slot
+        }
+        Leading::Icon(glyph, color) => {
+            let slot_size = Vec2::splat(ICON_SIZE);
+            let slot = Align2::LEFT_CENTER.align_size_within_rect(slot_size, row);
+            let font = FontId::new(ICON_SIZE, fonts::icons());
+            ui.painter()
+                .text(slot.center(), Align2::CENTER_CENTER, glyph, font, color);
+            slot
+        }
     }
 }
 

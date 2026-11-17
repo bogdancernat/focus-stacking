@@ -9,7 +9,7 @@ use crate::display_text::format_clock_time;
 use crate::stack_result::StackResult;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
-use crate::ui::library_row::{self, RowResponse, RowSelection};
+use crate::ui::library_row::{self, Leading, RowResponse, RowSelection};
 use crate::ui::result_badge;
 use crate::ui::stack_rename::StackRename;
 use crate::ui::theme;
@@ -53,7 +53,8 @@ pub fn show(
         title: row.title,
         subtitle: &subtitle,
     };
-    let entry = library_row::show(ui, selection, thumbnail, &text, |ui| {
+    let leading = Leading::Thumbnail(thumbnail);
+    let entry = library_row::show(ui, selection, leading, &text, |ui| {
         if row.activity == StackActivity::Stacking {
             ui.add(Spinner::new().size(SPINNER_SIZE).color(theme::ACCENT))
                 .on_hover_text("Stacking…");
@@ -63,7 +64,7 @@ pub fn show(
         }
     });
     if row.result.is_some() {
-        result_badge::paint(ui.painter(), entry.thumbnail);
+        result_badge::paint(ui.painter(), entry.leading);
     }
     entry
 }

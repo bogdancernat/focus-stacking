@@ -5,6 +5,7 @@ mod deleting;
 mod details;
 mod exporting;
 mod folder;
+mod folder_library;
 mod frames;
 mod messages;
 mod naming;
@@ -18,6 +19,7 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 
 use crate::cache_folder;
 use crate::export::Export;
+use crate::library_folders::LibraryFolders;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
@@ -41,7 +43,9 @@ pub struct StackerApp {
     last_error: Option<String>,
     /// The most recent notice, such as a finished or cancelled stack.
     notice: Option<String>,
-    /// The folder shown in the library, once the user has opened one.
+    /// The folders in the library, remembered between runs.
+    library_folders: LibraryFolders,
+    /// The library folder shown, once the user has picked one.
     folder: Option<OpenedFolder>,
     /// The settings in the inspector, used for the next stack.
     settings: StackSettings,
@@ -93,6 +97,7 @@ impl StackerApp {
             gpu,
             last_error: None,
             notice: None,
+            library_folders: LibraryFolders::default(),
             folder: None,
             settings: StackSettings::default(),
             stack_run: None,
@@ -168,7 +173,7 @@ impl StackerApp {
 
 impl eframe::App for StackerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.open_dropped_folder(ui);
+        self.add_dropped_folders(ui);
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
         self.follow_selected_result(ui.ctx());
@@ -184,7 +189,7 @@ impl eframe::App for StackerApp {
         ui::drop_overlay::show(ui.ctx());
     }
 
-    /// Remembers the open folder and the stacks' names for the next start. eframe
+    /// Remembers the library, the open folder and the stacks' names for the next start. eframe
     /// remembers the window size.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_state(storage);

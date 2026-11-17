@@ -1,21 +1,26 @@
-//! What the app remembers between runs: the open folder and the stacks' names.
+//! What the app remembers between runs: the library's folders, the one shown, and the
+//! stacks' names.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use eframe::egui;
 
 use super::StackerApp;
+use crate::library_folders::LibraryFolders;
 use crate::stack_names::StackNames;
 
 /// Storage key of the folder that was open when the app last closed.
 const LAST_FOLDER_KEY: &str = "last_folder";
 
+/// Storage key of the library's folders.
+const LIBRARY_FOLDERS_KEY: &str = "library_folders";
+
 /// Storage key of the names the user gave stacks.
 const STACK_NAMES_KEY: &str = "stack_names";
 
 impl StackerApp {
-    /// Restores what an earlier run saved in `storage`: the stacks' names, then the
-    /// folder that was open.
+    /// Restores what an earlier run saved in `storage`: the stacks' names and the
+    /// library, then the folder that was shown.
     pub(super) fn restore(
         &mut self,
         storage: Option<&dyn eframe::Storage>,
@@ -27,8 +32,25 @@ impl StackerApp {
         if let Some(text) = storage.get_string(STACK_NAMES_KEY) {
             self.stack_names = StackNames::from_text(&text);
         }
-        let last_folder = storage.get_string(LAST_FOLDER_KEY);
-        if let Some(path) = last_folder.and_then(|path| reopenable(Path::new(&path))) {
+        if let Some(text) = storage.get_string(LIBRARY_FOLDERS_KEY) {
+            self.library_folders = LibraryFolders::from_text(&text);
+        }
+        // Empty when no folder was shown.
+        let last_folder = storage
+            .get_string(LAST_FOLDER_KEY)
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from);
+        // Runs from before the library had only the folder that was open.
+        if let Some(path) = &last_folder
+            && self.library_folders.is_empty()
+        {
+            self.library_folders.add(path.clone());
+        }
+        self.library_folders.look_for_all();
+        // A folder that is gone isn't shown; the library marks it as not found.
+        let reopenable =
+            last_folder.filter(|path| self.library_folders.contains(path) && path.is_dir());
+        if let Some(path) = reopenable {
             self.open_folder(path, egui_ctx);
         }
     }
@@ -36,15 +58,12 @@ impl StackerApp {
     /// Saves what [`Self::restore`] restores.
     pub(super) fn save_state(&self, storage: &mut dyn eframe::Storage) {
         storage.set_string(STACK_NAMES_KEY, self.stack_names.to_text());
-        if let Some(folder) = &self.folder {
-            // A path that isn't valid UTF-8 comes back altered and is then not reopened.
-            storage.set_string(LAST_FOLDER_KEY, folder.path.to_string_lossy().into_owned());
-        }
+        storage.set_string(LIBRARY_FOLDERS_KEY, self.library_folders.to_text());
+        // A path that isn't valid UTF-8 comes back altered and is then not reopened.
+        let shown = self
+            .folder
+            .as_ref()
+            .map(|folder| folder.path.to_string_lossy());
+        storage.set_string(LAST_FOLDER_KEY, shown.unwrap_or_default().into_owned());
     }
-}
-
-/// The folder to show for `path`, as saved by an earlier session: `None` if it is
-/// gone, e.g. on a card that was ejected.
-fn reopenable(path: &Path) -> Option<PathBuf> {
-    path.is_dir().then(|| path.to_owned())
 }

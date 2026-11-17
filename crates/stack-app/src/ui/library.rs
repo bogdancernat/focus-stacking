@@ -1,38 +1,32 @@
-//! Left panel: the opened folder, with its focus stacks and single images.
+//! Left panel: the library's folders, then the focus stacks and single images of the
+//! one shown.
+
+use std::path::PathBuf;
 
 use eframe::egui;
-use egui::{Button, RichText, Vec2};
-use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
+use crate::library_folders::LibraryFolders;
 use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::selected_stacks::StackClick;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
-use crate::ui::fonts;
+use crate::ui::folder_list;
 use crate::ui::glass::Glass;
+use crate::ui::library_empty;
 use crate::ui::library_footer::{self, BatchButton, STACK_ALL_SHORTCUT};
 use crate::ui::library_groups::{self, LibraryMarks};
-use crate::ui::library_header::{self, OPEN_FOLDER_SHORTCUT};
+use crate::ui::library_header::{self, ADD_FOLDER_SHORTCUT};
 use crate::ui::side_grip::Side;
-use crate::ui::theme;
-use crate::ui::widgets;
 
-/// How far down the empty panel its hint starts, as a fraction of the free height:
-/// a little above the middle, where the eye expects it.
-const EMPTY_STATE_TOP: f32 = 0.3;
-/// Size of the empty panel's folder icon: smaller than the viewer's, as the panel is narrow.
-const EMPTY_STATE_ICON_SIZE: f32 = 44.0;
-/// Space between the lines of the hint and its button.
-const EMPTY_STATE_GAP: f32 = 12.0;
-/// Size of the empty panel's Open Folder button.
-const EMPTY_STATE_BUTTON_SIZE: Vec2 = Vec2::new(150.0, 30.0);
 /// Space above the line telling that the folder is being scanned or is empty.
 const HINT_GAP: f32 = 16.0;
 
 /// What the library panel shows.
 pub struct Library<'a> {
-    /// The opened folder, if any.
+    /// The folders in the library.
+    pub folders: &'a LibraryFolders,
+    /// The library folder shown, if any.
     pub folder: Option<&'a OpenedFolder>,
     /// The finished stacks, marked with a check.
     pub results: &'a StackResults,
@@ -46,8 +40,12 @@ pub struct Library<'a> {
 /// Something the user asked for in the library panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LibraryAction {
-    /// Pick a folder and open it.
-    OpenFolder,
+    /// Pick folders, add them to the library, and show the first.
+    AddFolder,
+    /// Show the library folder at this path.
+    ShowFolder(PathBuf),
+    /// Take the folder at this path out of the library. Its files stay.
+    RemoveFolder(PathBuf),
     /// Change the selected stacks as a click on the stack at this index asks. The
     /// shown stack's frames fill the filmstrip and its first frame the viewer.
     SelectStack(usize, StackClick),
@@ -67,30 +65,23 @@ pub enum LibraryAction {
 
 /// Shows the panel. Returns what the user asked for in it, if anything.
 pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Option<LibraryAction> {
-    let open_pressed = ui.input_mut(|input| input.consume_shortcut(&OPEN_FOLDER_SHORTCUT));
+    let add_pressed = ui.input_mut(|input| input.consume_shortcut(&ADD_FOLDER_SHORTCUT));
     // Taken whether or not the button is ready, so it never starts a single stack.
     let stack_all_pressed = ui.input_mut(|input| input.consume_shortcut(&STACK_ALL_SHORTCUT));
     let stack_all_ready = matches!(library.batch, BatchButton::Ready(_));
 
     let panel_action = glass.side_panel(ui, Side::Left, "library", |ui| {
-        let open_clicked = library_header::title_row(ui);
-        let contents = match library.folder {
-            Some(folder) => {
-                // The footer goes first, so the list fills the space left above it.
-                let stack_all = library_footer::show(ui, &library.batch);
-                library_header::folder_card(ui, &folder.path);
-                let picked = folder_contents(ui, folder, library);
-                stack_all.then_some(LibraryAction::StackAll).or(picked)
-            }
-            None => no_folder(ui).then_some(LibraryAction::OpenFolder),
+        let add_clicked = library_header::title_row(ui);
+        let contents = if library.folders.is_empty() {
+            library_empty::show(ui).then_some(LibraryAction::AddFolder)
+        } else {
+            library_contents(ui, library)
         };
-        open_clicked
-            .then_some(LibraryAction::OpenFolder)
-            .or(contents)
+        add_clicked.then_some(LibraryAction::AddFolder).or(contents)
     });
 
-    if open_pressed {
-        Some(LibraryAction::OpenFolder)
+    if add_pressed {
+        Some(LibraryAction::AddFolder)
     } else if stack_all_pressed && stack_all_ready {
         Some(LibraryAction::StackAll)
     } else {
@@ -98,36 +89,23 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
     }
 }
 
-/// An invitation to open a folder, centred in the panel. Returns whether its button
-/// was clicked.
-fn no_folder(ui: &mut egui::Ui) -> bool {
-    ui.add_space(ui.available_height() * EMPTY_STATE_TOP);
-    ui.vertical_centered(|ui| {
-        let icon = RichText::new(icons::FOLDER_SIMPLE_DASHED)
-            .family(fonts::icons())
-            .size(EMPTY_STATE_ICON_SIZE)
-            .color(theme::TEXT_FAINT);
-        ui.label(icon);
-        ui.add_space(EMPTY_STATE_GAP);
-        let title = RichText::new("No folder open")
-            .family(fonts::semibold())
-            .color(theme::TEXT);
-        ui.label(title);
-        ui.label(
-            RichText::new("Open a folder of .ORF files, or drop one here.")
-                .small()
-                .weak(),
-        );
-        ui.add_space(EMPTY_STATE_GAP);
-        let glyph = widgets::icon(icons::FOLDER_OPEN).color(theme::TEXT_ON_ACCENT);
-        let label = RichText::new("Open Folder…").color(theme::TEXT_ON_ACCENT);
-        let button = Button::new((glyph, label))
-            .fill(theme::ACCENT)
-            .corner_radius(theme::ROW_CORNER_RADIUS)
-            .min_size(EMPTY_STATE_BUTTON_SIZE);
-        ui.add(button).clicked()
-    })
-    .inner
+/// The folders, then the shown folder's groups over the Stack All footer.
+/// Returns what the user asked for in them, if anything.
+fn library_contents(ui: &mut egui::Ui, library: &Library<'_>) -> Option<LibraryAction> {
+    // The footer goes first, so the lists fill the space left above it.
+    let stack_all = library.folder.is_some() && library_footer::show(ui, &library.batch);
+    let shown = library.folder.map(|folder| folder.path.as_path());
+    let folder_action = folder_list::show(ui, library.folders, shown);
+    let picked = match library.folder {
+        Some(folder) => folder_contents(ui, folder, library),
+        None => {
+            ui.add_space(HINT_GAP);
+            ui.weak("Select a folder to see its stacks.");
+            None
+        }
+    };
+    let stack_all = stack_all.then_some(LibraryAction::StackAll);
+    stack_all.or(folder_action).or(picked)
 }
 
 /// Shows the folder's groups. Returns what the user asked for in them, if anything.

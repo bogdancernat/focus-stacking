@@ -29,7 +29,7 @@ impl StackerApp {
             return BatchButton::Unavailable("Stacking needs a GPU, and none was found");
         }
         let Some(folder) = &self.folder else {
-            return BatchButton::Unavailable("Open a folder first");
+            return BatchButton::Unavailable("Pick a folder in the library first");
         };
         let stack_count = folder
             .scanned()
