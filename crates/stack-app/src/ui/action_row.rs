@@ -4,13 +4,16 @@
 //! The row is always one button high, so the footer doesn't jump while browsing.
 
 use eframe::egui;
-use egui::{Button, Key, KeyboardShortcut, Modifiers, RichText, Vec2};
+use egui::{Align, Button, Key, KeyboardShortcut, Layout, Modifiers, RichText, Vec2};
 
 use crate::ui::theme;
 use crate::ui::widgets;
 
 /// Space between the wide button and the icon button, in points.
 const GAP: f32 = 6.0;
+
+/// Space around the icon on the icon button, so it is as wide as it is tall.
+const ICON_BUTTON_PADDING: f32 = (theme::PRIMARY_BUTTON_HEIGHT - theme::ICON_SIZE) / 2.0;
 
 /// How much dimmer a shortcut is than the label on the accent button.
 const SHORTCUT_DIMMING: f32 = 0.7;
@@ -65,16 +68,15 @@ pub struct ActionRow {
 /// shortcut.
 pub fn show(ui: &mut egui::Ui, row: &ActionRow) -> Option<RowAction> {
     let pressed = pressed_shortcut(ui, row);
+    // Right to left: the icon button takes its place at the right end first, and the
+    // accent button fills whatever is left, so the icon is never pushed out.
+    let layout = Layout::right_to_left(Align::Center);
     let clicked = ui
-        .horizontal(|ui| {
+        .with_layout(layout, |ui| {
             ui.spacing_mut().item_spacing.x = GAP;
-            let icon_room = match row.other {
-                Some(_) => theme::PRIMARY_BUTTON_HEIGHT + GAP,
-                None => 0.0,
-            };
-            let lead_width = ui.available_width() - icon_room;
-            let lead = lead_button(ui, &row.lead, lead_width);
             let other = row.other.as_ref().and_then(|offer| icon_button(ui, offer));
+            let lead_width = ui.available_width();
+            let lead = lead_button(ui, &row.lead, lead_width);
             lead.or(other)
         })
         .inner;
@@ -98,10 +100,17 @@ fn lead_button(ui: &mut egui::Ui, offer: &Offer, width: f32) -> Option<RowAction
     let dimmed = theme::palette(ui.ctx())
         .text_on_accent
         .gamma_multiply(SHORTCUT_DIMMING);
+    let size = Vec2::new(width, theme::PRIMARY_BUTTON_HEIGHT);
     let button = widgets::primary_button(ui, offer.glyph, &offer.label)
         .shortcut_text(RichText::new(shortcut).color(dimmed))
-        .min_size(Vec2::new(width, theme::PRIMARY_BUTTON_HEIGHT));
-    add_offered(ui, button, offer, &offer.hint)
+        .min_size(size);
+    // An area of its own, left to right, so its icon and label read as on any button
+    // inside the right-to-left row.
+    let layout = Layout::left_to_right(Align::Center);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        add_offered(ui, button, offer, &offer.hint)
+    })
+    .inner
 }
 
 /// The square gray icon button. Its hover names the action and its shortcut.
@@ -111,7 +120,13 @@ fn icon_button(ui: &mut egui::Ui, offer: &Offer) -> Option<RowAction> {
     let button = Button::new(widgets::icon(offer.glyph))
         .min_size(Vec2::splat(theme::PRIMARY_BUTTON_HEIGHT))
         .corner_radius(theme::ROW_CORNER_RADIUS);
-    add_offered(ui, button, offer, &hint)
+    ui.scope(|ui| {
+        // Padding that makes the button exactly square around the icon; the theme's
+        // wider padding would make it wider than it is tall.
+        ui.spacing_mut().button_padding = Vec2::splat(ICON_BUTTON_PADDING);
+        add_offered(ui, button, offer, &hint)
+    })
+    .inner
 }
 
 /// Adds `button` for `offer`, enabled only when the offer is ready, with `hint` on hover.
