@@ -343,6 +343,59 @@ M8 adds a white/silver light theme with a graph-paper canvas behind the image, a
   - ✔ Check: each choice switches the look at once. With System, changing the macOS appearance switches the app.
     A restart keeps the choice.
 
+## M9 — Camera look in the viewer
+
+The decoded RAW and the stacked result look flat and darker than the thumbnails, because the thumbnails are
+the camera's JPEG with its own tone curve and saturation. M9 matches the viewer to that JPEG, **for display only**:
+the exported TIFF stays neutral, exactly as today. A toolbar toggle shows the image as it will be exported.
+
+How the match works: per-channel histogram matching. Take the quantiles of each channel in the camera's
+embedded JPEG (the *target*), and map the same quantiles of the linear image onto them.
+No pixel alignment is needed, so the JPEG's different size, crop, orientation and lens correction don't matter.
+A stack's result is matched against its reference frame's JPEG, the same frame whose Exif the export uses.
+When there is no readable JPEG, the viewer shows the neutral image and the toggle says why.
+
+Memory: the shown frame and the shown result each keep two textures, neutral and camera, so flipping is instant.
+
+- [ ] **9.1 Tone-match math** (S)
+  - A `stack-core` module, pure math and no I/O:
+    - `ToneTarget`: each channel's quantiles in an 8-bit sRGB image, decoded to linear, on a pixel subsample.
+    - `ToneCurves`: one monotonic curve per channel that maps a `LinearImage`'s quantiles onto a target's.
+      `apply` maps one linear RGB pixel.
+  - The quantile count and the subsample stride are named constants.
+  - Unit tests on tiny synthetic images: matching an image to itself is the identity;
+    a half-bright copy maps back up; curves never go down.
+  - ✔ Check: none (no UI change).
+- [ ] **9.2 Look parameter for display conversion** (S)
+  - `PreviewImage::from_linear` takes a `DisplayLook`: `Neutral` (today's conversion) or `Camera(&ToneCurves)`.
+  - All three callers pass `Neutral` for now. `write_tiff` is not touched.
+  - ✔ Check: the app looks exactly as before.
+- [ ] **9.3 Camera look for the shown frame** (S)
+  - The RAW preview load also reads the file's embedded JPEG, fits `ToneCurves` and builds both previews.
+  - `ViewerTexture` holds a neutral layer and an optional camera layer (image and backdrop each).
+    The viewer shows the camera layer when there is one.
+  - A missing or unreadable JPEG logs a warning and leaves only the neutral layer.
+  - The fit time is logged.
+  - ✔ Check: when the JPEG is replaced by the decoded RAW, colors and brightness barely change.
+- [ ] **9.4 Look toggle** (S)
+  - A toolbar button next to the RAW status: "Look", accent-colored while on. When off, it reads "As exported".
+  - <kbd>\\</kbd> flips it, except while a stack is being renamed.
+  - It is on by default, and remembered across runs like the theme.
+  - Its tooltip says the TIFF is exported neutral. When the shown image has no camera layer, the tooltip says why.
+  - The Export button's tooltip also says the TIFF is saved neutral.
+  - ✔ Check: <kbd>\\</kbd> flips a decoded frame instantly. "As exported" matches an exported TIFF opened in Preview.
+- [ ] **9.5 Camera look for the final result** (S)
+  - The result load reads the reference frame's embedded JPEG, fits the result against it, and builds both layers.
+    The depth map stays as it is.
+  - ✔ Check: switching Frame ↔ Result with <kbd>Space</kbd> keeps the same brightness and colors.
+    The toggle flips the result too.
+- [ ] **9.6 Camera look for the live result** (S)
+  - `on_live_result` hands the app a `&LinearImage` instead of a finished preview, so `stack-core` knows nothing
+    about looks.
+  - The stack run reads the reference frame's target once at the start, and fits each live update against it.
+    Live updates are small, so both layers are built.
+  - ✔ Check: the live result while stacking has the camera look, and the toggle flips it.
+
 ---
 
 ## Notes
