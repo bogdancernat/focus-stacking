@@ -7,11 +7,12 @@
 //!
 //! Panels are laid out before the viewer places the image, so the canvas and each
 //! panel's backdrop go into paint slots reserved up front, filled in by [`Glass::paint`].
+//! Glass floating above the panels, such as the toast, keeps its slot on its own layer.
 
 use eframe::egui;
 use egui::epaint::RectShape;
 use egui::layers::ShapeIdx;
-use egui::{Color32, Frame, Margin, Painter, Pos2, Rect, Shape, Stroke, TextureId};
+use egui::{Color32, Frame, Margin, Painter, Pos2, Rect, Shadow, Shape, Stroke, TextureId};
 
 use crate::ui::side_grip::{Side, SideGrip};
 use crate::ui::theme;
@@ -41,8 +42,10 @@ pub struct Glass {
     panes: Vec<Pane>,
 }
 
-/// A floating panel's visible area and the slot for what shows through it.
+/// A piece of glass: its visible area, and the slot for what shows through it.
 struct Pane {
+    /// Paints on the layer the glass is on, which holds `slot`.
+    painter: Painter,
     slot: ShapeIdx,
     rect: Rect,
 }
@@ -107,19 +110,37 @@ impl Glass {
         add_contents: impl FnOnce(&mut egui::Ui) -> R,
     ) -> (R, Rect) {
         let slot = ui.painter().add(Shape::Noop);
-        let frame = Frame::new()
-            .inner_margin(padding)
-            .fill(theme::GLASS_TINT)
-            .stroke(Stroke::new(1.0, theme::GLASS_EDGE))
-            .corner_radius(theme::GLASS_CORNER_RADIUS)
-            .outer_margin(Margin::same(theme::FLOAT_MARGIN));
+        let frame = glass_frame(padding).outer_margin(Margin::same(theme::FLOAT_MARGIN));
         let response = panel
             .frame(frame)
             .show_separator_line(false)
             .show(ui, add_contents);
         let rect = response.response.rect - frame.outer_margin;
-        self.panes.push(Pane { slot, rect });
+        self.add_pane(ui, slot, rect);
         (response.inner, rect)
+    }
+
+    /// Shows `add_contents` on a piece of glass laid out in `ui`, which may be on a
+    /// layer above the panels, such as an [`egui::Area`]. The glass fades with `ui`.
+    pub fn frame<R>(
+        &mut self,
+        ui: &mut egui::Ui,
+        padding: Margin,
+        add_contents: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> R {
+        let slot = ui.painter().add(Shape::Noop);
+        let response = glass_frame(padding).show(ui, add_contents);
+        self.add_pane(ui, slot, response.response.rect);
+        response.inner
+    }
+
+    fn add_pane(&mut self, ui: &egui::Ui, slot: ShapeIdx, rect: Rect) {
+        let painter = ui.painter().clone();
+        self.panes.push(Pane {
+            painter,
+            slot,
+            rect,
+        });
     }
 
     /// Paints the canvas with `image` on it, then each panel's shadow and backdrop.
@@ -130,15 +151,21 @@ impl Glass {
             canvas.push(shape);
         }
         let shadows = self.panes.iter().map(|pane| {
-            let shadow = theme::GLASS_SHADOW.as_shape(pane.rect, theme::GLASS_CORNER_RADIUS);
-            Shape::from(shadow)
+            // The shadow lies on the canvas, so it fades with its glass by hand.
+            let shadow = Shadow {
+                color: theme::GLASS_SHADOW
+                    .color
+                    .gamma_multiply(pane.painter.opacity()),
+                ..theme::GLASS_SHADOW
+            };
+            Shape::from(shadow.as_shape(pane.rect, theme::GLASS_CORNER_RADIUS))
         });
         canvas.extend(shadows);
         self.painter.set(self.canvas, Shape::Vec(canvas));
 
         let backdrop = image.and_then(|image| image.backdrop);
         for pane in &self.panes {
-            self.painter
+            pane.painter
                 .set(pane.slot, backdrop_shape(pane.rect, backdrop));
         }
     }
@@ -147,6 +174,15 @@ impl Glass {
 /// Outer size of a panel whose glass is `visible` points across.
 pub fn outer_size(visible: f32) -> f32 {
     visible + 2.0 * f32::from(theme::FLOAT_MARGIN)
+}
+
+/// A frame that looks like glass, with `padding` around its contents.
+fn glass_frame(padding: Margin) -> Frame {
+    Frame::new()
+        .inner_margin(padding)
+        .fill(theme::GLASS_TINT)
+        .stroke(Stroke::new(1.0, theme::GLASS_EDGE))
+        .corner_radius(theme::GLASS_CORNER_RADIUS)
 }
 
 /// What shows through the glass at `rect`: the image's blurred copy, or the bare canvas.

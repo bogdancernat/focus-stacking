@@ -1,5 +1,6 @@
 //! The viewer's toolbar: zoom buttons, the Frame / Result / Depth view switch,
-//! and whether the shown frame is its quick embedded JPEG or its decoded RAW.
+//! whether the shown frame is its quick embedded JPEG or its decoded RAW, and a bug
+//! icon with the app version and GPU on hover.
 //!
 //! Result and Depth are enabled once the selected stack has them.
 
@@ -11,6 +12,7 @@ use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
 use crate::stack_result::ResultView;
+use crate::ui::about_icon;
 use crate::ui::glass::Glass;
 use crate::ui::segmented::{self, Segment, SegmentState};
 use crate::ui::theme;
@@ -26,8 +28,9 @@ pub enum ZoomPreset {
     ActualPixels,
 }
 
-/// Extra space between the RAW status and the toolbar's right end, on top of the
-/// toolbar's margin: text there needs more room than buttons to clear the rounded corner.
+/// Extra space between the bug icon and the toolbar's right end, on top of the
+/// toolbar's margin: text and bare icons need more room than buttons to clear the
+/// rounded corner.
 const RIGHT_TEXT_PADDING: f32 = 10.0;
 
 /// The view modes, in the order of the view switch's segments.
@@ -50,6 +53,7 @@ pub fn show(
     shown: ViewMode,
     result: Option<ResultView<'_>>,
     raw_decode: Option<&RawDecode>,
+    gpu_name: &str,
 ) -> Option<ToolbarAction> {
     let panel = egui::Panel::top("viewer_toolbar");
     glass.panel(ui, panel, theme::TOOLBAR_MARGIN, |ui| {
@@ -58,12 +62,15 @@ pub fn show(
         let left = Layout::left_to_right(Align::Center);
         let zoom = in_row(ui, row, left, zoom_buttons).map(ToolbarAction::Zoom);
         let picked = view_switch(ui, row, shown, result).map(ToolbarAction::Show);
-        // The RAW status is about the frame, so it hides with the frame.
-        if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
-            let right = Layout::right_to_left(Align::Center);
-            let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
-            in_row(ui, inset, right, |ui| raw_status(ui, raw_decode));
-        }
+        let right = Layout::right_to_left(Align::Center);
+        let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
+        in_row(ui, inset, right, |ui| {
+            about_icon::show(ui, gpu_name);
+            // The RAW status is about the frame, so it hides with the frame.
+            if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
+                raw_status(ui, raw_decode);
+            }
+        });
         zoom.or(picked)
     })
 }

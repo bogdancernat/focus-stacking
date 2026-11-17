@@ -20,7 +20,7 @@ Full plan, milestones and decisions: `PLAN.md`. Read the relevant section before
 - **`BackgroundJob<T>`** (`stack-app/src/background_job.rs`) runs such a function on its own thread.
   - The UI calls `poll()` once per frame and drops the job when it returns `Some`.
   - A `Cancelled` error means the user stopped the job. Show it as information, not as an error.
-- **Errors in the UI** go into `StackerApp::last_error`, which the status bar displays.
+- **Errors in the UI** go into `StackerApp::last_error`, which the toast over the viewer displays.
 
 ## Code style
 

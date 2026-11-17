@@ -12,6 +12,7 @@ mod found_result;
 mod frame_contributions;
 mod frame_preview;
 mod library_folders;
+mod notice;
 mod opened_folder;
 mod preview_source;
 mod scanned_folder;

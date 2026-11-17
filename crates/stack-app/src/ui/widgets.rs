@@ -6,8 +6,8 @@
 use eframe::egui;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Button, Color32, FontFamily, FontId, Label, Layout, RichText, Sense, Stroke, TextFormat,
-    Vec2, WidgetText,
+    Align, Button, Color32, FontFamily, FontId, Label, Layout, RichText, TextFormat, Vec2,
+    WidgetText,
 };
 use egui_phosphor::regular as icons;
 
@@ -20,10 +20,6 @@ const ICON_GAP: f32 = 6.0;
 /// Height of a line with a label and its value: a little taller than the text, so
 /// a list of them breathes.
 const VALUE_ROW_HEIGHT: f32 = 20.0;
-
-/// Height of the divider between groups of a bar's contents: shorter than the bar,
-/// so it separates without boxing anything in.
-const DIVIDER_HEIGHT: f32 = 14.0;
 
 /// A Phosphor icon, such as `egui_phosphor::regular::FOLDER_OPEN`.
 ///
@@ -70,13 +66,6 @@ pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText
             ui.add(Label::new(value).truncate());
         });
     });
-}
-
-/// A short upright line between groups of a bar's contents.
-pub fn bar_divider(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, DIVIDER_HEIGHT), Sense::hover());
-    let stroke = Stroke::new(1.0, theme::HAIRLINE);
-    ui.painter().vline(rect.center().x, rect.y_range(), stroke);
 }
 
 /// The one prominent action of a panel: full width, filled with the accent color.

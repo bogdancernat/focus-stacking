@@ -3,6 +3,7 @@
 //! Panels are added in order: edge panels first, the central viewer last,
 //! because the central panel takes whatever space is left.
 
+mod about_icon;
 pub mod drop_overlay;
 pub mod filmstrip;
 mod folder_list;
@@ -30,9 +31,9 @@ pub mod stack_controls;
 mod stack_rename;
 mod stack_row;
 mod stack_settings;
-pub mod status_bar;
 pub mod theme;
 mod thumbnail_view;
+pub mod toast;
 mod toggle;
 mod two_line_text;
 pub mod viewer;

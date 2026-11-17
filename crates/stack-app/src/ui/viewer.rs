@@ -7,7 +7,7 @@
 //! panels, so a zoomed image can be panned under them.
 
 use eframe::egui;
-use egui::{CursorIcon, Frame, Sense, TextureHandle};
+use egui::{CursorIcon, Frame, Rect, Sense, TextureHandle};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::PreviewState;
@@ -31,6 +31,8 @@ pub struct ViewerResponse {
     pub picked: Option<ViewMode>,
     /// The image to paint on the canvas, if one is shown.
     pub image: Option<PlacedImage>,
+    /// The viewer's area between the panels, toolbar included.
+    pub area: Rect,
 }
 
 /// Where images are drawn, and a zoom preset picked this frame, still to apply.
@@ -40,7 +42,7 @@ struct Canvas<'a> {
 }
 
 /// Shows the viewer in `mode`, falling back to Frame when the selected stack has no
-/// `result`, and placing images by `viewport`.
+/// `result`, and placing images by `viewport`. The toolbar names `gpu_name` on hover.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
@@ -48,14 +50,16 @@ pub fn show(
     mode: ViewMode,
     result: Option<ResultView<'_>>,
     viewport: &mut Viewport,
+    gpu_name: &str,
 ) -> ViewerResponse {
     // No fill: the canvas behind the panels shows through.
     egui::CentralPanel::default()
         .frame(Frame::new())
         .show(ui, |ui| {
+            let area = ui.max_rect();
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             let shown = mode.shown_with(result);
-            let action = viewer_toolbar::show(ui, glass, shown, result, raw_decode);
+            let action = viewer_toolbar::show(ui, glass, shown, result, raw_decode, gpu_name);
             let (picked, preset) = match action {
                 Some(ToolbarAction::Show(mode)) => (Some(mode), None),
                 Some(ToolbarAction::Zoom(preset)) => (None, Some(preset)),
@@ -81,7 +85,11 @@ pub fn show(
                     None
                 }
             };
-            ViewerResponse { picked, image }
+            ViewerResponse {
+                picked,
+                image,
+                area,
+            }
         })
         .inner
 }

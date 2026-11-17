@@ -54,10 +54,8 @@ pub const SLIDER_RAIL: Color32 = WIDGET;
 pub const SLIDER_THUMB: Color32 = Color32::from_gray(235);
 /// Warnings, such as a stack that does not start at shot 1.
 pub const WARNING: Color32 = Color32::from_rgb(232, 168, 56);
-/// Errors in the status bar.
+/// Errors, such as in the toast.
 pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
-/// Background of an error in the status bar: a wash of [`ERROR`].
-pub const ERROR_FILL: Color32 = Color32::from_rgba_unmultiplied_const(232, 92, 80, 36);
 /// Dims the window while a folder is dragged over it.
 pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 /// Dims the thumbnail of a frame left out of stacking. Dark enough to tell at a glance,
@@ -121,8 +119,6 @@ pub const PANEL_PADDING: i8 = 12;
 pub const PANEL_MARGIN: Margin = Margin::same(PANEL_PADDING);
 /// Space inside the viewer toolbar: even on all sides, since its buttons carry their own padding.
 pub const TOOLBAR_MARGIN: Margin = Margin::same(5);
-/// Space inside the status bar, wider at the ends so its text clears the rounded corners.
-pub const STATUS_BAR_MARGIN: Margin = Margin::symmetric(10, 4);
 
 /// Starting width of the library and inspector panels.
 pub const SIDE_PANEL_WIDTH: f32 = 260.0;
@@ -144,8 +140,6 @@ pub const THUMBNAIL_CORNER_RADIUS: CornerRadius = CornerRadius::same(3);
 pub const ROW_CORNER_RADIUS: CornerRadius = CornerRadius::same(6);
 /// Width of the accent outline around the filmstrip frame shown in the viewer.
 pub const SELECTION_STROKE_WIDTH: f32 = 2.0;
-/// Height of the status bar.
-pub const STATUS_BAR_HEIGHT: f32 = 28.0;
 /// Space around each floating panel. The panels sit in a window inset by the same
 /// amount, so neighbours and the window's edges are all two of these apart.
 pub const FLOAT_MARGIN: i8 = 6;

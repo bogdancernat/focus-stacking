@@ -1,5 +1,5 @@
-//! Stacking progress as a thin accent line, with what is happening as text beside or
-//! above it, for the inspector's footer and the status bar.
+//! Stacking progress as a thin accent line, with what is happening as text above it,
+//! for the inspector's footer.
 
 use eframe::egui;
 use egui::{Rect, Sense, Vec2};

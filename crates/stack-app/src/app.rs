@@ -20,6 +20,7 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 use crate::cache_folder;
 use crate::export::Export;
 use crate::library_folders::LibraryFolders;
+use crate::notice::Notice;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
@@ -29,7 +30,7 @@ use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
 use crate::ui::stack_controls::StackAction;
-use crate::ui::status_bar::StatusAction;
+use crate::ui::toast::ToastAction;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
 
@@ -37,12 +38,12 @@ use crate::view_mode::ViewMode;
 pub struct StackerApp {
     /// The GPU that draws the UI, shared with stacking. `None` without a wgpu renderer.
     gpu: Option<GpuContext>,
-    /// The most recent error, shown in the status bar until replaced or a new
+    /// The most recent error, shown in the toast until dismissed, replaced or a new
     /// folder is opened.
     /// Errors are shown, never panicked on: one bad file must not crash the app.
     last_error: Option<String>,
-    /// The most recent notice, such as a finished or cancelled stack.
-    notice: Option<String>,
+    /// The most recent notice, such as a finished or cancelled stack, until it fades.
+    notice: Option<Notice>,
     /// The folders in the library, remembered between runs.
     library_folders: LibraryFolders,
     /// The library folder shown, once the user has picked one.
@@ -125,13 +126,7 @@ impl StackerApp {
     /// Shows the panels as glass and the viewer between them, and handles what the user
     /// did in them. Returns the image the viewer placed on the canvas.
     fn show_panels(&mut self, ui: &mut egui::Ui, glass: &mut Glass) -> Option<PlacedImage> {
-        let status = self.status();
-        if let Some(StatusAction::DismissError) =
-            ui::status_bar::show(ui, glass, self.gpu_name(), &status)
-        {
-            self.last_error = None;
-        }
-        // The side panels run from top to status bar; the filmstrip sits between them.
+        // The side panels run the window's full height; the filmstrip sits between them.
         let library_action = ui::library::show(ui, glass, &self.library());
         let inspector = Inspector {
             stack: self.stack_button(),
@@ -152,11 +147,16 @@ impl StackerApp {
             self.view,
             result,
             &mut viewport,
+            self.gpu_name(),
         );
         self.viewport = viewport;
+        let toast_action = ui::toast::show(ui.ctx(), glass, viewer.area, &self.messages());
 
         if let Some(view) = viewer.picked {
             self.view = view;
+        }
+        if let Some(ToastAction::DismissError) = toast_action {
+            self.last_error = None;
         }
         if let Some(action) = filmstrip_action {
             self.handle_filmstrip_action(action, ui.ctx());
