@@ -2,8 +2,9 @@
 //! its depth map. Clicking one shows it in the viewer.
 
 use eframe::egui;
-use egui::{Align2, FontId, Pos2, Rect, Sense, Spinner, TextureHandle, Vec2};
+use egui::{Align2, FontId, Id, Pos2, Rect, Sense, Spinner, TextureHandle, Vec2};
 use egui_phosphor::regular as icons;
+use stack_core::FocusStack;
 
 use crate::stack_result::ResultView;
 use crate::ui::filmstrip::FilmstripAction;
@@ -42,18 +43,22 @@ pub enum TileScroll {
 
 impl TileScroll {
     /// Scrolls to the tiles when the viewer's mode `shown` has just changed to the
-    /// result or the depth map, as when stacking starts or on <kbd>Space</kbd>.
-    /// Call every frame the filmstrip shows a stack, so it sees each change.
-    pub fn on_switch(ui: &egui::Ui, shown: ViewMode) -> Self {
-        let id = ui.scope_id().with("shown view mode");
+    /// result or the depth map, as when stacking starts or on <kbd>Space</kbd>, or when
+    /// `stack` was just shown in one of them. Call every frame the filmstrip shows a
+    /// stack, so it sees each change.
+    pub fn on_switch(ui: &egui::Ui, stack: &FocusStack, shown: ViewMode) -> Self {
+        let id = ui.scope_id().with("shown stack and view mode");
+        // Known by its first frame, which stays the same when other stacks are deleted.
+        let stack_id = id.with(stack.frames.first().map(|frame| &frame.path));
+        let current = (stack_id, shown);
         let previous = ui.data_mut(|data| {
-            let previous = data.get_temp::<ViewMode>(id);
-            data.insert_temp(id, shown);
+            let previous = data.get_temp::<(Id, ViewMode)>(id);
+            data.insert_temp(id, current);
             previous
         });
         match shown {
             ViewMode::Frame => Self::Keep,
-            ViewMode::Result | ViewMode::Depth if previous == Some(shown) => Self::Keep,
+            ViewMode::Result | ViewMode::Depth if previous == Some(current) => Self::Keep,
             ViewMode::Result | ViewMode::Depth => Self::ToTiles,
         }
     }

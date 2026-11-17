@@ -15,6 +15,7 @@ impl StackerApp {
     /// Picks up the folder's scan, thumbnails and preview, and the results the scan
     /// found in the cache.
     pub(super) fn poll_folder(&mut self, egui_ctx: &egui::Context) {
+        let shown_before = self.selected_stack();
         let Some(folder) = &mut self.folder else {
             return;
         };
@@ -28,6 +29,8 @@ impl StackerApp {
                 self.results.insert(StackResult::from(found));
             }
         }
+        // A finished scan shows the first stack, which may have a result in the cache.
+        self.start_view_if_stack_changed(shown_before);
     }
 
     /// What the library panel shows.
@@ -46,6 +49,7 @@ impl StackerApp {
         action: LibraryAction,
         egui_ctx: &egui::Context,
     ) {
+        let shown_before = self.selected_stack();
         let folder = self.folder.as_mut();
         match (action, folder) {
             (LibraryAction::AddFolder, _) => self.pick_and_add_folders(egui_ctx),
@@ -57,12 +61,14 @@ impl StackerApp {
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
             (LibraryAction::SelectStack(index, click), Some(folder)) => {
                 folder.click_stack(index, click, egui_ctx);
+                self.start_view_if_stack_changed(shown_before);
             }
             (LibraryAction::SelectSingle(index), Some(folder)) => {
                 folder.select_single(index, egui_ctx);
             }
             (LibraryAction::SelectAllStacks, Some(folder)) => {
                 folder.select_all_stacks(egui_ctx);
+                self.start_view_if_stack_changed(shown_before);
             }
             // No folder is open, so there is nothing to select.
             (_, None) => {}

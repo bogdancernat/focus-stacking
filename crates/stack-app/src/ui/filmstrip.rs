@@ -122,7 +122,7 @@ fn frame_strip(
     let max_share = strip
         .contributions
         .map_or(0.0, |contributions| contributions.max_share());
-    let scroll = TileScroll::on_switch(ui, strip.shown);
+    let scroll = TileScroll::on_switch(ui, strip.stack, strip.shown);
     let outlined = match (stepped_to, strip.shown) {
         (Some(frame), _) => Some(frame),
         (None, ViewMode::Frame) => Some(strip.shown_frame),

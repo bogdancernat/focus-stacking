@@ -78,7 +78,12 @@ impl StackerApp {
             paths.len(),
             started.elapsed()
         );
+        let deleted_shown_stack = self.selected_stack() == Some(index);
         self.forget_stack(index, egui_ctx);
+        // The next stack moved into its place, so the shown index alone doesn't change.
+        if deleted_shown_stack {
+            self.start_view_on_shown_stack();
+        }
         self.show_notice(format!(
             "Moved Stack {number} ({} frames) to the Trash",
             paths.len()

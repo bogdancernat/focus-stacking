@@ -8,6 +8,7 @@ use super::StackerApp;
 use crate::result_display::ResultDisplay;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
+use crate::view_mode::ViewMode;
 
 impl StackerApp {
     /// What the viewer's Result mode can show for the selected stack, if anything.
@@ -40,6 +41,23 @@ impl StackerApp {
             .follow_selection(selected, &display, &self.cache, egui_ctx)
         {
             self.show_error(&error);
+        }
+    }
+
+    /// Starts the viewer on the shown stack's result if it has one, else on its frame.
+    /// Call when another stack is shown, so it opens on its result, not its first frame.
+    pub(super) fn start_view_on_shown_stack(&mut self) {
+        self.view = match self.result_view() {
+            Some(_) => ViewMode::Result,
+            None => ViewMode::Frame,
+        };
+    }
+
+    /// Starts the viewer as [`Self::start_view_on_shown_stack`] does, if the shown stack
+    /// is no longer `shown_before`. The same stack keeps the mode the user picked.
+    pub(super) fn start_view_if_stack_changed(&mut self, shown_before: Option<usize>) {
+        if self.selected_stack() != shown_before {
+            self.start_view_on_shown_stack();
         }
     }
 
