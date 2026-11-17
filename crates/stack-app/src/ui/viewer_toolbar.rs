@@ -1,13 +1,11 @@
 //! The viewer's toolbar: zoom buttons, the Frame / Result / Depth view switch,
-//! whether the shown frame is its quick embedded JPEG or its decoded RAW, and a bug
-//! icon with the app version and GPU on hover.
+//! whether the shown frame is its quick embedded JPEG or its decoded RAW, the
+//! appearance menu, and a bug icon with the app version and GPU on hover.
 //!
 //! Result and Depth are enabled once the selected stack has them.
 
 use eframe::egui;
-use egui::{
-    Align, Button, IntoAtoms, Key, Layout, Modifiers, Rect, RichText, Sense, UiBuilder, Vec2,
-};
+use egui::{Align, Key, Layout, Modifiers, Rect, RichText, Sense, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
@@ -16,6 +14,7 @@ use crate::ui::about_icon;
 use crate::ui::glass::Glass;
 use crate::ui::segmented::{self, Segment, SegmentState};
 use crate::ui::theme;
+use crate::ui::theme_menu;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
 
@@ -66,6 +65,7 @@ pub fn show(
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
         in_row(ui, inset, right, |ui| {
             about_icon::show(ui, gpu_name);
+            theme_menu::show(ui);
             // The RAW status is about the frame, so it hides with the frame.
             if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
                 raw_status(ui, raw_decode);
@@ -115,10 +115,13 @@ fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
 
 fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
     let fit = ui
-        .add(toolbar_button((widgets::icon(icons::CORNERS_OUT), "Fit")))
+        .add(widgets::toolbar_button((
+            widgets::icon(icons::CORNERS_OUT),
+            "Fit",
+        )))
         .on_hover_text("Fit the image to the window (F)");
     let actual = ui
-        .add(toolbar_button("100%"))
+        .add(widgets::toolbar_button("100%"))
         .on_hover_text("One image pixel per screen pixel (1)");
     // While a stack is being renamed, F and 1 are typed into its name.
     let typing = ui.ctx().text_edit_focused();
@@ -135,14 +138,6 @@ fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
     } else {
         None
     }
-}
-
-/// A button that shows its frame only under the pointer, as tall as the view switch.
-fn toolbar_button<'a>(contents: impl IntoAtoms<'a>) -> Button<'a> {
-    Button::new(contents)
-        .frame_when_inactive(false)
-        .corner_radius(theme::ROW_CORNER_RADIUS)
-        .min_size(Vec2::new(0.0, segmented::HEIGHT))
 }
 
 /// The Frame / Result / Depth switch, centred in `row`. Returns the mode picked.

@@ -336,7 +336,7 @@ M8 adds a white/silver light theme with a graph-paper canvas behind the image, a
   - Overlays drawn on top of images (thumbnail tags, the excluded-frame dim, the drop overlay) stay dark in both themes, since they sit on the photo.
   - ✔ Check: with macOS in Light mode, every panel, row highlight, button, tooltip and the toast read clearly.
     The graph paper shows around a fitted image and under the glass when no image is shown.
-- [ ] **8.3 Theme switch** (S)
+- [x] **8.3 Theme switch** (S)
   - A System / Light / Dark choice, using egui's `ThemePreference`. System follows the macOS appearance live.
   - Placed next to the bug icon in the viewer toolbar: an icon button that opens a small menu with the three choices.
   - The choice is remembered across runs, like the library.

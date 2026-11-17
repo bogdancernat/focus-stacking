@@ -32,6 +32,7 @@ mod stack_rename;
 mod stack_row;
 mod stack_settings;
 pub mod theme;
+mod theme_menu;
 mod thumbnail_view;
 pub mod toast;
 mod toggle;

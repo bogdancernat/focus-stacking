@@ -1,5 +1,5 @@
 //! What the app remembers between runs: the library's folders, the one shown, and the
-//! stacks' names.
+//! stacks' names. The appearance choice isn't here: eframe saves it with egui's memory.
 
 use std::path::PathBuf;
 

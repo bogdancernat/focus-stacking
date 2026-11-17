@@ -6,12 +6,13 @@
 use eframe::egui;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Button, Color32, FontFamily, FontId, Label, Layout, RichText, TextFormat, Vec2,
-    WidgetText,
+    Align, Button, Color32, FontFamily, FontId, IntoAtoms, Label, Layout, RichText, TextFormat,
+    Vec2, WidgetText,
 };
 use egui_phosphor::regular as icons;
 
 use crate::ui::fonts;
+use crate::ui::segmented;
 use crate::ui::theme;
 
 /// Space between an icon and the text after it, in points.
@@ -82,6 +83,15 @@ pub fn primary_button(ui: &egui::Ui, glyph: &str, text: &str) -> Button<'static>
         .fill(palette.accent)
         .corner_radius(theme::ROW_CORNER_RADIUS)
         .min_size(size)
+}
+
+/// A toolbar button: its frame shows only under the pointer, and it is as tall as the
+/// toolbar's view switch.
+pub fn toolbar_button<'a>(contents: impl IntoAtoms<'a>) -> Button<'a> {
+    Button::new(contents)
+        .frame_when_inactive(false)
+        .corner_radius(theme::ROW_CORNER_RADIUS)
+        .min_size(Vec2::new(0.0, segmented::HEIGHT))
 }
 
 /// A large faint icon over a title and a hint, for panels with nothing to show.

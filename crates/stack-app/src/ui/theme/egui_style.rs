@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use eframe::egui;
 use egui::style::{WidgetVisuals, Widgets};
-use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme, ThemePreference};
+use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme};
 
 use super::palette::Palette;
 use super::{
@@ -13,12 +13,13 @@ use super::{
 };
 use crate::ui::fonts;
 
-/// Installs the fonts and both themes, and follows the macOS appearance.
-/// Call once at startup.
+/// Installs the fonts and both themes. Call once at startup.
+///
+/// Which theme shows is left to the user's choice in the toolbar, which eframe restores
+/// with egui's memory before startup. On a first run it follows the macOS appearance.
 pub fn apply(ctx: &egui::Context) {
     fonts::install(ctx);
 
-    ctx.set_theme(ThemePreference::System);
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |style| {
             style.visuals = visuals(theme);
