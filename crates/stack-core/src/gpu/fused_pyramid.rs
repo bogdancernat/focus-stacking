@@ -10,7 +10,7 @@ use super::gpu_image::GpuImage;
 use super::gpu_scalar_image::GpuScalarImage;
 use super::pyramid_levels::first_level_within;
 use super::pyramid_pass::{Combine, PyramidPass};
-use crate::raster::{ImageSize, LinearImage, PreviewImage};
+use crate::raster::{DisplayLook, ImageSize, LinearImage, PreviewImage};
 
 /// The live result's longer edge stays at most this long: enough to fill the
 /// viewer, while reading it back each time takes milliseconds, not a full frame's 320 MB.
@@ -128,7 +128,7 @@ impl FusedPyramid {
         }
         gpu.queue().submit([encoder.finish()]);
         let linear = scratch[self.live_level - 1].read_back(gpu)?;
-        Ok(PreviewImage::from_linear(&linear))
+        Ok(PreviewImage::from_linear(&linear, DisplayLook::Neutral))
     }
 
     /// Collapses the pyramid into the stacked image and copies it back to the CPU.

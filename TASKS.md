@@ -366,7 +366,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
   - Unit tests on tiny synthetic images: matching an image to itself is the identity;
     a half-bright copy maps back up; curves never go down.
   - ✔ Check: none (no UI change).
-- [ ] **9.2 Look parameter for display conversion** (S)
+- [x] **9.2 Look parameter for display conversion** (S)
   - `PreviewImage::from_linear` takes a `DisplayLook`: `Neutral` (today's conversion) or `Camera(&ToneCurves)`.
   - All three callers pass `Neutral` for now. `write_tiff` is not touched.
   - ✔ Check: the app looks exactly as before.

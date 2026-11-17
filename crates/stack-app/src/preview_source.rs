@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use stack_core::{Orientation, PreviewImage};
+use stack_core::{DisplayLook, Orientation, PreviewImage};
 
 use crate::display_text::display_name;
 
@@ -36,7 +36,7 @@ impl PreviewSource {
                 .context("cannot read the embedded preview")?,
             Self::Raw => {
                 let linear = stack_core::decode_raw(path).context("cannot decode the RAW file")?;
-                PreviewImage::from_linear(&linear)
+                PreviewImage::from_linear(&linear, DisplayLook::Neutral)
             }
         };
         // Shrunk first, so turning moves fewer pixels.

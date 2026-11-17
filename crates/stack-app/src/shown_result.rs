@@ -3,7 +3,9 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{DepthMap, FrameShares, LinearImage, Orientation, PreviewImage, ResultCache};
+use stack_core::{
+    DepthMap, DisplayLook, FrameShares, LinearImage, Orientation, PreviewImage, ResultCache,
+};
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::max_texture_edge;
@@ -32,7 +34,8 @@ impl ResultPreviews {
         orientation: Orientation,
     ) -> Self {
         // Shrunk first, so turning moves fewer pixels.
-        let image_preview = PreviewImage::from_linear(image).into_thumbnail(max_edge);
+        let image_preview =
+            PreviewImage::from_linear(image, DisplayLook::Neutral).into_thumbnail(max_edge);
         let depth_preview = depth.to_preview().into_thumbnail(max_edge);
         Self {
             image: image_preview.upright(orientation),

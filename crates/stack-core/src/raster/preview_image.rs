@@ -6,7 +6,7 @@ use image::{ImageBuffer, Rgba, imageops};
 use rayon::iter::{IndexedParallelIterator, ParallelIterator};
 use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
-use super::{ImageSize, LinearImage, Orientation, PixelBufferLengthError, srgb};
+use super::{DisplayLook, ImageSize, LinearImage, Orientation, PixelBufferLengthError, srgb};
 
 /// An 8-bit sRGB image stored as interleaved RGBA bytes, for display only.
 ///
@@ -39,15 +39,16 @@ impl PreviewImage {
         Ok(Self { size, pixels })
     }
 
-    /// Converts a linear image to 8-bit sRGB for display, clipping values outside `0.0..=1.0`.
+    /// Converts a linear image to 8-bit sRGB for display, rendered with `look` and then
+    /// clipped to `0.0..=1.0`.
     ///
     /// Runs on rayon's thread pool.
-    pub fn from_linear(image: &LinearImage) -> Self {
+    pub fn from_linear(image: &LinearImage, look: DisplayLook<'_>) -> Self {
         let mut pixels = vec![0; image.pixels().len()];
         pixels
             .par_chunks_exact_mut(Self::CHANNELS)
             .zip(image.pixels().par_chunks_exact(LinearImage::CHANNELS))
-            .for_each(|(display, linear)| encode_pixel(linear, display));
+            .for_each(|(display, linear)| encode_pixel(linear, look, display));
         Self {
             size: image.size(),
             pixels,
@@ -116,16 +117,17 @@ impl PreviewImage {
     }
 }
 
-/// Encodes one linear RGBA pixel as 8-bit sRGB RGBA.
-fn encode_pixel(linear: &[f32], display: &mut [u8]) {
-    let [red, green, blue, alpha] = linear else {
+/// Renders one linear RGBA pixel with `look` and encodes it as 8-bit sRGB RGBA.
+fn encode_pixel(linear: &[f32], look: DisplayLook<'_>, display: &mut [u8]) {
+    let &[red, green, blue, alpha] = linear else {
         unreachable!("pixels are chunked by 4 values, got {}", linear.len());
     };
+    let [red, green, blue] = look.apply([red, green, blue]);
     display.copy_from_slice(&[
-        srgb::encode_byte(*red),
-        srgb::encode_byte(*green),
-        srgb::encode_byte(*blue),
-        srgb::alpha_byte(*alpha),
+        srgb::encode_byte(red),
+        srgb::encode_byte(green),
+        srgb::encode_byte(blue),
+        srgb::alpha_byte(alpha),
     ]);
 }
 
