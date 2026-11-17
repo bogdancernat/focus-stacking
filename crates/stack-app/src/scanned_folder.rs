@@ -134,7 +134,6 @@ impl ScannedFolder {
             // A stack's frame list holds only paths and capture info, so cloning it is cheap.
             frames: frames.clone(),
             stacked_frames,
-            export: None,
         })
     }
 

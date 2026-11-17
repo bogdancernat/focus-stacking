@@ -454,10 +454,10 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
     skipped, and the starting notice counts them.
   - Progress reads "Saving 2 of 5".
   - ✔ Check: stack both test stacks, select both, Export 2 Results… writes 2 TIFFs to `Stacked/`.
-- [ ] **10.6 Stack follows the selection** (S)
-  - With two or more stacks selected, the row's Stack reads "Stack N Stacks", counting only the stacks with no
-    result or an out-of-date one; its tooltip names how many are skipped. They run through the existing queue,
-    which no longer asks for a folder or saves files.
+- [x] **10.6 Stack follows the selection** (S)
+  - With two or more stacks selected, the row's Stack reads "Stack N Stacks", or "Stack N Remaining" when some
+    are already up to date and skipped, as its tooltip says; "Restack N Stacks" when all are. They run through
+    the existing queue, which no longer asks for a folder or saves files.
   - The library's footer, its Stack All button and <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> go away.
   - `PLAN.md`'s layout table follows.
   - ✔ Check: Cmd+A, then Stack 2 Stacks stacks both, with "Stack 1 of 2" in the progress line, and writes no

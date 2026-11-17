@@ -1,6 +1,5 @@
 //! What a finished stack run hands back, and keeping its result in the cache.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use stack_core::{CacheKey, ImageSize, ResultCache, StackOutput, StackSettings};
@@ -23,9 +22,6 @@ pub struct Stacked {
     pub stored: StoredResult,
     /// Why the result couldn't be cached, if it couldn't. It is then kept in memory.
     pub cache_error: Option<anyhow::Error>,
-    /// Where the result was saved as a TIFF, or why it couldn't be, if the run was
-    /// asked to save it.
-    pub exported: Option<anyhow::Result<PathBuf>>,
 }
 
 impl Stacked {
@@ -64,7 +60,6 @@ impl Stacked {
             stacked_frames,
             stored,
             cache_error,
-            exported: None,
         }
     }
 }

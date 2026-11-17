@@ -4,10 +4,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CaptureInfo, FocusStack, JobContext, LinearImage, Progress, ResultCache, Stage};
+use stack_core::{CaptureInfo, JobContext, Progress, ResultCache, Stage};
 
 use crate::background_job::BackgroundJob;
-use crate::stack_request::ExportTo;
 use crate::stack_result::StoredResult;
 
 /// One result to save, and where.
@@ -16,6 +15,13 @@ pub struct ExportItem {
     /// The metadata of the stack's reference frame, for the TIFF's Exif.
     pub capture: Option<CaptureInfo>,
     pub to: ExportTarget,
+}
+
+/// A file name in a folder, for one of several results saved together.
+pub struct ExportTo {
+    pub folder: PathBuf,
+    /// The TIFF's name. A number is added if a file of that name exists.
+    pub file_name: String,
 }
 
 /// Where a result is saved.
@@ -73,22 +79,6 @@ fn write_item(item: ExportItem, cache: &ResultCache) -> anyhow::Result<PathBuf> 
         .read(cache, |image, _| {
             stack_core::write_tiff(image, item.capture.as_ref(), &path)
         })?
-        .with_context(|| format!("cannot save {}", path.display()))?;
-    Ok(path)
-}
-
-/// Saves `image` as `to` asks, and returns where. Never replaces a file: a clash
-/// gets a ` (2)` suffix, or the next free number. `stacked` are the frames it was
-/// stacked from; the TIFF takes its reference frame's metadata. Slow: call it off
-/// the UI thread.
-pub fn save_in_folder(
-    image: &LinearImage,
-    stacked: &FocusStack,
-    to: &ExportTo,
-) -> anyhow::Result<PathBuf> {
-    let path = unused_path(&to.folder, &to.file_name);
-    let capture = stacked.reference_frame().map(|frame| &frame.info);
-    stack_core::write_tiff(image, capture, &path)
         .with_context(|| format!("cannot save {}", path.display()))?;
     Ok(path)
 }

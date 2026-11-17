@@ -1,10 +1,8 @@
-//! A batch of stacks, stacked one after another, each saved as a TIFF.
+//! A batch of stacks, stacked one after another.
 
 use std::collections::VecDeque;
 use std::fmt;
-use std::path::PathBuf;
 
-use crate::display_text::display_name;
 use crate::selection::index_after_removal;
 
 /// Where the running stack stands in its batch, such as "Stack 3 of 7".
@@ -25,9 +23,9 @@ impl fmt::Display for QueuePosition {
 /// How one stack of a batch ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunEnd {
-    /// Stacked, and saved if the run was asked to save.
+    /// Stacked.
     Stacked,
-    /// Stacking or saving failed. The batch goes on with the next stack.
+    /// Stacking failed. The batch goes on with the next stack.
     Failed,
     /// The user stopped it. The batch stops too.
     Cancelled,
@@ -35,8 +33,6 @@ pub enum RunEnd {
 
 /// The stacks of a batch still waiting, and how the batch has gone so far.
 pub struct StackQueue {
-    /// Where each result is saved as a TIFF.
-    pub output_folder: PathBuf,
     /// The stacks still to stack, by index into the folder's stacks, in order.
     waiting: VecDeque<usize>,
     total: usize,
@@ -47,10 +43,9 @@ pub struct StackQueue {
 }
 
 impl StackQueue {
-    /// A batch that stacks `stacks`, by index, in order, saving each result in `output_folder`.
-    pub fn new(stacks: Vec<usize>, output_folder: PathBuf) -> Self {
+    /// A batch that stacks `stacks`, by index, in order.
+    pub fn new(stacks: Vec<usize>) -> Self {
         Self {
-            output_folder,
             total: stacks.len(),
             waiting: stacks.into(),
             stacked: 0,
@@ -104,10 +99,9 @@ impl StackQueue {
         self.total = self.total.saturating_sub(1);
     }
 
-    /// One line on how the batch went, such as "Stack All: 6 stacked into Stacked, 1 failed".
+    /// One line on how the batch went, such as "Stacked 6 stacks, 1 failed".
     pub fn summary(&self) -> String {
-        let folder = display_name(&self.output_folder);
-        let mut summary = format!("Stack All: {} stacked into {folder}", self.stacked);
+        let mut summary = format!("Stacked {} stacks", self.stacked);
         if self.failed > 0 {
             summary.push_str(&format!(", {} failed", self.failed));
         }

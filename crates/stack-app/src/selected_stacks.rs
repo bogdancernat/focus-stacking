@@ -15,8 +15,8 @@ pub enum StackClick {
     Range,
 }
 
-/// The stacks selected in the library, by index. Stack All stacks only these when
-/// there are several.
+/// The stacks selected in the library, by index. When there are several, the
+/// inspector's Stack and Export act on all of them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SelectedStacks(BTreeSet<usize>);
 

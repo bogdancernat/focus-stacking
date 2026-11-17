@@ -11,6 +11,7 @@ mod frames;
 mod messages;
 mod naming;
 mod persistence;
+mod stack_offer;
 mod stacking;
 mod viewing;
 
@@ -52,7 +53,7 @@ pub struct StackerApp {
     settings: StackSettings,
     /// The stack being stacked, if any.
     stack_run: Option<StackRun>,
-    /// The stacks Stack All has still to stack, while it runs.
+    /// The selected stacks still to stack, while several are stacked one after another.
     queue: Option<StackQueue>,
     /// The finished stacks of the opened folder.
     results: StackResults,

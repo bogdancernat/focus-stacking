@@ -80,7 +80,7 @@ fn cancel_button(ui: &mut egui::Ui, run: &RunningStack) -> bool {
     let hint = match run.queue {
         Some(_) => {
             "Stop after the frame being stacked, and skip the stacks still waiting. \
-            The TIFFs already saved stay. (Esc)"
+            The stacks already done keep their results. (Esc)"
         }
         None => "Stop after the frame being stacked (Esc)",
     };

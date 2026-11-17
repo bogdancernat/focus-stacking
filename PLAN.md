@@ -206,7 +206,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 |---|---|
 | **Library** (left) | "Open Folder" button. **Stacks**: first-frame thumbnail with a check badge once stacked, frame count, and a warning badge when one applies. **Single images**: preview only. **Unreadable files**. |
 | **Viewer** (centre) | A toolbar with Fit and 100%. Zoom and pan. Shows the picked frame, the result or the depth map; <kbd>Space</kbd> and <kbd>D</kbd> switch between them. The **live result** while stacking. |
-| **Inspector** (right) | Details of the selection (frame count, capture time, exposure, result size), stack settings, output settings, the **Stack / Cancel** button and progress. The button is disabled for single images, with a tooltip explaining why. |
+| **Inspector** (right) | Details of the selection (frame count, capture time, exposure, result size; a summary when several stacks are selected), stack settings, output settings, and at the bottom one **action row** for the selected stacks: a wide accent button for the next step (Stack, Export…, or Restack when the result is out of date) and a square icon button for the other. Stacking never saves files; Export does, for one stack or many. While stacking, progress and Cancel take its place. |
 | **Filmstrip** (bottom) | Thumbnails of the selected stack's frames in shot order, then an accent arrow and the **Result** and **Depth** tiles once the stack has them. Click one to view it; the shown one is highlighted. |
 | **Status bar** | The GPU in use, job progress and the latest error. |
 

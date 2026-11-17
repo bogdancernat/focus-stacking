@@ -17,7 +17,6 @@ mod info_card;
 pub mod inspector;
 pub mod library;
 mod library_empty;
-pub mod library_footer;
 mod library_groups;
 mod library_header;
 mod library_row;

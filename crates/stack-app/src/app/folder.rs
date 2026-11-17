@@ -38,7 +38,6 @@ impl StackerApp {
             results: &self.results,
             stacking: self.stack_run.as_ref().map(|run| run.stack),
             names: &self.stack_names,
-            batch: self.batch_button(),
         }
     }
 
@@ -56,7 +55,6 @@ impl StackerApp {
             (LibraryAction::DeleteSingle(index), _) => self.delete_single(index, egui_ctx),
             (LibraryAction::RenameStack(index, name), _) => self.rename_stack(index, &name),
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
-            (LibraryAction::StackAll, _) => self.start_batch(egui_ctx),
             (LibraryAction::SelectStack(index, click), Some(folder)) => {
                 folder.click_stack(index, click, egui_ctx);
             }

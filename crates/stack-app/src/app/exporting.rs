@@ -7,12 +7,11 @@ use eframe::egui;
 use egui_phosphor::regular as icons;
 
 use super::StackerApp;
-use super::batch::pick_output_folder;
 use crate::display_text::display_name;
 use crate::excluded_frames;
-use crate::export::{Export, ExportItem, ExportTarget};
+use crate::export::{Export, ExportItem, ExportTarget, ExportTo};
 use crate::export_name::export_file_name;
-use crate::stack_request::ExportTo;
+use crate::output_folder;
 use crate::ui::action_row::{Availability, Offer, RowAction};
 
 impl StackerApp {
@@ -114,7 +113,7 @@ impl StackerApp {
     fn items_in_picked_folder(&self, stacks: &[usize]) -> Option<Vec<ExportItem>> {
         let folder = self.folder.as_ref()?;
         let scanned = folder.scanned()?;
-        let output = pick_output_folder(&folder.path)?;
+        let output = output_folder::pick(&folder.path)?;
         let items = stacks.iter().filter_map(|&stack| {
             let frames = scanned.groups.stacks.get(stack)?;
             let to = ExportTo {

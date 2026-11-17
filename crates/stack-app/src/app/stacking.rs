@@ -3,71 +3,24 @@
 use std::time::Duration;
 
 use eframe::egui;
-use egui_phosphor::regular as icons;
 
 use super::StackerApp;
-use crate::display_text::display_name;
-use crate::excluded_frames::MIN_STACKED_FRAMES;
 use crate::selection::Selection;
 use crate::stack_queue::RunEnd;
 use crate::stack_result::StackResult;
 use crate::stack_run::{RunOutcome, StackRun};
 use crate::stacked::Stacked;
-use crate::ui::action_row::{Availability, Offer, RowAction};
 use crate::view_mode::ViewMode;
 
 impl StackerApp {
-    /// The Stack action for the selection: Restack once it has a result.
-    pub(super) fn stack_offer(&self) -> Offer {
-        let (glyph, label, hint) = match self.selected_result() {
-            Some(_) => (
-                icons::ARROW_CLOCKWISE,
-                "Restack",
-                "Stack the selected stack again, replacing its result",
-            ),
-            None => (icons::STACK, "Stack", "Stack the selected stack"),
-        };
-        Offer {
-            action: RowAction::Stack,
-            glyph,
-            label: label.to_owned(),
-            hint: hint.to_owned(),
-            availability: self.stack_availability(),
-        }
-    }
-
-    /// Whether the selection can be stacked now, given the GPU and what is selected.
-    fn stack_availability(&self) -> Availability {
-        if self.gpu.is_none() {
-            return Availability::Unavailable("Stacking needs a GPU, and none was found");
-        }
-        match self.folder.as_ref().and_then(|folder| folder.selection) {
-            Some(Selection::StackFrame { stack, .. }) => self.frames_availability(stack),
-            Some(Selection::Single(_)) => {
-                Availability::Unavailable("Single images can be previewed, but not stacked")
-            }
-            None => Availability::Unavailable("Select a stack in the library first"),
-        }
-    }
-
-    /// Whether the stack at `stack` has enough frames left in to be stacked.
-    fn frames_availability(&self, stack: usize) -> Availability {
-        let included = self
-            .folder
-            .as_ref()
-            .and_then(|folder| folder.scanned()?.stack_request(stack))
-            .map_or(0, |request| request.stacked_frames.len());
-        if included < MIN_STACKED_FRAMES {
-            return Availability::Unavailable(
-                "At least 2 frames must be included. Right-click a frame in the filmstrip \
-                to include it.",
-            );
-        }
-        Availability::Ready
-    }
-
-    /// Starts stacking the selected stack's included frames with the inspector's settings.
+    /// Starts stacking the selected stack's included frames with the inspector's
+    /// settings. With several stacks selected, stacks those that need it one after another.
     pub(super) fn start_stacking(&mut self, egui_ctx: &egui::Context) {
+        if self.several_stacks_selected() {
+            let stacks = self.stacks_to_stack();
+            self.start_batch(stacks, egui_ctx);
+            return;
+        }
         let (Some(gpu), Some(folder)) = (&self.gpu, &self.folder) else {
             return;
         };
@@ -147,7 +100,6 @@ impl StackerApp {
             stacked_frames,
             stored,
             cache_error,
-            exported,
         } = stacked;
         self.results.insert(StackResult {
             stack,
@@ -162,19 +114,7 @@ impl StackerApp {
         if let Some(error) = cache_error {
             self.show_error(&error);
         }
-        match exported {
-            None => {
-                self.show_notice(format!("Stacked into {size} in {took:.1?}"));
-                RunEnd::Stacked
-            }
-            Some(Ok(path)) => {
-                self.show_notice(format!("Saved {} in {took:.1?}", display_name(&path)));
-                RunEnd::Stacked
-            }
-            Some(Err(error)) => {
-                self.show_error(&error);
-                RunEnd::Failed
-            }
-        }
+        self.show_notice(format!("Stacked into {size} in {took:.1?}"));
+        RunEnd::Stacked
     }
 }

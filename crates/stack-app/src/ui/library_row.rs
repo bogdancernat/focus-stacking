@@ -37,7 +37,7 @@ pub const ROW_GAP: f32 = 2.0;
 pub enum RowSelection {
     /// The entry the viewer shows.
     Shown,
-    /// Selected along with the shown entry, e.g. for Stack All.
+    /// Selected along with the shown entry, so actions act on both.
     Selected,
     NotSelected,
 }

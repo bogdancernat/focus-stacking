@@ -16,6 +16,7 @@ mod library_folders;
 mod look_previews;
 mod notice;
 mod opened_folder;
+mod output_folder;
 mod preview_source;
 mod result_freshness;
 mod scanned_folder;

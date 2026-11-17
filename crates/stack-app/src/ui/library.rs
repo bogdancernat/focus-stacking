@@ -14,7 +14,6 @@ use crate::stack_result::StackResults;
 use crate::ui::folder_list;
 use crate::ui::glass::Glass;
 use crate::ui::library_empty;
-use crate::ui::library_footer::{self, BatchButton, STACK_ALL_SHORTCUT};
 use crate::ui::library_groups::{self, LibraryMarks};
 use crate::ui::library_header::{self, ADD_FOLDER_SHORTCUT};
 use crate::ui::side_grip::Side;
@@ -35,7 +34,6 @@ pub struct Library<'a> {
     pub stacking: Option<usize>,
     /// The names the user gave stacks.
     pub names: &'a StackNames,
-    pub batch: BatchButton,
 }
 
 /// Something the user asked for in the library panel.
@@ -60,8 +58,6 @@ pub enum LibraryAction {
     DeleteSingle(usize),
     /// Name the stack at this index; a blank name takes its name away.
     RenameStack(usize, String),
-    /// Stack the selected stacks, or all of them, and save each result as a TIFF.
-    StackAll,
     /// Select every stack in the shown folder.
     SelectAllStacks,
 }
@@ -69,9 +65,6 @@ pub enum LibraryAction {
 /// Shows the panel. Returns what the user asked for in it, if anything.
 pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Option<LibraryAction> {
     let add_pressed = ui.input_mut(|input| input.consume_shortcut(&ADD_FOLDER_SHORTCUT));
-    // Taken whether or not the button is ready, so it never starts a single stack.
-    let stack_all_pressed = ui.input_mut(|input| input.consume_shortcut(&STACK_ALL_SHORTCUT));
-    let stack_all_ready = matches!(library.batch, BatchButton::Ready(_));
     // While a stack is being renamed, Cmd+A selects its name's text instead.
     let typing = ui.ctx().text_edit_focused();
     let select_all_pressed =
@@ -89,8 +82,6 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
 
     if add_pressed {
         Some(LibraryAction::AddFolder)
-    } else if stack_all_pressed && stack_all_ready {
-        Some(LibraryAction::StackAll)
     } else if select_all_pressed {
         Some(LibraryAction::SelectAllStacks)
     } else {
@@ -98,11 +89,9 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
     }
 }
 
-/// The folders, then the shown folder's groups over the Stack All footer.
+/// The folders, then the shown folder's groups.
 /// Returns what the user asked for in them, if anything.
 fn library_contents(ui: &mut egui::Ui, library: &Library<'_>) -> Option<LibraryAction> {
-    // The footer goes first, so the lists fill the space left above it.
-    let stack_all = library.folder.is_some() && library_footer::show(ui, &library.batch);
     let shown = library.folder.map(|folder| folder.path.as_path());
     let folder_action = folder_list::show(ui, library.folders, shown);
     let picked = match library.folder {
@@ -113,8 +102,7 @@ fn library_contents(ui: &mut egui::Ui, library: &Library<'_>) -> Option<LibraryA
             None
         }
     };
-    let stack_all = stack_all.then_some(LibraryAction::StackAll);
-    stack_all.or(folder_action).or(picked)
+    folder_action.or(picked)
 }
 
 /// Shows the folder's groups. Returns what the user asked for in them, if anything.
