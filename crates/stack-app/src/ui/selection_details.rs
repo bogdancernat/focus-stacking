@@ -14,6 +14,8 @@ pub enum Details {
     /// A focus stack, described by its first frame.
     Stack {
         frame_count: usize,
+        /// How many of its frames are left in for stacking.
+        included_count: usize,
         info: CaptureInfo,
         result: ResultState,
     },
@@ -28,10 +30,11 @@ pub enum ResultState {
     NotStacked,
     /// Being stacked right now. The Stack button shows how far it has got.
     Stacking,
-    /// Stacked into an image of `size`, with `settings`.
+    /// Stacked from `stacked_count` frames into an image of `size`, with `settings`.
     Stacked {
         size: ImageSize,
         settings: StackSettings,
+        stacked_count: usize,
     },
 }
 
@@ -41,12 +44,13 @@ pub fn show(ui: &mut egui::Ui, details: &Details) {
     match details {
         Details::Stack {
             frame_count,
+            included_count,
             info,
             result,
         } => {
-            widgets::labeled_value(ui, "Frames", frame_count.to_string());
+            widgets::labeled_value(ui, "Frames", frames_text(*included_count, *frame_count));
             capture_rows(ui, info);
-            result_rows(ui, result);
+            result_rows(ui, result, *frame_count);
         }
         Details::Single { name, info } => {
             widgets::labeled_value(ui, "File", name.as_str());
@@ -80,16 +84,30 @@ fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
     }
 }
 
-/// The result's size, and the settings it was made with, which may differ from the
-/// inspector's current ones.
-fn result_rows(ui: &mut egui::Ui, result: &ResultState) {
+/// "20", or "18 of 20" when some of a stack's `total` frames are left out.
+fn frames_text(count: usize, total: usize) -> String {
+    if count == total {
+        total.to_string()
+    } else {
+        format!("{count} of {total}")
+    }
+}
+
+/// The result's size, and the settings and frames it was made with, which may differ
+/// from the current ones. The stack has `frame_count` frames.
+fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
     match result {
         ResultState::NotStacked => widgets::labeled_value(ui, "Result", weak("Not stacked yet")),
         ResultState::Stacking => widgets::labeled_value(ui, "Result", weak("Stacking…")),
-        ResultState::Stacked { size, settings } => {
+        ResultState::Stacked {
+            size,
+            settings,
+            stacked_count,
+        } => {
             let size = size.to_string();
             let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, theme::ACCENT);
             widgets::labeled_value(ui, "Result", check);
+            widgets::labeled_value(ui, "Stacked", frames_text(*stacked_count, frame_count));
             widgets::labeled_value(ui, "Method", method_text(settings));
             widgets::labeled_value(ui, "Aligned", alignment_text(settings.alignment));
         }

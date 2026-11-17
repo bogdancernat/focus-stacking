@@ -21,6 +21,9 @@ pub struct StackResult {
     pub size: ImageSize,
     /// The settings it was stacked with.
     pub settings: StackSettings,
+    /// The frames it was stacked from, by index into the stack's frames, in shot order.
+    /// The depth map's frame indices count through this list.
+    pub stacked_frames: Vec<usize>,
     /// Where the full-size result is kept.
     pub stored: StoredResult,
 }

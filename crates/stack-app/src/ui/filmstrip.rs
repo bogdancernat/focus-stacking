@@ -1,20 +1,40 @@
 //! Bottom strip: thumbnails of the selected stack's frames, in shot order.
 //!
 //! Clicking a thumbnail, or pressing <kbd>←</kbd> / <kbd>→</kbd>, picks the frame
-//! shown in the viewer.
+//! shown in the viewer. Right-clicking one, or pressing <kbd>X</kbd> for the shown
+//! frame, leaves it out of stacking or puts it back.
 
 use eframe::egui;
-use egui::{Key, Modifiers, Rect, ScrollArea, Sense, Stroke, StrokeKind, Vec2};
+use egui::{Button, Key, Modifiers, Rect, ScrollArea, Stroke, StrokeKind, Vec2};
 use egui_phosphor::regular as icons;
-use stack_core::FocusStack;
+use stack_core::{FocusStack, Frame};
 
 use crate::display_text::display_name;
-use crate::opened_folder::OpenedFolder;
+use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::thumbnails::Thumbnails;
+use crate::ui::frame_thumbnail;
 use crate::ui::glass::{self, Glass};
 use crate::ui::theme;
-use crate::ui::thumbnail_view;
 use crate::ui::widgets;
+
+/// What the filmstrip shows: the selected stack's frames.
+pub struct Strip<'a> {
+    pub stack: &'a FocusStack,
+    /// Index of the frame shown in the viewer.
+    pub shown_frame: usize,
+    /// The stack's frames that are left out of stacking.
+    pub excluded: &'a ExcludedFrames,
+    pub thumbnails: &'a Thumbnails,
+}
+
+/// What the user asked for in the filmstrip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilmstripAction {
+    /// Show the frame at this index in the viewer.
+    Show(usize),
+    /// Leave the frame at this index out of stacking, or put it back.
+    ToggleExcluded(usize),
+}
 
 /// A move through the stack's frames with the arrow keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,23 +53,27 @@ impl Step {
     }
 }
 
-/// Shows the selected stack's frames. Returns the index of a frame the user picked.
-pub fn show(ui: &mut egui::Ui, glass: &mut Glass, folder: Option<&OpenedFolder>) -> Option<usize> {
+/// Shows the selected stack's frames, if a stack is selected.
+/// Returns what the user asked for, by click, context menu or key.
+pub fn show(
+    ui: &mut egui::Ui,
+    glass: &mut Glass,
+    strip: Option<&Strip<'_>>,
+) -> Option<FilmstripAction> {
     let panel =
         egui::Panel::bottom("filmstrip").exact_size(glass::outer_size(theme::FILMSTRIP_HEIGHT));
     glass.panel(ui, panel, theme::PANEL_MARGIN, |ui| {
-        let selected = folder.and_then(|folder| {
-            let (stack, shown_frame) = folder.selected_stack()?;
-            Some((stack, shown_frame, &folder.thumbnails))
-        });
-        let Some((stack, shown_frame, thumbnails)) = selected else {
+        let Some(strip) = strip else {
             no_stack_hint(ui);
             return None;
         };
-        let stepped_to =
-            pressed_step(ui).and_then(|step| step.apply(shown_frame, stack.frames.len()));
-        let clicked = frame_strip(ui, stack, thumbnails, shown_frame, stepped_to);
-        clicked.or(stepped_to)
+        let toggled = ui
+            .input_mut(|input| input.consume_key(Modifiers::NONE, Key::X))
+            .then_some(FilmstripAction::ToggleExcluded(strip.shown_frame));
+        let stepped_to = pressed_step(ui)
+            .and_then(|step| step.apply(strip.shown_frame, strip.stack.frames.len()));
+        let picked = frame_strip(ui, strip, stepped_to);
+        picked.or(stepped_to.map(FilmstripAction::Show)).or(toggled)
     })
 }
 
@@ -65,40 +89,72 @@ fn pressed_step(ui: &egui::Ui) -> Option<Step> {
     })
 }
 
-/// Draws the thumbnails, outlining the one shown in the viewer. Returns a clicked frame's index.
+/// Draws the thumbnails, outlining the one shown in the viewer. Returns what the user
+/// asked for on one, by click or context menu.
 ///
 /// `stepped_to` is a frame just picked with the arrow keys: it is outlined and scrolled into view.
 fn frame_strip(
     ui: &mut egui::Ui,
-    stack: &FocusStack,
-    thumbnails: &Thumbnails,
-    shown_frame: usize,
+    strip: &Strip<'_>,
     stepped_to: Option<usize>,
-) -> Option<usize> {
+) -> Option<FilmstripAction> {
     let height = ui.available_height();
     let size = Vec2::new(height * theme::THUMBNAIL_ASPECT, height);
-    let outlined = stepped_to.unwrap_or(shown_frame);
-    let mut clicked = None;
+    let outlined = stepped_to.unwrap_or(strip.shown_frame);
+    let mut picked = None;
     ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
-            for (index, frame) in stack.frames.iter().enumerate() {
-                let hint = format!("Frame {} · {}", index + 1, display_name(&frame.path));
-                let thumbnail = thumbnails.get(&frame.path);
-                // Not focusable: a focused widget would also move egui's focus on ← / →.
-                let response = thumbnail_view::show(ui, thumbnail, size, Sense::CLICK);
+            for (index, frame) in strip.stack.frames.iter().enumerate() {
+                let frame_use = strip.excluded.frame_use(index);
+                let thumbnail = strip.thumbnails.get(&frame.path);
+                let response = frame_thumbnail::show(ui, thumbnail, size, frame_use);
                 if index == outlined {
                     outline(ui, response.rect);
                 }
                 if stepped_to == Some(index) {
                     response.scroll_to_me(None);
                 }
+                if let Some(action) = context_menu(&response, index, frame_use) {
+                    picked = Some(action);
+                }
+                let hint = frame_hint(index, frame, frame_use);
                 if response.on_hover_text(hint).clicked() {
-                    clicked = Some(index);
+                    picked = Some(FilmstripAction::Show(index));
                 }
             }
         });
     });
-    clicked
+    picked
+}
+
+/// The right-click menu of the frame at `index`: exclude it, or include it again.
+fn context_menu(
+    response: &egui::Response,
+    index: usize,
+    frame_use: FrameUse,
+) -> Option<FilmstripAction> {
+    let (glyph, label) = match frame_use {
+        FrameUse::Included => (icons::PROHIBIT, "Exclude from Stack"),
+        FrameUse::Excluded => (icons::PLUS_CIRCLE, "Include in Stack"),
+    };
+    let mut picked = None;
+    response.context_menu(|ui| {
+        let button =
+            Button::new(widgets::icon_and_text(glyph, label, theme::TEXT)).shortcut_text("X");
+        if ui.add(button).clicked() {
+            picked = Some(FilmstripAction::ToggleExcluded(index));
+            ui.close();
+        }
+    });
+    picked
+}
+
+fn frame_hint(index: usize, frame: &Frame, frame_use: FrameUse) -> String {
+    let name = display_name(&frame.path);
+    match frame_use {
+        FrameUse::Included => format!("Frame {} · {name}", index + 1),
+        FrameUse::Excluded => format!("Frame {} · {name}\nExcluded from the stack", index + 1),
+    }
 }
 
 fn outline(ui: &egui::Ui, rect: Rect) {

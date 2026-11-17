@@ -24,6 +24,7 @@ impl From<FoundResult> for StackResult {
             stack: found.stack,
             size: found.header.size,
             settings: found.header.settings,
+            stacked_frames: found.header.stacked_frames,
             stored: StoredResult::Cached(found.key),
         }
     }

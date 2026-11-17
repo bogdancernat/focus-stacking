@@ -5,6 +5,7 @@ use std::time::Duration;
 use eframe::egui;
 
 use super::StackerApp;
+use crate::excluded_frames::MIN_STACKED_FRAMES;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
 use crate::stack_run::{RunOutcome, StackRun, Stacked};
@@ -24,7 +25,7 @@ impl StackerApp {
             return StackButton::Unavailable("Stacking needs a GPU, and none was found");
         }
         match self.folder.as_ref().and_then(|folder| folder.selection) {
-            Some(Selection::StackFrame { .. }) => StackButton::Ready,
+            Some(Selection::StackFrame { stack, .. }) => self.stack_button_for(stack),
             Some(Selection::Single(_)) => {
                 StackButton::Unavailable("Single images can be previewed, but not stacked")
             }
@@ -32,7 +33,23 @@ impl StackerApp {
         }
     }
 
-    /// Starts stacking the selected stack with the inspector's settings.
+    /// Whether the stack at `stack` has enough frames left in to be stacked.
+    fn stack_button_for(&self, stack: usize) -> StackButton {
+        let included = self
+            .folder
+            .as_ref()
+            .and_then(|folder| folder.scanned()?.stack_request(stack))
+            .map_or(0, |request| request.stacked_frames.len());
+        if included < MIN_STACKED_FRAMES {
+            return StackButton::Unavailable(
+                "At least 2 frames must be included. Right-click a frame in the filmstrip \
+                to include it.",
+            );
+        }
+        StackButton::Ready
+    }
+
+    /// Starts stacking the selected stack's included frames with the inspector's settings.
     pub(super) fn start_stacking(&mut self, egui_ctx: &egui::Context) {
         let (Some(gpu), Some(folder)) = (&self.gpu, &self.folder) else {
             return;
@@ -40,19 +57,14 @@ impl StackerApp {
         let Some(Selection::StackFrame { stack, .. }) = folder.selection else {
             return;
         };
-        let Some((frames, _)) = folder.selected_stack() else {
+        let Some(request) = folder
+            .scanned()
+            .and_then(|scanned| scanned.stack_request(stack))
+        else {
             return;
         };
-        // A stack's frame list holds only paths and capture info, so cloning it is cheap.
         let cache = self.cache.clone();
-        let run = StackRun::start(
-            gpu.clone(),
-            stack,
-            frames.clone(),
-            self.settings,
-            cache,
-            egui_ctx,
-        );
+        let run = StackRun::start(gpu.clone(), request, self.settings, cache, egui_ctx);
         match run {
             Ok(run) => {
                 self.stack_run = Some(run);
@@ -93,7 +105,7 @@ impl StackerApp {
     }
 
     /// The index of the selected stack, if a stack is selected.
-    fn selected_stack(&self) -> Option<usize> {
+    pub(super) fn selected_stack(&self) -> Option<usize> {
         match self.folder.as_ref()?.selection? {
             Selection::StackFrame { stack, .. } => Some(stack),
             Selection::Single(_) => None,
@@ -143,6 +155,7 @@ impl StackerApp {
             previews,
             size,
             settings,
+            stacked_frames,
             stored,
             cache_error,
         } = stacked;
@@ -150,6 +163,7 @@ impl StackerApp {
             stack,
             size,
             settings,
+            stacked_frames,
             stored,
         });
         if self.selected_stack() == Some(stack) {

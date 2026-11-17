@@ -3,16 +3,16 @@
 use eframe::egui;
 use egui::{ScrollArea, Sense};
 use egui_phosphor::regular as icons;
-use stack_core::{FocusStack, Frame, ShotNumber, UnreadableFile};
+use stack_core::{Frame, UnreadableFile};
 
 use crate::display_text::{display_name, error_message};
 use crate::scanned_folder::ScannedFolder;
 use crate::selection::Selection;
-use crate::stack_result::{StackResult, StackResults};
+use crate::stack_result::StackResults;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, RowSelection};
-use crate::ui::result_badge;
+use crate::ui::stack_row;
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
 use crate::ui::widgets;
@@ -28,7 +28,7 @@ pub fn show(
 ) -> Option<LibraryAction> {
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         let groups = &folder.groups;
-        let stack = stacks_section(ui, &groups.stacks, thumbnails, selection, results);
+        let stack = stacks_section(ui, folder, thumbnails, selection, results);
         let single = singles_section(ui, &groups.singles, thumbnails, selection);
         if !folder.unreadable.is_empty() {
             unreadable_section(ui, &folder.unreadable);
@@ -41,11 +41,12 @@ pub fn show(
 /// Shows the stacks. Returns the action the user picked on one, by click or context menu.
 fn stacks_section(
     ui: &mut egui::Ui,
-    stacks: &[FocusStack],
+    folder: &ScannedFolder,
     thumbnails: &Thumbnails,
     selection: Option<Selection>,
     results: &StackResults,
 ) -> Option<LibraryAction> {
+    let stacks = &folder.groups.stacks;
     widgets::section_heading(ui, &format!("Stacks ({})", stacks.len()));
     if stacks.is_empty() {
         ui.weak("No focus-bracketed frames in this folder.");
@@ -58,80 +59,26 @@ fn stacks_section(
             _ => RowSelection::NotSelected,
         };
         let result = results.get(index);
-        let response = stack_row(ui, index + 1, stack, thumbnails, row, result);
+        let included = folder
+            .excluded(index)
+            .map_or(stack.frames.len(), |excluded| {
+                excluded.included_count(stack.frames.len())
+            });
+        let row_contents = stack_row::StackRow {
+            number: index + 1,
+            stack,
+            included,
+            result,
+        };
+        let response = stack_row::show(ui, &row_contents, thumbnails, row);
         if response.clicked() {
             action = Some(LibraryAction::SelectStack(index));
         }
-        if let Some(picked) = stack_context_menu(&response, index, result) {
+        if let Some(picked) = stack_row::context_menu(&response, index, result) {
             action = Some(picked);
         }
     }
     action
-}
-
-/// The right-click menu of the stack at `index`, offering to remove its `result` if it
-/// has one. Returns the action picked from it, if any.
-fn stack_context_menu(
-    response: &egui::Response,
-    index: usize,
-    result: Option<&StackResult>,
-) -> Option<LibraryAction> {
-    let mut picked = None;
-    response.context_menu(|ui| {
-        if result.is_some() {
-            let label = widgets::icon_and_text(icons::ERASER, "Remove Result", theme::TEXT);
-            if ui
-                .button(label)
-                .on_hover_text("Delete the stacked image. The frames stay.")
-                .clicked()
-            {
-                picked = Some(LibraryAction::RemoveResult(index));
-                ui.close();
-            }
-            ui.separator();
-        }
-        let label = widgets::icon_and_text(icons::TRASH, "Move to Trash…", theme::ERROR);
-        if ui.button(label).clicked() {
-            picked = Some(LibraryAction::DeleteStack(index));
-            ui.close();
-        }
-    });
-    picked
-}
-
-/// One stack: its first frame's thumbnail, marked once the stack has a `result`, and its title.
-fn stack_row(
-    ui: &mut egui::Ui,
-    number: usize,
-    stack: &FocusStack,
-    thumbnails: &Thumbnails,
-    selection: RowSelection,
-    result: Option<&StackResult>,
-) -> egui::Response {
-    let first_frame = stack.frames.first();
-    let thumbnail = first_frame.and_then(|frame| thumbnails.get(&frame.path));
-    library_row::show(ui, selection, |ui| {
-        let size = theme::LIBRARY_THUMBNAIL_SIZE;
-        let slot = thumbnail_view::show(ui, thumbnail, size, Sense::hover()).rect;
-        if result.is_some() {
-            result_badge::paint(ui.painter(), slot);
-        }
-        let title = format!("Stack {number} · {} frames", stack.frames.len());
-        ui.label(widgets::icon_and_text(icons::STACK, &title, theme::TEXT));
-        if let Some(first_shot) = stack.first_shot().filter(|shot| shot.0 > 1) {
-            missing_start_badge(ui, first_shot);
-        }
-    })
-}
-
-/// A warning icon for a stack whose first frames are missing, e.g. deleted on the camera.
-fn missing_start_badge(ui: &mut egui::Ui, first_shot: ShotNumber) {
-    let hint = format!(
-        "Starts at shot {}: earlier frames of this sequence are missing.",
-        first_shot.0
-    );
-    ui.label(widgets::icon(icons::WARNING).color(theme::WARNING))
-        .on_hover_text(hint);
 }
 
 /// Shows the single images. Returns the index of one the user clicked.

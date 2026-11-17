@@ -278,12 +278,13 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - If `tiff` can't write an EXIF sub-IFD, write the IFD0 tags only (DateTime, Make, Model, Software) and say so in the task's commit.
   - ✔ Check: in Preview's inspector or Lightroom, the exported TIFF shows the capture date, camera, lens and exposure.
     Lightroom sorts it next to its source frames.
-- [ ] **7.6 Exclude frames** (M)
+- [x] **7.6 Exclude frames** (M)
   - Right-click a filmstrip frame for "Exclude from Stack" / "Include in Stack". <kbd>X</kbd> toggles the frame being viewed.
   - Excluded frames are dimmed and get a crossed-out icon. The inspector shows e.g. "18 of 20 frames".
   - Stacking uses only the included frames. The reference frame is the middle included frame.
     At least 2 frames must stay included, or the Stack button is disabled, with a tooltip explaining why.
-  - Exclusions last while the folder is open.
+  - Exclusions last while the folder is open. A cached result also records the frames it was made from,
+    so reopening the folder restores that result's exclusions.
   - ✔ Check: exclude the first 5 frames of A and restack. The near part of the subject goes soft, and the log says 15 frames.
 - [ ] **7.7 Frame contribution hint** (M)
   - After stacking, count the share of the depth map each frame wins.

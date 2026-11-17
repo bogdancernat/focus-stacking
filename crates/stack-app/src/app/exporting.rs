@@ -4,6 +4,7 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::display_text::display_name;
+use crate::excluded_frames;
 use crate::export::{Export, default_file_name};
 use crate::ui::inspector::ExportButton;
 
@@ -37,8 +38,10 @@ impl StackerApp {
             return;
         };
         let stored = result.stored.clone();
+        // The metadata comes from the reference frame of the frames that were stacked.
+        let stacked = excluded_frames::subset(frames, &result.stacked_frames);
         // Capture info is a few short strings, so cloning it for the export thread is cheap.
-        let capture = frames.reference_frame().map(|frame| frame.info.clone());
+        let capture = stacked.reference_frame().map(|frame| frame.info.clone());
         match Export::start(stored, self.cache.clone(), capture, path, egui_ctx) {
             Ok(export) => {
                 self.show_notice(format!("Saving {}…", display_name(&export.path)));

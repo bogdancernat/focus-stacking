@@ -32,15 +32,27 @@ pub struct CachedResult {
     pub settings: StackSettings,
 }
 
-/// Writes `output`, stacked with `settings`, in the cache's file layout.
+/// Writes `output`, stacked from the stack's `stacked_frames` with `settings`, in the
+/// cache's file layout.
 pub(super) fn write_result(
     writer: &mut impl Write,
     output: &StackOutput,
     settings: &StackSettings,
+    stacked_frames: &[usize],
 ) -> io::Result<()> {
+    // The depth map's indices count through the stacked frames, so a list of another
+    // length would read back as a different stack.
+    if stacked_frames.len() != output.depth.frame_count() {
+        let message = format!(
+            "{} stacked frames listed for a depth map of {}",
+            stacked_frames.len(),
+            output.depth.frame_count()
+        );
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
+    }
     let header = ResultHeader {
         size: output.image.size(),
-        frame_count: output.depth.frame_count(),
+        stacked_frames: stacked_frames.to_vec(),
         settings: *settings,
     };
     header.write_to(writer)?;
@@ -49,14 +61,14 @@ pub(super) fn write_result(
 }
 
 /// Reads the pixel data that follows `header`.
-pub(super) fn read_body(reader: &mut impl Read, header: ResultHeader) -> io::Result<CachedResult> {
+pub(super) fn read_body(reader: &mut impl Read, header: &ResultHeader) -> io::Result<CachedResult> {
     let mut image = LinearImage::zeroed(header.size);
     read_color(reader, &mut image)?;
     let mut sharpest = vec![0_u16; header.size.pixel_count()];
     reader.read_exact(bytemuck::cast_slice_mut(&mut sharpest))?;
     Ok(CachedResult {
         image,
-        depth: DepthMap::new(header.size, header.frame_count, sharpest),
+        depth: DepthMap::new(header.size, header.stacked_frames.len(), sharpest),
         settings: header.settings,
     })
 }
@@ -121,15 +133,16 @@ mod tests {
         };
 
         let mut file = Vec::new();
-        write_result(&mut file, &output, &settings).expect("writing to memory");
+        write_result(&mut file, &output, &settings, &[0, 4, 7]).expect("writing to memory");
         let mut reader = Cursor::new(file);
-        let header = ResultHeader::read_from(&mut reader).expect("a valid header");
-        let read = read_body(&mut reader, header).expect("a complete body");
+        let (header, header_len) = ResultHeader::read_from(&mut reader).expect("a valid header");
+        let read = read_body(&mut reader, &header).expect("a complete body");
 
         assert_eq!(read.image.pixels(), pixels.as_slice());
         assert_eq!(read.depth.sharpest_frames(), [2, 0]);
         assert_eq!(read.depth.frame_count(), 3);
         assert_eq!(read.settings, settings);
-        assert_eq!(reader.position(), ResultHeader::LEN + header.data_len());
+        assert_eq!(header.stacked_frames, [0, 4, 7]);
+        assert_eq!(reader.position(), header_len + header.data_len());
     }
 }

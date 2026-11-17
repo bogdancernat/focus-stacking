@@ -135,6 +135,22 @@ impl OpenedFolder {
         )
     }
 
+    /// The folder's grouped files, once the scan has finished.
+    pub fn scanned(&self) -> Option<&ScannedFolder> {
+        match &self.contents {
+            FolderContents::Scanned(scanned) => Some(scanned),
+            FolderContents::Scanning(_) => None,
+        }
+    }
+
+    /// The folder's grouped files, for changing, once the scan has finished.
+    pub fn scanned_mut(&mut self) -> Option<&mut ScannedFolder> {
+        match &mut self.contents {
+            FolderContents::Scanned(scanned) => Some(scanned),
+            FolderContents::Scanning(_) => None,
+        }
+    }
+
     /// Forgets the stack at `index`, e.g. after its files were moved to the Trash.
     ///
     /// If it was selected, the stack that takes its place in the list is selected instead.
@@ -145,7 +161,7 @@ impl OpenedFolder {
         if index >= scanned.groups.stacks.len() {
             return;
         }
-        scanned.groups.stacks.remove(index);
+        scanned.remove_stack(index);
         let remaining = scanned.groups.stacks.len();
 
         let Some(selection) = self.selection else {

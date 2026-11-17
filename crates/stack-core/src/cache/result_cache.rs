@@ -44,17 +44,20 @@ impl ResultCache {
         &self.folder
     }
 
-    /// Stores `output`, stacked with `settings`, under `key`, replacing any earlier
-    /// result. Then deletes the least recently used results that no longer fit.
+    /// Stores `output` under `key`, replacing any earlier result. It was stacked from
+    /// `stacked_frames`, by index into the stack's frames, with `settings`. Then deletes
+    /// the least recently used results that no longer fit.
     ///
     /// # Errors
     ///
-    /// Returns an error if the folder can't be created or the file can't be written.
+    /// Returns an error if the folder can't be created or the file can't be written,
+    /// or if `stacked_frames` doesn't list one frame per frame of the depth map.
     pub fn store(
         &self,
         key: CacheKey,
         output: &StackOutput,
         settings: &StackSettings,
+        stacked_frames: &[usize],
     ) -> Result<(), CacheError> {
         let started = Instant::now();
         fs::create_dir_all(&self.folder).map_err(|source| CacheError::CreateFolder {
@@ -63,8 +66,8 @@ impl ResultCache {
         })?;
         let path = self.path_of(key);
         let partial = path.with_extension(PARTIAL_EXTENSION);
-        let written =
-            write_file(&partial, output, settings).and_then(|()| fs::rename(&partial, &path));
+        let written = write_file(&partial, output, settings, stacked_frames)
+            .and_then(|()| fs::rename(&partial, &path));
         if let Err(error) = written {
             // Best effort: the partial file is useless, and a leftover only wastes space.
             let _ = fs::remove_file(&partial);
@@ -115,7 +118,7 @@ impl ResultCache {
             tracing::debug!("Cannot mark the cached result {key} as used: {error}");
         }
         let (header, mut reader) = read_header(file)?;
-        let result = cached_result::read_body(&mut reader, header).map_err(CacheError::Read)?;
+        let result = cached_result::read_body(&mut reader, &header).map_err(CacheError::Read)?;
         tracing::debug!("Read the cached result {key} in {:.0?}", started.elapsed());
         Ok(result)
     }
@@ -141,9 +144,14 @@ impl ResultCache {
     }
 }
 
-fn write_file(path: &Path, output: &StackOutput, settings: &StackSettings) -> io::Result<()> {
+fn write_file(
+    path: &Path,
+    output: &StackOutput,
+    settings: &StackSettings,
+    stacked_frames: &[usize],
+) -> io::Result<()> {
     let mut writer = BufWriter::new(File::create(path)?);
-    cached_result::write_result(&mut writer, output, settings)?;
+    cached_result::write_result(&mut writer, output, settings, stacked_frames)?;
     writer.flush()
 }
 
@@ -152,9 +160,9 @@ fn write_file(path: &Path, output: &StackOutput, settings: &StackSettings) -> io
 fn read_header(file: File) -> Result<(ResultHeader, BufReader<File>), CacheError> {
     let actual = file.metadata().map_err(CacheError::Read)?.len();
     let mut reader = BufReader::new(file);
-    let header = ResultHeader::read_from(&mut reader)?;
+    let (header, header_len) = ResultHeader::read_from(&mut reader)?;
     // Checked before reading on, so a damaged header can't ask for a huge allocation.
-    let expected = ResultHeader::LEN + header.data_len();
+    let expected = header_len + header.data_len();
     if actual != expected {
         return Err(CacheError::WrongLength { expected, actual });
     }

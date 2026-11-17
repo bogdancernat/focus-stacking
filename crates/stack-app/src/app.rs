@@ -4,6 +4,7 @@ mod deleting;
 mod details;
 mod exporting;
 mod folder;
+mod frames;
 mod messages;
 mod stacking;
 mod viewing;
@@ -138,7 +139,8 @@ impl StackerApp {
             details: self.selection_details(),
         };
         let inspector_action = ui::inspector::show(ui, glass, &mut self.settings, &inspector);
-        let picked_frame = ui::filmstrip::show(ui, glass, self.folder.as_ref());
+        let strip = self.filmstrip();
+        let filmstrip_action = ui::filmstrip::show(ui, glass, strip.as_ref());
         // A copy, because the result view borrows the whole app.
         let mut viewport = self.viewport;
         let result = self.result_view();
@@ -155,10 +157,8 @@ impl StackerApp {
         if let Some(view) = viewer.picked {
             self.view = view;
         }
-        if let (Some(frame), Some(folder)) = (picked_frame, &mut self.folder) {
-            folder.select_frame(frame, ui.ctx());
-            // Picking a frame means looking at frames.
-            self.view = ViewMode::Frame;
+        if let Some(action) = filmstrip_action {
+            self.handle_filmstrip_action(action, ui.ctx());
         }
         if let Some(action) = library_action {
             self.handle_library_action(action, ui.ctx());

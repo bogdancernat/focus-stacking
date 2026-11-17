@@ -58,6 +58,9 @@ pub const WARNING: Color32 = Color32::from_rgb(232, 168, 56);
 pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
 /// Dims the window while a folder is dragged over it.
 pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
+/// Dims the thumbnail of a frame left out of stacking. Dark enough to tell at a glance,
+/// light enough to still recognise the frame.
+pub const EXCLUDED_DIM: Color32 = Color32::from_black_alpha(160);
 /// Background of the selected library entry: a dark shade of the accent.
 pub const SELECTION_FILL: Color32 = Color32::from_rgb(38, 62, 96);
 /// Background of a library entry under the pointer, translucent like [`SECTION_BAND`].
@@ -90,6 +93,8 @@ pub const EMPTY_STATE_ICON_SIZE: f32 = 64.0;
 /// Icons next to body text. Phosphor glyphs leave padding inside their em box,
 /// so at the text's own size they look too small beside it.
 pub const ICON_SIZE: f32 = 16.0;
+/// Icons drawn over a filmstrip thumbnail: big enough to read over the image.
+pub const OVERLAY_ICON_SIZE: f32 = 24.0;
 
 /// Gap between neighbouring widgets.
 const ITEM_SPACING: Vec2 = Vec2::new(8.0, 6.0);

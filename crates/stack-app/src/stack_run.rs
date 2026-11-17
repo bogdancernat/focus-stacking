@@ -6,13 +6,14 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use stack_core::{
-    CacheKey, Cancelled, FocusStack, GpuContext, ImageSize, JobContext, PreviewImage, Progress,
-    ResultCache, StackError, StackOutput, StackSettings, Stage,
+    CacheKey, Cancelled, GpuContext, ImageSize, JobContext, PreviewImage, Progress, ResultCache,
+    StackError, StackOutput, StackSettings, Stage,
 };
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::max_texture_edge;
 use crate::shown_result::ResultPreviews;
+use crate::stack_request::StackRequest;
 use crate::stack_result::StoredResult;
 use crate::viewer_texture::ViewerTexture;
 
@@ -24,6 +25,8 @@ pub struct Stacked {
     pub size: ImageSize,
     /// The settings it was stacked with.
     pub settings: StackSettings,
+    /// The frames it was stacked from, by index into the stack's frames.
+    pub stacked_frames: Vec<usize>,
     /// Where the full-size result is kept.
     pub stored: StoredResult,
     /// Why the result couldn't be cached, if it couldn't. It is then kept in memory.
@@ -57,17 +60,22 @@ pub struct StackRun {
 }
 
 impl StackRun {
-    /// Starts stacking `frames`, the folder's stack number `stack`, with `settings`,
-    /// then saves the result to `cache`.
+    /// Starts stacking the frames `request` asks for with `settings`, then saves the
+    /// result to `cache`.
     pub fn start(
         gpu: GpuContext,
-        stack: usize,
-        frames: FocusStack,
+        request: StackRequest,
         settings: StackSettings,
         cache: ResultCache,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
-        tracing::info!("Stacking {} frames with {settings:?}", frames.frames.len());
+        tracing::info!(
+            "Stacking {} of {} frames of Stack {} with {settings:?}",
+            request.stacked_frames.len(),
+            request.frames.frames.len(),
+            request.stack + 1
+        );
+        let stack = request.stack;
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
         let max_edge = max_texture_edge(egui_ctx);
@@ -78,16 +86,17 @@ impl StackRun {
                 repaint_ctx.request_repaint();
             };
             let live = Some(&send_live_result as &dyn Fn(PreviewImage));
-            let output = match stack_core::stack_frames_on_gpu(&gpu, &frames, &settings, job, live)
-            {
-                Ok(output) => output,
-                // Kept as the bare `Cancelled`, so a stop can be told apart from a failure.
-                Err(StackError::Cancelled(cancelled)) => return Err(cancelled.into()),
-                Err(error) => return Err(error.into()),
-            };
+            let included = request.included();
+            let output =
+                match stack_core::stack_frames_on_gpu(&gpu, &included, &settings, job, live) {
+                    Ok(output) => output,
+                    // Kept as the bare `Cancelled`, so a stop can be told apart from a failure.
+                    Err(StackError::Cancelled(cancelled)) => return Err(cancelled.into()),
+                    Err(error) => return Err(error.into()),
+                };
             let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
             job.report(Progress::new(Stage::Saving, 0, 1));
-            Ok(Stacked::keep(output, previews, &frames, &settings, &cache))
+            Ok(Stacked::keep(output, previews, request, &settings, &cache))
         })?;
         Ok(Self {
             stack,
@@ -141,18 +150,26 @@ impl StackRun {
 }
 
 impl Stacked {
-    /// Saves `output`, the result of `frames`, to `cache` and frees its memory, or
+    /// Saves `output`, the result of `request`, to `cache` and frees its memory, or
     /// keeps it in memory if it can't be cached.
     fn keep(
         output: StackOutput,
         previews: ResultPreviews,
-        frames: &FocusStack,
+        request: StackRequest,
         settings: &StackSettings,
         cache: &ResultCache,
     ) -> Self {
         let size = output.image.size();
-        let cached = CacheKey::of_stack(frames)
-            .and_then(|key| cache.store(key, &output, settings).map(|()| key));
+        let StackRequest {
+            frames,
+            stacked_frames,
+            ..
+        } = request;
+        let cached = CacheKey::of_stack(&frames).and_then(|key| {
+            cache
+                .store(key, &output, settings, &stacked_frames)
+                .map(|()| key)
+        });
         let (stored, cache_error) = match cached {
             Ok(key) => (StoredResult::Cached(key), None),
             Err(error) => {
@@ -165,6 +182,7 @@ impl Stacked {
             previews,
             size,
             settings: *settings,
+            stacked_frames,
             stored,
             cache_error,
         }

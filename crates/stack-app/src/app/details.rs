@@ -16,10 +16,12 @@ impl StackerApp {
         match folder.selection? {
             Selection::StackFrame { stack, .. } => {
                 let frames = &scanned.groups.stacks.get(stack)?.frames;
+                let excluded = scanned.excluded(stack)?;
                 // A bracket keeps exposure fixed, so the first frame speaks for all of them.
                 let first = frames.first()?;
                 Some(Details::Stack {
                     frame_count: frames.len(),
+                    included_count: excluded.included_count(frames.len()),
                     info: first.info.clone(),
                     result: self.result_state(stack),
                 })
@@ -47,6 +49,7 @@ impl StackerApp {
             Some(result) => ResultState::Stacked {
                 size: result.size,
                 settings: result.settings,
+                stacked_count: result.stacked_frames.len(),
             },
             None => ResultState::NotStacked,
         }
