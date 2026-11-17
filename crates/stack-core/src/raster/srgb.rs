@@ -14,6 +14,9 @@ const GAMMA: f32 = 2.4;
 /// Offset of the power segment, so it meets the straight segment.
 const OFFSET: f32 = 0.055;
 
+/// Encoded values at or below this use the straight segment: the encoding of [`LINEAR_CUTOFF`].
+const ENCODED_CUTOFF: f32 = 0.040_45;
+
 /// Largest 8-bit value, which encodes 1.0.
 const BYTE_MAX: f32 = 255.0;
 
@@ -47,6 +50,16 @@ fn encode_clipped(linear: f32) -> f32 {
     encode(linear.clamp(0.0, 1.0))
 }
 
+/// Decodes an 8-bit sRGB value to linear light in `0.0..=1.0`.
+pub(crate) fn decode_byte(byte: u8) -> f32 {
+    let encoded = f32::from(byte) / BYTE_MAX;
+    if encoded <= ENCODED_CUTOFF {
+        encoded / LINEAR_SLOPE
+    } else {
+        ((encoded + OFFSET) / (1.0 + OFFSET)).powf(GAMMA)
+    }
+}
+
 /// Converts a linear alpha value to 8 bits. Alpha is not gamma-encoded.
 pub(crate) fn alpha_byte(alpha: f32) -> u8 {
     (alpha.clamp(0.0, 1.0) * BYTE_MAX).round() as u8
@@ -74,6 +87,13 @@ mod tests {
         let straight = LINEAR_CUTOFF * LINEAR_SLOPE;
         let power = (1.0 + OFFSET) * LINEAR_CUTOFF.powf(1.0 / GAMMA) - OFFSET;
         assert!((straight - power).abs() < 1e-5, "{straight} vs {power}");
+    }
+
+    #[test]
+    fn decoding_undoes_encoding() {
+        for byte in 0..=u8::MAX {
+            assert_eq!(encode_byte(decode_byte(byte)), byte);
+        }
     }
 
     #[test]

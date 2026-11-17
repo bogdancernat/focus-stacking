@@ -17,6 +17,7 @@ mod raster;
 mod raw;
 mod stack;
 mod tiff_tags;
+mod tone_match;
 
 pub use align::{AlignError, Alignment, Homography, Similarity};
 pub use byte_size::ByteSize;
@@ -38,6 +39,7 @@ pub use stack::{
     StackError, StackOutput, StackSettings, stack_frames,
 };
 pub use tiff_tags::{FieldType, TiffError};
+pub use tone_match::{ToneCurves, ToneTarget};
 
 /// Human-readable application name, shared by the GUI and the CLI.
 pub const APP_NAME: &str = "Focus Stacker";

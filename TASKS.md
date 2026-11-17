@@ -357,7 +357,7 @@ When there is no readable JPEG, the viewer shows the neutral image and the toggl
 
 Memory: the shown frame and the shown result each keep two textures, neutral and camera, so flipping is instant.
 
-- [ ] **9.1 Tone-match math** (S)
+- [x] **9.1 Tone-match math** (S)
   - A `stack-core` module, pure math and no I/O:
     - `ToneTarget`: each channel's quantiles in an 8-bit sRGB image, decoded to linear, on a pixel subsample.
     - `ToneCurves`: one monotonic curve per channel that maps a `LinearImage`'s quantiles onto a target's.
