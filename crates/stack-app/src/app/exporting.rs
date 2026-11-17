@@ -140,12 +140,9 @@ impl StackerApp {
     }
 }
 
-/// "Export 3 Results…".
+/// "Export Selected (3)…", counting the selected stacks that have a result.
 fn export_label(count: usize) -> String {
-    match count {
-        1 => "Export 1 Result…".to_owned(),
-        _ => format!("Export {count} Results…"),
-    }
+    format!("Export Selected ({count})…")
 }
 
 /// "Saving…", or "Saving 2 of 5…" when there are several.

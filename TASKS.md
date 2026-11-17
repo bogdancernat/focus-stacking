@@ -417,7 +417,7 @@ No result               [≡ Stack              ⌘↩]
 Result up to date       [⇪ Export…        ⌘E] [↻]
 Result out of date      [↻ Restack        ⌘↩] [⇪]
 3 selected, 2 unstacked [≡ Stack Selected (2) ⌘↩] [⇪]
-3 selected, all done    [⇪ Export 3 Results…] [↻]
+3 selected, all done    [⇪ Export Selected (3)…] [↻]
 ```
 
 The order avoids a gap: saving many results works (10.5) before Stack All stops saving them (10.6).
@@ -447,13 +447,13 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
     "3 stacks · 60 frames · 1 stacked".
   - ✔ Check: Cmd-click a second stack: the summary appears. A plain click brings back one stack's details.
 - [x] **10.5 Export several results** (S)
-  - With two or more stacks selected and at least one stacked, the row offers "Export N Results…": the accent
+  - With two or more stacks selected and at least one stacked, the row offers "Export Selected (N)…": the accent
     button when every selected stack is up to date, else the icon button.
   - It asks for a folder once (default `<folder>/Stacked/`, as Stack All does), then writes each result from
     the cache, one after another, named as today, never replacing a file. Stacks without a result are
     skipped, and the starting notice counts them.
   - Progress reads "Saving 2 of 5".
-  - ✔ Check: stack both test stacks, select both, Export 2 Results… writes 2 TIFFs to `Stacked/`.
+  - ✔ Check: stack both test stacks, select both, Export Selected (2)… writes 2 TIFFs to `Stacked/`.
 - [x] **10.6 Stack follows the selection** (S)
   - With two or more stacks selected, the row's Stack reads "Stack Selected (N)", or "Stack Remaining (N)" when
     some are already up to date and skipped, as its tooltip says; "Restack Selected (N)" when all are. They run through
@@ -461,7 +461,7 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - The library's footer, its Stack All button and <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> go away.
   - `PLAN.md`'s layout table follows.
   - ✔ Check: Cmd+A, then Stack Selected (2) stacks both, with "Stack 1 of 2" in the progress line, and writes no
-    files. Export 2 Results… then saves them.
+    files. Export Selected (2)… then saves them.
 
 ---
 
