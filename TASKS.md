@@ -318,7 +318,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
 Today the app has one dark look, built from color constants in `ui/theme.rs`.
 M8 adds a white/silver light theme with a graph-paper canvas behind the image, and a System / Light / Dark switch.
 
-- [ ] **8.1 Palette per theme** (L)
+- [x] **8.1 Palette per theme** (L)
   - The color constants in `ui/theme.rs` become fields of a `Palette` struct, with one `DARK` instance holding today's values.
   - Panels look up the palette for egui's current theme (`ctx.theme()`), e.g. `theme::palette(ui)`.
   - Sizes, margins and fonts stay constants: only colors change between themes.

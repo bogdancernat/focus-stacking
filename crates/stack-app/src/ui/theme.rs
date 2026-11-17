@@ -1,95 +1,28 @@
-//! The app's look: a dark neutral-gray theme with one accent color.
+//! The app's look: a palette of colors per theme, and the sizes all themes share.
 //!
-//! Every color and spacing value the panels use is a named constant here,
-//! so the whole look can be tuned in one place.
+//! Every color and spacing value the panels use is named here, so the whole look can
+//! be tuned in one place. Panels look colors up with [`palette`], for the current theme.
 
 use eframe::egui;
-use egui::{Color32, CornerRadius, Margin, Shadow, Vec2};
+use egui::{Color32, CornerRadius, Margin, Vec2};
 
+mod dark;
 mod egui_style;
+mod palette;
 
 pub use egui_style::apply;
+pub use palette::{Palette, palette};
 
-// Grays have equal red, green and blue, so they add no color cast that would
-// bias how the user judges an image's color and brightness.
+// Overlays drawn over the photo stay dark in every theme: the photo is what they must
+// read against, not the panels.
 
-/// Behind the image in the viewer. The darkest surface, so the image stands out.
-pub const CANVAS: Color32 = Color32::from_gray(22);
-/// Faint backgrounds, a step between the canvas and the panels.
-const TOOLBAR: Color32 = Color32::from_gray(30);
-/// Menus and windows, and what the glass panels look like over the bare canvas.
-const PANEL: Color32 = Color32::from_gray(36);
-/// Separator lines inside panels.
-const SEPARATOR: Color32 = Color32::from_gray(18);
-/// Hairlines that divide a panel: over a footer, between groups in a bar. A faint
-/// white, so the glass shows through.
-pub const HAIRLINE: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 22);
-/// Buttons and other controls at rest.
-const WIDGET: Color32 = Color32::from_gray(54);
-/// Controls under the mouse pointer.
-const WIDGET_HOVERED: Color32 = Color32::from_gray(66);
-/// Controls being pressed, and open menus.
-const WIDGET_ACTIVE: Color32 = Color32::from_gray(80);
-/// Outline of a hovered or pressed control.
-const WIDGET_OUTLINE: Color32 = Color32::from_gray(96);
-
-/// Regular text.
-pub const TEXT: Color32 = Color32::from_gray(220);
-/// Text of a hovered or pressed control, and of selected library entries.
-pub const TEXT_STRONG: Color32 = Color32::from_gray(245);
-/// Secondary text: hints, section headings, captions.
-pub const TEXT_WEAK: Color32 = Color32::from_gray(140);
-/// Decorative glyphs that should barely show, such as empty-state icons.
-pub const TEXT_FAINT: Color32 = Color32::from_gray(75);
-
-/// The single accent: selection, the primary button and progress. A soft indigo: it
-/// reads clearly on the neutral grays, can't be mistaken for [`WARNING`] or [`ERROR`],
-/// and white text on it stays legible (contrast 4.2:1).
-pub const ACCENT: Color32 = Color32::from_rgb(116, 104, 240);
-/// Text drawn on top of [`ACCENT`].
-pub const TEXT_ON_ACCENT: Color32 = Color32::WHITE;
-/// The part of a slider's rail past its thumb. The part before it is [`ACCENT`].
-pub const SLIDER_RAIL: Color32 = WIDGET;
-/// A slider's thumb: solid and light, so it stands out from the rail.
-pub const SLIDER_THUMB: Color32 = Color32::from_gray(235);
-/// Warnings, such as a stack that does not start at shot 1.
-pub const WARNING: Color32 = Color32::from_rgb(232, 168, 56);
-/// Errors, such as in the toast.
-pub const ERROR: Color32 = Color32::from_rgb(232, 92, 80);
 /// Dims the window while a folder is dragged over it.
 pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 /// Dims the thumbnail of a frame left out of stacking. Dark enough to tell at a glance,
 /// light enough to still recognise the frame.
 pub const EXCLUDED_DIM: Color32 = Color32::from_black_alpha(160);
-/// The empty part of a frame's contribution bar under a filmstrip thumbnail.
-pub const BAR_TRACK: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 22);
 /// Behind a small tag drawn over a thumbnail, so it reads over any image.
 pub const TAG_BACKGROUND: Color32 = Color32::from_black_alpha(190);
-/// Background of the library entry the viewer shows: a wash of [`ACCENT`] that lets
-/// the glass show through.
-pub const SELECTION_FILL: Color32 = Color32::from_rgba_unmultiplied_const(116, 104, 240, 80);
-/// Background of the other selected library entries: a fainter wash of [`ACCENT`], so
-/// the entry the viewer shows stands out among them.
-pub const SELECTION_FILL_WEAK: Color32 = Color32::from_rgba_unmultiplied_const(116, 104, 240, 38);
-/// Background of a library entry or segment under the pointer: a faint white wash.
-pub const ROW_HOVER_FILL: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 12);
-/// Background of a card, such as the opened folder's, and of the count beside a
-/// group heading: a faint white wash, a step above the glass.
-pub const CARD_FILL: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 10);
-/// Tint of the glass panels over their blurred backdrop. Over the bare canvas it comes
-/// out close to [`PANEL`]; over a bright image, some of the image's light shows through.
-pub const GLASS_TINT: Color32 = Color32::from_rgba_unmultiplied_const(40, 40, 40, 184);
-/// Hairline around each glass panel, catching the light like a glass edge.
-pub const GLASS_EDGE: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 18);
-/// Soft shadow under each glass panel, lifting it off the canvas.
-pub const GLASS_SHADOW: Shadow = Shadow {
-    offset: [0, 2],
-    blur: 16,
-    spread: 0,
-    color: Color32::from_black_alpha(45),
-};
-/// The pill in the gap beside a side panel, shown while hovered to resize the panel.
-pub const GRIP: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 140);
 
 /// Body and button text size, in points.
 pub const BODY_SIZE: f32 = 13.0;

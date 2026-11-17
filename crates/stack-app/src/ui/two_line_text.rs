@@ -31,8 +31,9 @@ impl TwoLineText<'_> {
     ) -> Rect {
         let width = rect.width().max(0.0);
         let small = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
+        let text_weak = theme::palette(ui.ctx()).text_weak;
         let title = one_line(ui, self.title, title_font, title_color, width);
-        let subtitle = one_line(ui, self.subtitle, small, theme::TEXT_WEAK, width);
+        let subtitle = one_line(ui, self.subtitle, small, text_weak, width);
 
         let height = title.size().y + LINE_GAP + subtitle.size().y;
         let title_top = Pos2::new(rect.left(), rect.center().y - height / 2.0);
@@ -40,7 +41,7 @@ impl TwoLineText<'_> {
         let title_line = Rect::from_min_size(title_top, Vec2::new(width, title.size().y));
         let painter = ui.painter();
         painter.galley(title_top, title, title_color);
-        painter.galley(subtitle_top, subtitle, theme::TEXT_WEAK);
+        painter.galley(subtitle_top, subtitle, text_weak);
         title_line
     }
 }

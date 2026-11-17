@@ -8,7 +8,7 @@ use egui::{
 
 use crate::thumbnails::Thumbnail;
 use crate::ui::fonts;
-use crate::ui::theme;
+use crate::ui::theme::{self, Palette};
 use crate::ui::thumbnail_view;
 use crate::ui::two_line_text::TwoLineText;
 
@@ -79,8 +79,9 @@ pub fn show(
     // Not focusable, so ← / → keep stepping through frames after an entry is clicked.
     let (rect, response) = ui.allocate_exact_size(size, Sense::CLICK);
 
+    let palette = theme::palette(ui.ctx());
     let highlight = rect.expand2(Vec2::new(BLEED, 0.0));
-    let fill = highlight_fill(selection, &response);
+    let fill = highlight_fill(palette, selection, &response);
     ui.painter()
         .rect_filled(highlight, theme::ROW_CORNER_RADIUS, fill);
 
@@ -90,7 +91,7 @@ pub fn show(
     let text_right = badges.map_or(rect.right(), |badges| badges.left() - BADGE_GAP);
     let text_rect = Rect::from_x_y_ranges(text_left..=text_right, rect.y_range());
     let title_font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
-    let title = text.paint(ui, text_rect, title_font, title_color(selection));
+    let title = text.paint(ui, text_rect, title_font, title_color(palette, selection));
 
     RowResponse {
         response,
@@ -120,13 +121,17 @@ fn paint_leading(ui: &egui::Ui, row: Rect, leading: Leading<'_>) -> Rect {
 
 /// The highlight behind an entry: the accent for selected entries, a faint wash for
 /// the entry under the pointer.
-fn highlight_fill(selection: RowSelection, response: &egui::Response) -> Color32 {
+fn highlight_fill(
+    palette: &Palette,
+    selection: RowSelection,
+    response: &egui::Response,
+) -> Color32 {
     // An open context menu keeps its entry lit, so it is clear which entry it acts on.
     let is_lit = response.hovered() || response.context_menu_opened();
     match selection {
-        RowSelection::Shown => theme::SELECTION_FILL,
-        RowSelection::Selected => theme::SELECTION_FILL_WEAK,
-        RowSelection::NotSelected if is_lit => theme::ROW_HOVER_FILL,
+        RowSelection::Shown => palette.selection_fill,
+        RowSelection::Selected => palette.selection_fill_weak,
+        RowSelection::NotSelected if is_lit => palette.row_hover_fill,
         RowSelection::NotSelected => Color32::TRANSPARENT,
     }
 }
@@ -149,9 +154,9 @@ fn badges_rect(
 }
 
 /// Selected entries' titles are brighter, to read well on the accent.
-fn title_color(selection: RowSelection) -> Color32 {
+fn title_color(palette: &Palette, selection: RowSelection) -> Color32 {
     match selection {
-        RowSelection::Shown | RowSelection::Selected => theme::TEXT_STRONG,
-        RowSelection::NotSelected => theme::TEXT,
+        RowSelection::Shown | RowSelection::Selected => palette.text_strong,
+        RowSelection::NotSelected => palette.text,
     }
 }

@@ -23,14 +23,15 @@ const INSET: f32 = 2.0;
 /// Paints the badge in the bottom-right corner of `thumbnail`.
 pub fn paint(painter: &Painter, thumbnail: Rect) {
     let center = thumbnail.right_bottom() - Vec2::splat(RADIUS + INSET);
-    let ring = Stroke::new(RING_WIDTH, theme::CANVAS);
-    painter.circle(center, RADIUS, theme::ACCENT, ring);
+    let palette = theme::palette(painter.ctx());
+    let ring = Stroke::new(RING_WIDTH, palette.canvas);
+    painter.circle(center, RADIUS, palette.accent, ring);
     let font = FontId::new(GLYPH_SIZE, fonts::icons());
     painter.text(
         center,
         Align2::CENTER_CENTER,
         icons::CHECK_FAT,
         font,
-        theme::TEXT_ON_ACCENT,
+        palette.text_on_accent,
     );
 }

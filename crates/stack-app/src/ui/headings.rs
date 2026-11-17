@@ -54,17 +54,18 @@ pub fn section(ui: &mut egui::Ui, text: &str) {
 /// The title of a group of entries, with how many there are on the right.
 pub fn group(ui: &mut egui::Ui, text: &str, count: usize) {
     let line = heading_line(ui, text);
+    let palette = theme::palette(ui.ctx());
     let painter = ui.painter();
     let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
-    let count = painter.layout_no_wrap(count.to_string(), font, theme::TEXT_WEAK);
+    let count = painter.layout_no_wrap(count.to_string(), font, palette.text_weak);
     let pill_size = count.size() + 2.0 * COUNT_PILL_PADDING;
     let pill = Align2::RIGHT_CENTER.align_size_within_rect(pill_size, line);
     painter.rect_filled(
         pill,
         CornerRadius::from(pill.height() / 2.0),
-        theme::CARD_FILL,
+        palette.card_fill,
     );
-    painter.galley(pill.min + COUNT_PILL_PADDING, count, theme::TEXT_WEAK);
+    painter.galley(pill.min + COUNT_PILL_PADDING, count, palette.text_weak);
     ui.add_space(GAP_BELOW);
 }
 
@@ -74,15 +75,16 @@ fn heading_line(ui: &mut egui::Ui, text: &str) -> Rect {
     ui.add_space(GAP_ABOVE);
     let size = Vec2::new(ui.available_width(), HEIGHT);
     let (line, _) = ui.allocate_exact_size(size, Sense::hover());
+    let text_weak = theme::palette(ui.ctx()).text_weak;
     let format = TextFormat {
         font_id: FontId::new(theme::SMALL_SIZE, fonts::bold()),
-        color: theme::TEXT_WEAK,
+        color: text_weak,
         extra_letter_spacing: LETTER_SPACING,
         ..Default::default()
     };
     let painter = ui.painter();
     let title = painter.layout_job(LayoutJob::single_section(text.to_uppercase(), format));
     let position = Align2::LEFT_CENTER.align_size_within_rect(title.size(), line);
-    painter.galley(position.min, title, theme::TEXT_WEAK);
+    painter.galley(position.min, title, text_weak);
     line
 }

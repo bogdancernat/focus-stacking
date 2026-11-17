@@ -38,12 +38,13 @@ pub fn percent(progress: Option<Progress>) -> String {
 pub fn show(ui: &mut egui::Ui, fraction: f32, width: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, LINE_HEIGHT), Sense::hover());
     let radius = LINE_HEIGHT / 2.0;
+    let palette = theme::palette(ui.ctx());
     let painter = ui.painter();
-    painter.rect_filled(rect, radius, theme::BAR_TRACK);
+    painter.rect_filled(rect, radius, palette.bar_track);
     let filled_width = rect.width() * fraction.clamp(0.0, 1.0);
     // Below the line's height, a rounded fill would bulge out of the track.
     if filled_width >= LINE_HEIGHT {
         let filled = Rect::from_min_size(rect.min, Vec2::new(filled_width, LINE_HEIGHT));
-        painter.rect_filled(filled, radius, theme::ACCENT);
+        painter.rect_filled(filled, radius, palette.accent);
     }
 }

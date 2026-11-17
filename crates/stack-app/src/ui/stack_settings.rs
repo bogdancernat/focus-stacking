@@ -65,7 +65,8 @@ pub fn smoothing_label(smoothing: Smoothing) -> &'static str {
 
 /// A label above a segmented control with one segment per smoothing level.
 fn smoothing_switch(ui: &mut egui::Ui, smoothing: &mut Smoothing) {
-    ui.label(RichText::new("Smoothing").color(theme::TEXT_WEAK));
+    let text_weak = theme::palette(ui.ctx()).text_weak;
+    ui.label(RichText::new("Smoothing").color(text_weak));
     let segments = SMOOTHING_LEVELS.map(|(level, hint)| Segment {
         label: smoothing_label(level),
         hint,

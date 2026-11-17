@@ -56,7 +56,8 @@ pub fn show(
     let leading = Leading::Thumbnail(thumbnail);
     let entry = library_row::show(ui, selection, leading, &text, |ui| {
         if row.activity == StackActivity::Stacking {
-            ui.add(Spinner::new().size(SPINNER_SIZE).color(theme::ACCENT))
+            let accent = theme::palette(ui.ctx()).accent;
+            ui.add(Spinner::new().size(SPINNER_SIZE).color(accent))
                 .on_hover_text("Stacking…");
         }
         if let Some(first_shot) = stack.first_shot().filter(|shot| shot.0 > 1) {
@@ -89,7 +90,8 @@ fn missing_start_badge(ui: &mut egui::Ui, first_shot: ShotNumber) {
         "Starts at shot {}: earlier frames of this sequence are missing.",
         first_shot.0
     );
-    ui.label(widgets::icon(icons::WARNING).color(theme::WARNING))
+    let warning = theme::palette(ui.ctx()).warning;
+    ui.label(widgets::icon(icons::WARNING).color(warning))
         .on_hover_text(hint);
 }
 
@@ -103,7 +105,8 @@ pub fn context_menu(
 ) -> Option<LibraryAction> {
     let mut picked = None;
     response.context_menu(|ui| {
-        let label = widgets::icon_and_text(icons::PENCIL_SIMPLE, "Rename…", theme::TEXT);
+        let text = theme::palette(ui.ctx()).text;
+        let label = widgets::icon_and_text(icons::PENCIL_SIMPLE, "Rename…", text);
         if ui
             .button(label)
             .on_hover_text("Name the stack. Exported TIFFs are named after it.")
@@ -113,7 +116,7 @@ pub fn context_menu(
             ui.close();
         }
         if result.is_some() {
-            let label = widgets::icon_and_text(icons::ERASER, "Remove Result", theme::TEXT);
+            let label = widgets::icon_and_text(icons::ERASER, "Remove Result", text);
             if ui
                 .button(label)
                 .on_hover_text("Delete the stacked image. The frames stay.")

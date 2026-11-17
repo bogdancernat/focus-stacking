@@ -15,7 +15,7 @@ use egui::layers::ShapeIdx;
 use egui::{Color32, Frame, Margin, Painter, Pos2, Rect, Shadow, Shape, Stroke, TextureId};
 
 use crate::ui::side_grip::{Side, SideGrip};
-use crate::ui::theme;
+use crate::ui::theme::{self, Palette};
 use crate::viewer_texture::PlacedBackdrop;
 
 /// Texture coordinates that cover the whole texture.
@@ -110,7 +110,8 @@ impl Glass {
         add_contents: impl FnOnce(&mut egui::Ui) -> R,
     ) -> (R, Rect) {
         let slot = ui.painter().add(Shape::Noop);
-        let frame = glass_frame(padding).outer_margin(Margin::same(theme::FLOAT_MARGIN));
+        let palette = theme::palette(ui.ctx());
+        let frame = glass_frame(palette, padding).outer_margin(Margin::same(theme::FLOAT_MARGIN));
         let response = panel
             .frame(frame)
             .show_separator_line(false)
@@ -129,7 +130,8 @@ impl Glass {
         add_contents: impl FnOnce(&mut egui::Ui) -> R,
     ) -> R {
         let slot = ui.painter().add(Shape::Noop);
-        let response = glass_frame(padding).show(ui, add_contents);
+        let palette = theme::palette(ui.ctx());
+        let response = glass_frame(palette, padding).show(ui, add_contents);
         self.add_pane(ui, slot, response.response.rect);
         response.inner
     }
@@ -145,7 +147,8 @@ impl Glass {
 
     /// Paints the canvas with `image` on it, then each panel's shadow and backdrop.
     pub fn paint(self, image: Option<PlacedImage>) {
-        let mut canvas = vec![Shape::rect_filled(self.window, 0, theme::CANVAS)];
+        let palette = theme::palette(self.painter.ctx());
+        let mut canvas = vec![Shape::rect_filled(self.window, 0, palette.canvas)];
         if let Some(image) = image {
             let shape = Shape::image(image.texture, image.rect, FULL_TEXTURE, Color32::WHITE);
             canvas.push(shape);
@@ -153,10 +156,11 @@ impl Glass {
         let shadows = self.panes.iter().map(|pane| {
             // The shadow lies on the canvas, so it fades with its glass by hand.
             let shadow = Shadow {
-                color: theme::GLASS_SHADOW
+                color: palette
+                    .glass_shadow
                     .color
                     .gamma_multiply(pane.painter.opacity()),
-                ..theme::GLASS_SHADOW
+                ..palette.glass_shadow
             };
             Shape::from(shadow.as_shape(pane.rect, theme::GLASS_CORNER_RADIUS))
         });
@@ -166,7 +170,7 @@ impl Glass {
         let backdrop = image.and_then(|image| image.backdrop);
         for pane in &self.panes {
             pane.painter
-                .set(pane.slot, backdrop_shape(pane.rect, backdrop));
+                .set(pane.slot, backdrop_shape(palette, pane.rect, backdrop));
         }
     }
 }
@@ -177,20 +181,20 @@ pub fn outer_size(visible: f32) -> f32 {
 }
 
 /// A frame that looks like glass, with `padding` around its contents.
-fn glass_frame(padding: Margin) -> Frame {
+fn glass_frame(palette: &Palette, padding: Margin) -> Frame {
     Frame::new()
         .inner_margin(padding)
-        .fill(theme::GLASS_TINT)
-        .stroke(Stroke::new(1.0, theme::GLASS_EDGE))
+        .fill(palette.glass_tint)
+        .stroke(Stroke::new(1.0, palette.glass_edge))
         .corner_radius(theme::GLASS_CORNER_RADIUS)
 }
 
 /// What shows through the glass at `rect`: the image's blurred copy, or the bare canvas.
-fn backdrop_shape(rect: Rect, backdrop: Option<PlacedBackdrop>) -> RectShape {
+fn backdrop_shape(palette: &Palette, rect: Rect, backdrop: Option<PlacedBackdrop>) -> RectShape {
     let radius = theme::GLASS_CORNER_RADIUS;
     match backdrop {
         Some(backdrop) => RectShape::filled(rect, radius, Color32::WHITE)
             .with_texture(backdrop.texture, backdrop.uv(rect)),
-        None => RectShape::filled(rect, radius, theme::CANVAS),
+        None => RectShape::filled(rect, radius, palette.canvas),
     }
 }

@@ -153,8 +153,8 @@ fn context_menu(
     };
     let mut picked = None;
     response.context_menu(|ui| {
-        let button =
-            Button::new(widgets::icon_and_text(glyph, label, theme::TEXT)).shortcut_text("X");
+        let text = theme::palette(ui.ctx()).text;
+        let button = Button::new(widgets::icon_and_text(glyph, label, text)).shortcut_text("X");
         if ui.add(button).clicked() {
             picked = Some(FilmstripAction::ToggleExcluded(index));
             ui.close();
@@ -164,18 +164,20 @@ fn context_menu(
 }
 
 fn outline(ui: &egui::Ui, rect: Rect) {
-    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, theme::ACCENT);
+    let accent = theme::palette(ui.ctx()).accent;
+    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, accent);
     let radius = theme::THUMBNAIL_CORNER_RADIUS;
     ui.painter()
         .rect_stroke(rect, radius, stroke, StrokeKind::Inside);
 }
 
 fn no_stack_hint(ui: &mut egui::Ui) {
+    let text_weak = theme::palette(ui.ctx()).text_weak;
     ui.centered_and_justified(|ui| {
         ui.label(widgets::icon_and_text(
             icons::FILM_STRIP,
             "Select a stack to see its frames here",
-            theme::TEXT_WEAK,
+            text_weak,
         ));
     });
 }

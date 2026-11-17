@@ -32,7 +32,7 @@ pub fn show<R>(
     // Edge to edge of the glass, reaching into the panel's padding.
     let padding = f32::from(theme::PANEL_PADDING);
     let width = ui.max_rect().x_range().expand(padding);
-    let hairline = Stroke::new(1.0, theme::HAIRLINE);
+    let hairline = Stroke::new(1.0, theme::palette(ui.ctx()).hairline);
     ui.painter()
         .hline(width, footer.response.rect.top(), hairline);
     footer.inner

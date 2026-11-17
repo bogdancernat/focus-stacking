@@ -107,7 +107,7 @@ fn paint_excluded(painter: &Painter, image: Rect) {
         Align2::CENTER_CENTER,
         icons::PROHIBIT,
         font,
-        theme::TEXT,
+        theme::palette(painter.ctx()).text,
     );
 }
 
@@ -119,10 +119,11 @@ fn bar_rect(slot: Rect) -> Rect {
 /// A bar filled in proportion to the frame's share, relative to the largest share,
 /// so the frames that matter most fill it.
 fn paint_bar(painter: &Painter, bar: Rect, contribution: Contribution, max_share: f32) {
-    painter.rect_filled(bar, CORNER_RADIUS, theme::BAR_TRACK);
+    let palette = theme::palette(painter.ctx());
+    painter.rect_filled(bar, CORNER_RADIUS, palette.bar_track);
     let (share, color) = match contribution {
-        Contribution::Used(share) => (share, theme::ACCENT),
-        Contribution::Unused(share) => (share, theme::WARNING),
+        Contribution::Used(share) => (share, palette.accent),
+        Contribution::Unused(share) => (share, palette.warning),
     };
     let fraction = if max_share > 0.0 {
         (share / max_share).clamp(0.0, 1.0)
@@ -136,11 +137,12 @@ fn paint_bar(painter: &Painter, bar: Rect, contribution: Contribution, max_share
 
 fn paint_unused_tag(painter: &Painter, image: Rect) {
     let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
-    let galley = painter.layout_no_wrap(UNUSED_TAG.to_owned(), font, theme::WARNING);
+    let warning = theme::palette(painter.ctx()).warning;
+    let galley = painter.layout_no_wrap(UNUSED_TAG.to_owned(), font, warning);
     let tag = Rect::from_min_size(
         image.left_top() + Vec2::splat(TAG_INSET),
         galley.size() + TAG_PADDING * 2.0,
     );
     painter.rect_filled(tag, CORNER_RADIUS, theme::TAG_BACKGROUND);
-    painter.galley(tag.min + TAG_PADDING, galley, theme::WARNING);
+    painter.galley(tag.min + TAG_PADDING, galley, warning);
 }

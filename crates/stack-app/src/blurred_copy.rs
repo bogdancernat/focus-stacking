@@ -7,8 +7,6 @@ use std::mem;
 use eframe::egui::{Color32, ColorImage};
 use stack_core::PreviewImage;
 
-use crate::ui::theme;
-
 /// Longest edge of the copy, in texels, not counting its border.
 /// Blurred this much, more texels would add no visible detail.
 const LONG_EDGE: usize = 128;
@@ -40,9 +38,9 @@ pub struct BlurredCopy {
 }
 
 impl BlurredCopy {
-    /// Downsamples `preview` into a canvas-colored frame and blurs the result.
-    pub fn of(preview: &PreviewImage) -> Self {
-        let mut copy = Self::downsampled(preview);
+    /// Downsamples `preview` into a frame of `canvas` color and blurs the result.
+    pub fn of(preview: &PreviewImage, canvas: Color32) -> Self {
+        let mut copy = Self::downsampled(preview, canvas);
         copy.blur();
         copy
     }
@@ -64,13 +62,13 @@ impl BlurredCopy {
         ColorImage::new([self.width, self.height], pixels)
     }
 
-    fn downsampled(preview: &PreviewImage) -> Self {
+    fn downsampled(preview: &PreviewImage, canvas: Color32) -> Self {
         let size = preview.size();
         let source = [to_usize(size.width), to_usize(size.height)];
         let long_edge = source[0].max(source[1]).max(1);
         let inner = source.map(|edge| (edge * LONG_EDGE / long_edge).clamp(1, edge.max(1)));
         let border = usize::from(BORDER);
-        let canvas = [theme::CANVAS.r(), theme::CANVAS.g(), theme::CANVAS.b()].map(f32::from);
+        let canvas = [canvas.r(), canvas.g(), canvas.b()].map(f32::from);
         let mut copy = Self {
             width: inner[0] + 2 * border,
             height: inner[1] + 2 * border,

@@ -88,6 +88,7 @@ fn in_row<R>(
 
 /// Laid out right to left, so the first widget added is the rightmost.
 fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
+    let palette = theme::palette(ui.ctx());
     let small =
         |glyph, text, color| widgets::icon_and_text_sized(glyph, text, color, theme::SMALL_SIZE);
     match raw_decode {
@@ -97,16 +98,16 @@ fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
             ui.label(
                 RichText::new("Decoding RAW…")
                     .small()
-                    .color(theme::TEXT_WEAK),
+                    .color(palette.text_weak),
             );
             ui.spinner();
         }
         RawDecode::Done => {
-            ui.label(small(icons::APERTURE, "RAW", theme::TEXT_WEAK))
+            ui.label(small(icons::APERTURE, "RAW", palette.text_weak))
                 .on_hover_text("Showing the decoded RAW, not the camera's JPEG preview");
         }
         RawDecode::Failed(message) => {
-            ui.label(small(icons::WARNING_CIRCLE, "RAW failed", theme::ERROR))
+            ui.label(small(icons::WARNING_CIRCLE, "RAW failed", palette.error))
                 .on_hover_text(message);
         }
     }

@@ -53,13 +53,14 @@ fn folder_entry(
     shown: Option<&Path>,
 ) -> Option<LibraryAction> {
     let is_shown = shown == Some(folder.path.as_path());
+    let palette = theme::palette(ui.ctx());
     let (selection, glyph, color) = match (is_shown, folder.presence) {
-        (true, _) => (RowSelection::Shown, icons::FOLDER_OPEN, theme::ACCENT),
-        (false, Presence::Found) => (RowSelection::NotSelected, icons::FOLDER, theme::TEXT_WEAK),
+        (true, _) => (RowSelection::Shown, icons::FOLDER_OPEN, palette.accent),
+        (false, Presence::Found) => (RowSelection::NotSelected, icons::FOLDER, palette.text_weak),
         (false, Presence::Missing) => (
             RowSelection::NotSelected,
             icons::FOLDER_DASHED,
-            theme::WARNING,
+            palette.warning,
         ),
     };
     let name = display_name(&folder.path);
@@ -85,7 +86,8 @@ fn folder_entry(
 fn context_menu(response: &egui::Response, path: &Path) -> Option<LibraryAction> {
     let mut picked = None;
     response.context_menu(|ui| {
-        let label = widgets::icon_and_text(icons::FOLDER_MINUS, "Remove from Library", theme::TEXT);
+        let text = theme::palette(ui.ctx()).text;
+        let label = widgets::icon_and_text(icons::FOLDER_MINUS, "Remove from Library", text);
         if ui
             .button(label)
             .on_hover_text("Stop showing the folder here. Its files stay where they are.")

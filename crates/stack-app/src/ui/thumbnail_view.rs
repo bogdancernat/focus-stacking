@@ -15,7 +15,8 @@ const FULL_TEXTURE: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
 /// Draws `thumbnail` fitted into `slot`, on a canvas-colored background, with a
 /// `painter` clipped to the slot.
 pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
-    painter.rect_filled(slot, theme::THUMBNAIL_CORNER_RADIUS, theme::CANVAS);
+    let palette = theme::palette(painter.ctx());
+    painter.rect_filled(slot, theme::THUMBNAIL_CORNER_RADIUS, palette.canvas);
 
     match thumbnail {
         Some(Thumbnail::Ready(texture)) => paint_fitted(painter, texture, slot),
@@ -27,7 +28,7 @@ pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
                 Align2::CENTER_CENTER,
                 glyph,
                 font,
-                theme::ERROR,
+                palette.error,
             );
         }
         // The empty slot is placeholder enough; thumbnails take a fraction of a second.

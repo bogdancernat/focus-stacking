@@ -90,22 +90,24 @@ fn visible_notice<'a>(ctx: &egui::Context, notice: &'a Notice) -> Option<(&'a st
 }
 
 fn notice_line(ui: &mut egui::Ui, text: &str) {
-    let line = icon_and_text(icons::INFO, text, theme::TEXT);
+    let text_color = theme::palette(ui.ctx()).text;
+    let line = icon_and_text(icons::INFO, text, text_color);
     ui.add(Label::new(line).truncate()).on_hover_text(text);
 }
 
 /// The error, with a button that dismisses it.
 fn error_line(ui: &mut egui::Ui, error: &str) -> Option<ToastAction> {
+    let error_color = theme::palette(ui.ctx()).error;
     ui.horizontal(|ui| {
         let room = Vec2::new(
             ui.available_width() - DISMISS_ROOM,
             ui.spacing().interact_size.y,
         );
         ui.allocate_ui(room, |ui| {
-            let line = icon_and_text(icons::WARNING_CIRCLE, error, theme::ERROR);
+            let line = icon_and_text(icons::WARNING_CIRCLE, error, error_color);
             ui.add(Label::new(line).truncate()).on_hover_text(error);
         });
-        let dismiss = Button::new(widgets::icon(icons::X).color(theme::ERROR)).frame(false);
+        let dismiss = Button::new(widgets::icon(icons::X).color(error_color)).frame(false);
         ui.add(dismiss)
             .on_hover_text("Dismiss")
             .clicked()

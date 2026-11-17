@@ -51,8 +51,9 @@ pub fn show_at(
     id_salt: &str,
     segments: &[Segment<'_>],
 ) -> Option<usize> {
+    let card_fill = theme::palette(ui.ctx()).card_fill;
     ui.painter()
-        .rect_filled(rect, theme::ROW_CORNER_RADIUS, theme::CARD_FILL);
+        .rect_filled(rect, theme::ROW_CORNER_RADIUS, card_fill);
     let inner = rect.shrink(INSET);
     let width = inner.width() / segments.len().max(1) as f32;
     let mut chosen = None;
@@ -78,11 +79,12 @@ fn show_segment(
         SegmentState::Chosen | SegmentState::Unavailable(_) => Sense::hover(),
     };
     let response = ui.interact(rect, ui.scope_id().with(id_salt), sense);
+    let palette = theme::palette(ui.ctx());
     let (fill, text) = match segment.state {
-        SegmentState::Chosen => (theme::SELECTION_FILL, theme::TEXT_STRONG),
-        SegmentState::Available if response.hovered() => (theme::ROW_HOVER_FILL, theme::TEXT),
-        SegmentState::Available => (Color32::TRANSPARENT, theme::TEXT),
-        SegmentState::Unavailable(_) => (Color32::TRANSPARENT, theme::TEXT_FAINT),
+        SegmentState::Chosen => (palette.selection_fill, palette.text_strong),
+        SegmentState::Available if response.hovered() => (palette.row_hover_fill, palette.text),
+        SegmentState::Available => (Color32::TRANSPARENT, palette.text),
+        SegmentState::Unavailable(_) => (Color32::TRANSPARENT, palette.text_faint),
     };
     let painter = ui.painter();
     painter.rect_filled(rect, SEGMENT_CORNER_RADIUS, fill);
@@ -104,8 +106,9 @@ fn show_segment(
 
 fn label_width(ui: &egui::Ui, label: &str) -> f32 {
     let font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
+    let text = theme::palette(ui.ctx()).text;
     ui.painter()
-        .layout_no_wrap(label.to_owned(), font, theme::TEXT)
+        .layout_no_wrap(label.to_owned(), font, text)
         .size()
         .x
 }

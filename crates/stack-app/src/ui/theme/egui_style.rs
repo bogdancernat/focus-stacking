@@ -6,10 +6,11 @@ use eframe::egui;
 use egui::style::{WidgetVisuals, Widgets};
 use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme};
 
+use super::dark::DARK;
+use super::palette::Palette;
 use super::{
-    ACCENT, BODY_SIZE, BUTTON_PADDING, CANVAS, CORNER_RADIUS, ERROR, HEADING_SIZE, ITEM_SPACING,
-    MONOSPACE_SIZE, PANEL, SEPARATOR, SMALL_SIZE, TEXT, TEXT_ON_ACCENT, TEXT_STRONG, TEXT_WEAK,
-    TOOLBAR, WARNING, WIDGET, WIDGET_ACTIVE, WIDGET_HOVERED, WIDGET_OUTLINE,
+    BODY_SIZE, BUTTON_PADDING, CORNER_RADIUS, HEADING_SIZE, ITEM_SPACING, MONOSPACE_SIZE,
+    SMALL_SIZE,
 };
 use crate::ui::fonts;
 
@@ -20,43 +21,55 @@ pub fn apply(ctx: &egui::Context) {
     // The MVP has no light theme, so ignore the system appearance.
     ctx.set_theme(Theme::Dark);
     ctx.style_mut_of(Theme::Dark, |style| {
-        style.visuals = visuals();
+        style.visuals = visuals(&DARK);
         style.text_styles = text_styles();
         style.spacing.item_spacing = ITEM_SPACING;
         style.spacing.button_padding = BUTTON_PADDING;
     });
 }
 
-fn visuals() -> egui::Visuals {
+fn visuals(palette: &Palette) -> egui::Visuals {
     let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = PANEL;
-    visuals.window_fill = PANEL;
-    visuals.extreme_bg_color = CANVAS;
-    visuals.faint_bg_color = TOOLBAR;
-    visuals.weak_text_color = Some(TEXT_WEAK);
-    visuals.hyperlink_color = ACCENT;
-    visuals.warn_fg_color = WARNING;
-    visuals.error_fg_color = ERROR;
-    visuals.selection.bg_fill = ACCENT;
-    visuals.selection.stroke = Stroke::new(1.0, TEXT_ON_ACCENT);
+    visuals.panel_fill = palette.panel;
+    visuals.window_fill = palette.panel;
+    visuals.extreme_bg_color = palette.canvas;
+    visuals.faint_bg_color = palette.toolbar;
+    visuals.weak_text_color = Some(palette.text_weak);
+    visuals.hyperlink_color = palette.accent;
+    visuals.warn_fg_color = palette.warning;
+    visuals.error_fg_color = palette.error;
+    visuals.selection.bg_fill = palette.accent;
+    visuals.selection.stroke = Stroke::new(1.0, palette.text_on_accent);
     visuals.slider_trailing_fill = true;
-    style_widgets(&mut visuals.widgets);
+    style_widgets(&mut visuals.widgets, palette);
     visuals
 }
 
-fn style_widgets(widgets: &mut Widgets) {
+fn style_widgets(widgets: &mut Widgets, palette: &Palette) {
     // Non-interactive "widgets" are labels and separators.
+    let separator = Stroke::new(1.0, palette.separator);
     style_state(
         &mut widgets.noninteractive,
-        PANEL,
-        Stroke::new(1.0, SEPARATOR),
-        TEXT,
+        palette.panel,
+        separator,
+        palette.text,
     );
-    style_state(&mut widgets.inactive, WIDGET, Stroke::NONE, TEXT);
-    let outline = Stroke::new(1.0, WIDGET_OUTLINE);
-    style_state(&mut widgets.hovered, WIDGET_HOVERED, outline, TEXT_STRONG);
-    style_state(&mut widgets.active, WIDGET_ACTIVE, outline, TEXT_STRONG);
-    style_state(&mut widgets.open, WIDGET_ACTIVE, outline, TEXT_STRONG);
+    style_state(
+        &mut widgets.inactive,
+        palette.widget,
+        Stroke::NONE,
+        palette.text,
+    );
+    let outline = Stroke::new(1.0, palette.widget_outline);
+    let strong = palette.text_strong;
+    style_state(
+        &mut widgets.hovered,
+        palette.widget_hovered,
+        outline,
+        strong,
+    );
+    style_state(&mut widgets.active, palette.widget_active, outline, strong);
+    style_state(&mut widgets.open, palette.widget_active, outline, strong);
 }
 
 fn style_state(state: &mut WidgetVisuals, fill: Color32, outline: Stroke, text: Color32) {

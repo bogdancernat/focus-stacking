@@ -48,7 +48,8 @@ pub fn icon_and_text_sized(glyph: &str, text: &str, color: Color32, text_size: f
 /// The "Move to Trash…" entry of a context menu, in red since it removes files.
 /// Closes the menu when clicked. Returns whether it was clicked.
 pub fn trash_menu_button(ui: &mut egui::Ui) -> bool {
-    let label = icon_and_text(icons::TRASH, "Move to Trash…", theme::ERROR);
+    let error = theme::palette(ui.ctx()).error;
+    let label = icon_and_text(icons::TRASH, "Move to Trash…", error);
     let clicked = ui.button(label).clicked();
     if clicked {
         ui.close();
@@ -60,8 +61,9 @@ pub fn trash_menu_button(ui: &mut egui::Ui) -> bool {
 /// A value too long for the line is cut short, with the full text on hover.
 pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText>) {
     let size = Vec2::new(ui.available_width(), VALUE_ROW_HEIGHT);
+    let text_weak = theme::palette(ui.ctx()).text_weak;
     ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-        ui.label(RichText::new(label).color(theme::TEXT_WEAK));
+        ui.label(RichText::new(label).color(text_weak));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add(Label::new(value).truncate());
         });
@@ -70,13 +72,14 @@ pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText
 
 /// The one prominent action of a panel: full width, filled with the accent color.
 pub fn primary_button(ui: &egui::Ui, glyph: &str, text: &str) -> Button<'static> {
-    let glyph = icon(glyph).color(theme::TEXT_ON_ACCENT);
+    let palette = theme::palette(ui.ctx());
+    let glyph = icon(glyph).color(palette.text_on_accent);
     let label = RichText::new(text)
         .family(fonts::semibold())
-        .color(theme::TEXT_ON_ACCENT);
+        .color(palette.text_on_accent);
     let size = Vec2::new(ui.available_width(), theme::PRIMARY_BUTTON_HEIGHT);
     Button::new((glyph, label))
-        .fill(theme::ACCENT)
+        .fill(palette.accent)
         .corner_radius(theme::ROW_CORNER_RADIUS)
         .min_size(size)
 }
@@ -90,10 +93,11 @@ pub fn empty_state(ui: &mut egui::Ui, glyph: &str, title: &str, hint: &str) {
     let small = text_font(theme::SMALL_SIZE);
     let title = format!("\n{title}\n");
 
+    let palette = theme::palette(ui.ctx());
     let mut job = LayoutJob::default();
-    append(&mut job, glyph, icon, theme::TEXT_FAINT, 0.0);
-    append(&mut job, &title, body, theme::TEXT, 0.0);
-    append(&mut job, hint, small, theme::TEXT_WEAK, 0.0);
+    append(&mut job, glyph, icon, palette.text_faint, 0.0);
+    append(&mut job, &title, body, palette.text, 0.0);
+    append(&mut job, hint, small, palette.text_weak, 0.0);
 
     ui.centered_and_justified(|ui| ui.label(job));
 }

@@ -179,9 +179,10 @@ fn singles_group(
 
 fn unreadable_group(ui: &mut egui::Ui, files: &[UnreadableFile]) {
     headings::group(ui, "Unreadable files", files.len());
+    let error = theme::palette(ui.ctx()).error;
     for file in files {
         let name = display_name(&file.path);
-        ui.label(widgets::icon_and_text(icons::FILE_X, &name, theme::ERROR))
+        ui.label(widgets::icon_and_text(icons::FILE_X, &name, error))
             .on_hover_text(error_message(&file.error));
     }
 }

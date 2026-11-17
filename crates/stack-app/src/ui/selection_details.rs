@@ -10,7 +10,7 @@ use crate::display_text::{format_aperture, format_capture_time, format_exposure}
 use crate::ui::headings;
 use crate::ui::info_card;
 use crate::ui::stack_settings;
-use crate::ui::theme;
+use crate::ui::theme::{self, Palette};
 use crate::ui::two_line_text::TwoLineText;
 use crate::ui::widgets;
 
@@ -116,16 +116,19 @@ fn frames_text(count: usize, total: usize) -> String {
 /// The result's size, and the settings and frames it was made with, which may differ
 /// from the current ones. The stack has `frame_count` frames.
 fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
+    let palette = theme::palette(ui.ctx());
     match result {
-        ResultState::NotStacked => widgets::labeled_value(ui, "Status", weak("Not stacked yet")),
-        ResultState::Stacking => widgets::labeled_value(ui, "Status", weak("Stacking…")),
+        ResultState::NotStacked => {
+            widgets::labeled_value(ui, "Status", weak(palette, "Not stacked yet"));
+        }
+        ResultState::Stacking => widgets::labeled_value(ui, "Status", weak(palette, "Stacking…")),
         ResultState::Stacked {
             size,
             settings,
             stacked_count,
         } => {
             let size = size.to_string();
-            let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, theme::ACCENT);
+            let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, palette.accent);
             widgets::labeled_value(ui, "Size", check);
             widgets::labeled_value(ui, "Stacked", frames_text(*stacked_count, frame_count));
             let smoothing = stack_settings::smoothing_label(settings.smoothing);
@@ -142,6 +145,6 @@ fn alignment_text(alignment: Alignment) -> &'static str {
     }
 }
 
-fn weak(text: &str) -> WidgetText {
-    RichText::new(text).color(theme::TEXT_WEAK).into()
+fn weak(palette: &Palette, text: &str) -> WidgetText {
+    RichText::new(text).color(palette.text_weak).into()
 }

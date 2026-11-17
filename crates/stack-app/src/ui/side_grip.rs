@@ -57,7 +57,7 @@ impl SideGrip {
                 let opacity = ui.ctx().animate_bool(self.id, active);
                 if opacity > 0.0 {
                     let pill = Rect::from_center_size(zone.center(), PILL_SIZE);
-                    let color = theme::GRIP.gamma_multiply(opacity);
+                    let color = theme::palette(ui.ctx()).grip.gamma_multiply(opacity);
                     ui.painter().rect_filled(pill, PILL_CORNER_RADIUS, color);
                 }
                 response

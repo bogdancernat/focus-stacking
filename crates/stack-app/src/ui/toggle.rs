@@ -36,6 +36,7 @@ impl Widget for Toggle<'_> {
         let (on, label) = (*self.on, self.label);
         response.widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on, label));
 
+        let palette = theme::palette(ui.ctx());
         let painter = ui.painter();
         let font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
         painter.text(
@@ -43,19 +44,19 @@ impl Widget for Toggle<'_> {
             Align2::LEFT_CENTER,
             label,
             font,
-            theme::TEXT,
+            palette.text,
         );
 
         // Slides over a few frames instead of jumping.
         let how_on = ui.ctx().animate_bool_responsive(response.id, on);
         let track = Align2::RIGHT_CENTER.align_size_within_rect(TRACK_SIZE, rect);
-        let fill = theme::SLIDER_RAIL.lerp_to_gamma(theme::ACCENT, how_on);
+        let fill = palette.slider_rail.lerp_to_gamma(palette.accent, how_on);
         let radius = track.height() / 2.0;
         painter.rect_filled(track, radius, fill);
         let knob_radius = radius - KNOB_INSET;
         let knob_x = egui::lerp(track.x_range().shrink(radius), how_on);
         let knob = Pos2::new(knob_x, track.center().y);
-        painter.circle_filled(knob, knob_radius, theme::SLIDER_THUMB);
+        painter.circle_filled(knob, knob_radius, palette.slider_thumb);
         response
     }
 }

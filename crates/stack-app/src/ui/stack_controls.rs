@@ -97,16 +97,18 @@ pub fn show(ui: &mut egui::Ui, button: &StackButton) -> Option<StackAction> {
 fn stack_button(ui: &egui::Ui) -> Button<'static> {
     let shortcut = ui.ctx().format_shortcut(&STACK_SHORTCUT);
     // Dimmer than the label, as shortcuts are on other buttons.
-    let shortcut = RichText::new(shortcut).color(theme::TEXT_ON_ACCENT.gamma_multiply(0.7));
+    let dimmed = theme::palette(ui.ctx()).text_on_accent.gamma_multiply(0.7);
+    let shortcut = RichText::new(shortcut).color(dimmed);
     widgets::primary_button(ui, icons::STACK, "Stack").shortcut_text(shortcut)
 }
 
 /// What the run is doing on the left, and how far along it is on the right.
 fn progress_text(ui: &mut egui::Ui, progress: Option<Progress>, queue: Option<QueuePosition>) {
     let size = Vec2::new(ui.available_width(), PROGRESS_TEXT_HEIGHT);
+    let text_weak = theme::palette(ui.ctx()).text_weak;
     ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
         let percent = progress_line::percent(progress);
-        ui.label(RichText::new(percent).small().color(theme::TEXT_WEAK));
+        ui.label(RichText::new(percent).small().color(text_weak));
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             let label = RichText::new(progress_line::label(progress, queue)).small();
             ui.add(Label::new(label).truncate());
