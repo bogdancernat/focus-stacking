@@ -3,6 +3,8 @@
 use eframe::egui;
 
 use super::StackerApp;
+use crate::excluded_frames::FrameUse;
+use crate::frame_contributions::Contributions;
 use crate::ui::filmstrip::{FilmstripAction, Strip};
 use crate::view_mode::ViewMode;
 
@@ -16,8 +18,60 @@ impl StackerApp {
             stack,
             shown_frame,
             excluded: folder.scanned()?.excluded(index)?,
+            contributions: self.contributions(),
             thumbnails: &folder.thumbnails,
         })
+    }
+
+    /// How much each frame of the selected stack added to its result, once the
+    /// result is loaded.
+    fn contributions(&self) -> Option<Contributions<'_>> {
+        let stack = self.selected_stack()?;
+        // While the stack is restacked, its old result's shares would mislead.
+        if self
+            .stack_run
+            .as_ref()
+            .is_some_and(|run| run.stack == stack)
+        {
+            return None;
+        }
+        let result = self.results.get(stack)?;
+        let shown = self.results.shown(stack)?;
+        Some(Contributions::new(&result.stacked_frames, &shown.shares))
+    }
+
+    /// The selected stack's frames that its result barely used and that are still
+    /// included, by index into its frames.
+    pub(super) fn unused_included_frames(&self) -> Vec<usize> {
+        let (Some(stack), Some(contributions)) = (self.selected_stack(), self.contributions())
+        else {
+            return Vec::new();
+        };
+        let Some(excluded) = self
+            .folder
+            .as_ref()
+            .and_then(|folder| folder.scanned()?.excluded(stack))
+        else {
+            return Vec::new();
+        };
+        contributions
+            .unused_frames()
+            .into_iter()
+            .filter(|&frame| excluded.frame_use(frame) == FrameUse::Included)
+            .collect()
+    }
+
+    /// Leaves out the selected stack's frames that its result barely used.
+    pub(super) fn exclude_unused_frames(&mut self) {
+        let unused = self.unused_included_frames();
+        let stack = self.selected_stack();
+        let (Some(stack), Some(folder)) = (stack, &mut self.folder) else {
+            return;
+        };
+        if let Some(scanned) = folder.scanned_mut() {
+            scanned.exclude_frames(stack, &unused);
+        }
+        self.show_notice(format!("Excluded {} unused frames", unused.len()));
     }
 
     pub(super) fn handle_filmstrip_action(

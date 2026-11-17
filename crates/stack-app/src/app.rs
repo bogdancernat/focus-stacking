@@ -112,6 +112,7 @@ impl StackerApp {
             InspectorAction::Stack(StackAction::Start) => self.start_stacking(egui_ctx),
             InspectorAction::Stack(StackAction::Cancel) => self.cancel_stacking(),
             InspectorAction::Export => self.start_export(egui_ctx),
+            InspectorAction::ExcludeUnusedFrames => self.exclude_unused_frames(),
         }
     }
 
@@ -137,6 +138,7 @@ impl StackerApp {
             stack: self.stack_button(),
             export: self.export_button(),
             details: self.selection_details(),
+            unused_frames: self.unused_included_frames().len(),
         };
         let inspector_action = ui::inspector::show(ui, glass, &mut self.settings, &inspector);
         let strip = self.filmstrip();

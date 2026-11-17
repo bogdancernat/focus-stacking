@@ -8,6 +8,7 @@ mod display_text;
 mod excluded_frames;
 mod export;
 mod found_result;
+mod frame_contributions;
 mod frame_preview;
 mod opened_folder;
 mod preview_source;

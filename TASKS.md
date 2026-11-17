@@ -286,7 +286,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - Exclusions last while the folder is open. A cached result also records the frames it was made from,
     so reopening the folder restores that result's exclusions.
   - ✔ Check: exclude the first 5 frames of A and restack. The near part of the subject goes soft, and the log says 15 frames.
-- [ ] **7.7 Frame contribution hint** (M)
+- [x] **7.7 Frame contribution hint** (M)
   - After stacking, count the share of the depth map each frame wins.
   - A thin bar under each filmstrip thumbnail shows that share.
     Frames under a threshold (a named constant, about 0.5 %) are marked "unused".

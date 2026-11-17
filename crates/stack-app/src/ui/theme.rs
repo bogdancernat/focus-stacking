@@ -61,6 +61,10 @@ pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 /// Dims the thumbnail of a frame left out of stacking. Dark enough to tell at a glance,
 /// light enough to still recognise the frame.
 pub const EXCLUDED_DIM: Color32 = Color32::from_black_alpha(160);
+/// The empty part of a frame's contribution bar under a filmstrip thumbnail.
+pub const BAR_TRACK: Color32 = Color32::from_rgba_unmultiplied_const(255, 255, 255, 22);
+/// Behind a small tag drawn over a thumbnail, so it reads over any image.
+pub const TAG_BACKGROUND: Color32 = Color32::from_black_alpha(190);
 /// Background of the selected library entry: a dark shade of the accent.
 pub const SELECTION_FILL: Color32 = Color32::from_rgb(38, 62, 96);
 /// Background of a library entry under the pointer, translucent like [`SECTION_BAND`].
@@ -125,6 +129,11 @@ pub const SIDE_PANEL_WIDTH_RANGE: std::ops::RangeInclusive<f32> = 200.0..=420.0;
 pub const FILMSTRIP_HEIGHT: f32 = 112.0;
 /// Width-to-height ratio of a thumbnail slot: the 4:3 Micro Four Thirds sensor.
 pub const THUMBNAIL_ASPECT: f32 = 4.0 / 3.0;
+/// Height of the contribution bar under a filmstrip thumbnail, in points: thin, so the
+/// thumbnail keeps nearly all of the strip's height.
+pub const CONTRIBUTION_BAR_HEIGHT: f32 = 3.0;
+/// Gap between a filmstrip thumbnail and its contribution bar, in points.
+pub const CONTRIBUTION_BAR_GAP: f32 = 3.0;
 /// Size of the thumbnail beside each library entry.
 pub const LIBRARY_THUMBNAIL_SIZE: Vec2 = Vec2::new(48.0, 36.0);
 /// Rounding of thumbnail slots and of the highlight behind library entries.

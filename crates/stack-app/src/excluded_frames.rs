@@ -46,6 +46,11 @@ impl ExcludedFrames {
         }
     }
 
+    /// Leaves the frame at `frame` out.
+    pub fn exclude(&mut self, frame: usize) {
+        self.0.insert(frame);
+    }
+
     /// The frames of a `frame_count`-frame stack that are left in, by index, in shot order.
     pub fn included(&self, frame_count: usize) -> Vec<usize> {
         (0..frame_count)

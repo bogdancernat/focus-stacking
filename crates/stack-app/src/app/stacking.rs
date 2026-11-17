@@ -167,7 +167,7 @@ impl StackerApp {
             stored,
         });
         if self.selected_stack() == Some(stack) {
-            self.results.show(stack, &previews, egui_ctx);
+            self.results.show(stack, previews, egui_ctx);
         }
         if let Some(error) = cache_error {
             self.show_error(&error);

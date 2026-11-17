@@ -96,6 +96,26 @@ impl ScannedFolder {
         Some(frame_use)
     }
 
+    /// Leaves `frames` of the stack at `stack` out of stacking. Frames past its end
+    /// are skipped.
+    pub fn exclude_frames(&mut self, stack: usize, frames: &[usize]) {
+        let (Some(frames_of_stack), Some(excluded)) =
+            (self.groups.stacks.get(stack), self.excluded.get_mut(stack))
+        else {
+            return;
+        };
+        let frame_count = frames_of_stack.frames.len();
+        for &frame in frames.iter().filter(|&&frame| frame < frame_count) {
+            excluded.exclude(frame);
+        }
+        tracing::info!(
+            "Stack {}: excluded {} frames, {} of {frame_count} frames included",
+            stack + 1,
+            frames.len(),
+            excluded.included_count(frame_count)
+        );
+    }
+
     /// The included frames of the stack at `stack`, ready to stack, or `None` if
     /// there is no such stack.
     pub fn stack_request(&self, stack: usize) -> Option<StackRequest> {

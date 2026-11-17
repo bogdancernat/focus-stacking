@@ -3,19 +3,22 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{DepthMap, LinearImage, PreviewImage, ResultCache};
+use stack_core::{DepthMap, FrameShares, LinearImage, PreviewImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::max_texture_edge;
 use crate::stack_result::StoredResult;
 use crate::viewer_texture::ViewerTexture;
 
-/// A finished stack's image and depth map, made small enough to upload.
+/// A finished stack's image and depth map, made small enough to upload, and how
+/// much each frame added to it.
 pub struct ResultPreviews {
     /// The result in sRGB, shrunk to fit a texture if needed.
     pub image: PreviewImage,
     /// The depth map in gray levels, nearest white, shrunk like `image`.
     pub depth: PreviewImage,
+    /// Each stacked frame's share of the full-size depth map.
+    pub shares: FrameShares,
 }
 
 impl ResultPreviews {
@@ -25,6 +28,7 @@ impl ResultPreviews {
         Self {
             image: PreviewImage::from_linear(image).into_thumbnail(max_edge),
             depth: depth.to_preview().into_thumbnail(max_edge),
+            shares: FrameShares::of(depth),
         }
     }
 }
@@ -37,15 +41,18 @@ pub struct ShownResult {
     pub image: ViewerTexture,
     /// The depth map.
     pub depth: ViewerTexture,
+    /// Each stacked frame's share of the result.
+    pub shares: FrameShares,
 }
 
 impl ShownResult {
     /// Uploads `previews` as the result of the stack at index `stack`.
-    pub fn upload(stack: usize, previews: &ResultPreviews, egui_ctx: &egui::Context) -> Self {
+    pub fn upload(stack: usize, previews: ResultPreviews, egui_ctx: &egui::Context) -> Self {
         Self {
             stack,
             image: ViewerTexture::upload(egui_ctx, "stack result", &previews.image),
             depth: ViewerTexture::upload(egui_ctx, "depth map", &previews.depth),
+            shares: previews.shares,
         }
     }
 }

@@ -7,12 +7,12 @@
 use eframe::egui;
 use egui::{Button, Key, Modifiers, Rect, ScrollArea, Stroke, StrokeKind, Vec2};
 use egui_phosphor::regular as icons;
-use stack_core::{FocusStack, Frame};
+use stack_core::FocusStack;
 
-use crate::display_text::display_name;
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
+use crate::frame_contributions::Contributions;
 use crate::thumbnails::Thumbnails;
-use crate::ui::frame_thumbnail;
+use crate::ui::frame_thumbnail::{self, FrameMarks};
 use crate::ui::glass::{self, Glass};
 use crate::ui::theme;
 use crate::ui::widgets;
@@ -24,6 +24,8 @@ pub struct Strip<'a> {
     pub shown_frame: usize,
     /// The stack's frames that are left out of stacking.
     pub excluded: &'a ExcludedFrames,
+    /// How much each frame added to the stack's result, once it has one.
+    pub contributions: Option<Contributions<'a>>,
     pub thumbnails: &'a Thumbnails,
 }
 
@@ -99,25 +101,35 @@ fn frame_strip(
     stepped_to: Option<usize>,
 ) -> Option<FilmstripAction> {
     let height = ui.available_height();
-    let size = Vec2::new(height * theme::THUMBNAIL_ASPECT, height);
+    let width = frame_thumbnail::thumbnail_height(height) * theme::THUMBNAIL_ASPECT;
+    let size = Vec2::new(width, height);
+    let max_share = strip
+        .contributions
+        .map_or(0.0, |contributions| contributions.max_share());
     let outlined = stepped_to.unwrap_or(strip.shown_frame);
     let mut picked = None;
     ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
             for (index, frame) in strip.stack.frames.iter().enumerate() {
-                let frame_use = strip.excluded.frame_use(index);
+                let marks = FrameMarks {
+                    frame_use: strip.excluded.frame_use(index),
+                    contribution: strip
+                        .contributions
+                        .and_then(|contributions| contributions.of_frame(index)),
+                    max_share,
+                };
                 let thumbnail = strip.thumbnails.get(&frame.path);
-                let response = frame_thumbnail::show(ui, thumbnail, size, frame_use);
+                let response = frame_thumbnail::show(ui, thumbnail, size, &marks);
                 if index == outlined {
-                    outline(ui, response.rect);
+                    outline(ui, frame_thumbnail::image_rect(response.rect));
                 }
                 if stepped_to == Some(index) {
                     response.scroll_to_me(None);
                 }
-                if let Some(action) = context_menu(&response, index, frame_use) {
+                if let Some(action) = context_menu(&response, index, marks.frame_use) {
                     picked = Some(action);
                 }
-                let hint = frame_hint(index, frame, frame_use);
+                let hint = frame_thumbnail::hint(index, frame, &marks);
                 if response.on_hover_text(hint).clicked() {
                     picked = Some(FilmstripAction::Show(index));
                 }
@@ -147,14 +159,6 @@ fn context_menu(
         }
     });
     picked
-}
-
-fn frame_hint(index: usize, frame: &Frame, frame_use: FrameUse) -> String {
-    let name = display_name(&frame.path);
-    match frame_use {
-        FrameUse::Included => format!("Frame {} · {name}", index + 1),
-        FrameUse::Excluded => format!("Frame {} · {name}\nExcluded from the stack", index + 1),
-    }
 }
 
 fn outline(ui: &egui::Ui, rect: Rect) {

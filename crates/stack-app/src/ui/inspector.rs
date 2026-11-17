@@ -57,6 +57,8 @@ pub struct Inspector {
     pub export: ExportButton,
     /// The selected stack or image, if one is selected.
     pub details: Option<Details>,
+    /// How many included frames of the selected stack its result barely used.
+    pub unused_frames: usize,
 }
 
 /// What the user asked for in the inspector.
@@ -64,6 +66,8 @@ pub struct Inspector {
 pub enum InspectorAction {
     Stack(StackAction),
     Export,
+    /// Leave out the selected stack's frames that its result barely used.
+    ExcludeUnusedFrames,
 }
 
 /// Shows the panel, editing `settings` in place, and returns what the user asked
@@ -79,6 +83,7 @@ pub fn show(
         if let Some(details) = &inspector.details {
             selection_details::show(ui, details);
         }
+        let exclude_unused = exclude_unused_button(ui, inspector.unused_frames);
         // The settings of a running stack are fixed.
         let editable = !matches!(inspector.stack, StackButton::Running { .. });
         ui.add_enabled_ui(editable, |ui| stack_settings(ui, settings));
@@ -89,8 +94,28 @@ pub fn show(
                 stack_controls::show(ui, &inspector.stack)
             })
             .inner;
-        stack.map(InspectorAction::Stack).or(export)
+        stack
+            .map(InspectorAction::Stack)
+            .or(export)
+            .or(exclude_unused)
     })
+}
+
+/// A button that leaves out the `count` frames the result barely used, if there are any.
+fn exclude_unused_button(ui: &mut egui::Ui, count: usize) -> Option<InspectorAction> {
+    if count == 0 {
+        return None;
+    }
+    ui.add_space(theme::SECTION_GAP_BELOW);
+    let label = format!("Exclude Unused Frames ({count})");
+    let size = Vec2::new(ui.available_width(), 0.0);
+    let hint = "Leave out the frames marked Unused in the filmstrip: they are the sharpest \
+        almost nowhere in the result, so restacking without them is faster. \
+        Only a hint: with Pyramid blending, an unused frame can still add some coarse detail.";
+    ui.add(Button::new((widgets::icon(icons::BROOM), label)).min_size(size))
+        .on_hover_text(hint)
+        .clicked()
+        .then_some(InspectorAction::ExcludeUnusedFrames)
 }
 
 fn stack_settings(ui: &mut egui::Ui, settings: &mut StackSettings) {

@@ -94,7 +94,7 @@ impl StackResults {
     }
 
     /// Shows `previews` as the result of the stack at index `stack`.
-    pub fn show(&mut self, stack: usize, previews: &ResultPreviews, egui_ctx: &egui::Context) {
+    pub fn show(&mut self, stack: usize, previews: ResultPreviews, egui_ctx: &egui::Context) {
         self.shown = Some(ShownResult::upload(stack, previews, egui_ctx));
         self.loading = None;
     }
@@ -175,7 +175,7 @@ impl StackResults {
         self.loading = None;
         match outcome {
             Ok(previews) => {
-                self.shown = Some(ShownResult::upload(stack, &previews, egui_ctx));
+                self.shown = Some(ShownResult::upload(stack, previews, egui_ctx));
                 Ok(())
             }
             Err(error) => Err(self.forget(stack, error)),

@@ -11,6 +11,7 @@ use stack_core::{
 };
 
 use crate::background_job::BackgroundJob;
+use crate::frame_contributions;
 use crate::frame_preview::max_texture_edge;
 use crate::shown_result::ResultPreviews;
 use crate::stack_request::StackRequest;
@@ -95,6 +96,7 @@ impl StackRun {
                     Err(error) => return Err(error.into()),
                 };
             let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
+            frame_contributions::log(request.stack, &request.stacked_frames, &previews.shares);
             job.report(Progress::new(Stage::Saving, 0, 1));
             Ok(Stacked::keep(output, previews, request, &settings, &cache))
         })?;

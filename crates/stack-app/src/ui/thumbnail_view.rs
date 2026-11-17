@@ -20,11 +20,17 @@ pub fn show(
     sense: Sense,
 ) -> egui::Response {
     let (slot, response) = ui.allocate_exact_size(size, sense);
-    let painter = ui.painter_at(slot);
+    paint(&ui.painter_at(slot), thumbnail, slot);
+    response
+}
+
+/// Draws `thumbnail` fitted into `slot`, on a canvas-colored background, with a
+/// `painter` clipped to the slot.
+pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
     painter.rect_filled(slot, theme::THUMBNAIL_CORNER_RADIUS, theme::CANVAS);
 
     match thumbnail {
-        Some(Thumbnail::Ready(texture)) => paint_fitted(&painter, texture, slot),
+        Some(Thumbnail::Ready(texture)) => paint_fitted(painter, texture, slot),
         Some(Thumbnail::Failed) => {
             let font = FontId::new(theme::ICON_SIZE, fonts::icons());
             let glyph = icons::WARNING_CIRCLE;
@@ -39,7 +45,6 @@ pub fn show(
         // The empty slot is placeholder enough; thumbnails take a fraction of a second.
         Some(Thumbnail::Loading) | None => {}
     }
-    response
 }
 
 /// Draws `texture` as large as fits in `slot`, centered and keeping its aspect ratio.
