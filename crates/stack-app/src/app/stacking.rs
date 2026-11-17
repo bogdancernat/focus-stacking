@@ -104,7 +104,7 @@ impl StackerApp {
         self.stack_run = None;
         let end = match outcome {
             RunOutcome::Finished { stacked, took } => {
-                self.keep_result(stack, stacked, took, egui_ctx)
+                self.keep_result(stack, *stacked, took, egui_ctx)
             }
             RunOutcome::Cancelled => {
                 self.show_notice("Stacking cancelled".to_owned());

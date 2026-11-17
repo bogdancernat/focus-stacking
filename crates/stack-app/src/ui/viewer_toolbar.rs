@@ -1,18 +1,17 @@
-//! The viewer's toolbar: zoom buttons, the Frame / Result / Depth view switch,
-//! whether the shown frame is its quick embedded JPEG or its decoded RAW, the
-//! appearance menu, and a bug icon with the app version and GPU on hover.
+//! The viewer's toolbar: zoom buttons, whether the shown frame is its quick embedded
+//! JPEG or its decoded RAW, the appearance menu, and a bug icon with the app version
+//! and GPU on hover.
 //!
-//! Result and Depth are enabled once the selected stack has them.
+//! The result and the depth map are picked in the filmstrip, after the frames.
 
 use eframe::egui;
 use egui::{Align, Key, Layout, Modifiers, Rect, RichText, Sense, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
-use crate::stack_result::ResultView;
 use crate::ui::about_icon;
 use crate::ui::glass::Glass;
-use crate::ui::segmented::{self, Segment, SegmentState};
+use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
 use crate::ui::widgets;
@@ -32,35 +31,22 @@ pub enum ZoomPreset {
 /// rounded corner.
 const RIGHT_TEXT_PADDING: f32 = 10.0;
 
-/// The view modes, in the order of the view switch's segments.
-const VIEW_MODES: [ViewMode; 3] = [ViewMode::Frame, ViewMode::Result, ViewMode::Depth];
-
-/// What the user asked for in the toolbar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToolbarAction {
-    /// Switch to this view mode.
-    Show(ViewMode),
-    /// Apply this zoom.
-    Zoom(ZoomPreset),
-}
-
-/// Shows the toolbar with `shown` selected, offering the modes the selected stack's
-/// `result` allows. Returns what the user picked with a button or a shortcut.
+/// Shows the toolbar for the viewer in mode `shown`. Returns the zoom the user picked
+/// with a button or a shortcut.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     shown: ViewMode,
-    result: Option<ResultView<'_>>,
     raw_decode: Option<&RawDecode>,
     gpu_name: &str,
-) -> Option<ToolbarAction> {
+) -> Option<ZoomPreset> {
     let panel = egui::Panel::top("viewer_toolbar");
     glass.panel(ui, panel, theme::TOOLBAR_MARGIN, |ui| {
+        // As tall as the segmented controls elsewhere, so the toolbar keeps its height.
         let size = Vec2::new(ui.available_width(), segmented::HEIGHT);
         let (row, _) = ui.allocate_exact_size(size, Sense::hover());
         let left = Layout::left_to_right(Align::Center);
-        let zoom = in_row(ui, row, left, zoom_buttons).map(ToolbarAction::Zoom);
-        let picked = view_switch(ui, row, shown, result).map(ToolbarAction::Show);
+        let zoom = in_row(ui, row, left, zoom_buttons);
         let right = Layout::right_to_left(Align::Center);
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
         in_row(ui, inset, right, |ui| {
@@ -71,7 +57,7 @@ pub fn show(
                 raw_status(ui, raw_decode);
             }
         });
-        zoom.or(picked)
+        zoom
     })
 }
 
@@ -137,49 +123,5 @@ fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
         Some(ZoomPreset::ActualPixels)
     } else {
         None
-    }
-}
-
-/// The Frame / Result / Depth switch, centred in `row`. Returns the mode picked.
-fn view_switch(
-    ui: &mut egui::Ui,
-    row: Rect,
-    shown: ViewMode,
-    result: Option<ResultView<'_>>,
-) -> Option<ViewMode> {
-    let has_depth = matches!(result, Some(ResultView::Final { .. } | ResultView::Loading));
-    let no_result = result
-        .is_none()
-        .then_some("Stack the selected stack to see its result");
-    let no_depth = (!has_depth).then_some("The depth map appears once stacking finishes");
-    let segments = [
-        Segment {
-            label: "Frame",
-            hint: "Show the selected frame (Space)",
-            state: segment_state(shown == ViewMode::Frame, None),
-        },
-        Segment {
-            label: "Result",
-            hint: "Show the stacked result (Space)",
-            state: segment_state(shown == ViewMode::Result, no_result),
-        },
-        Segment {
-            label: "Depth",
-            hint: "Show which frame is sharpest where, nearest white (D)",
-            state: segment_state(shown == ViewMode::Depth, no_depth),
-        },
-    ];
-    let width = segmented::fit_width(ui, &segments);
-    let rect = Rect::from_center_size(row.center(), Vec2::new(width, row.height()));
-    let index = segmented::show_at(ui, rect, "view_mode", &segments)?;
-    VIEW_MODES.get(index).copied()
-}
-
-/// A segment's state: chosen if it is `shown`, else unavailable for the reason given.
-fn segment_state(shown: bool, unavailable: Option<&'static str>) -> SegmentState {
-    match (shown, unavailable) {
-        (true, _) => SegmentState::Chosen,
-        (false, Some(reason)) => SegmentState::Unavailable(reason),
-        (false, None) => SegmentState::Available,
     }
 }

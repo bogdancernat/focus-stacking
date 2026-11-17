@@ -1,8 +1,12 @@
-//! Draws a thumbnail fitted into a fixed-size slot, with a placeholder while it loads.
+//! Draws a thumbnail fitted into a fixed-size slot, with a placeholder while it loads,
+//! and the tag and outline thumbnails can carry.
 //! Also draws any texture fitted into a rectangle, for the viewer.
 
 use eframe::egui;
-use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, TextureHandle, Vec2};
+use egui::{
+    Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle,
+    Vec2,
+};
 use egui_phosphor::regular as icons;
 
 use crate::thumbnails::Thumbnail;
@@ -11,6 +15,15 @@ use crate::ui::theme;
 
 /// Texture coordinates that cover the whole texture.
 const FULL_TEXTURE: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+
+/// Gap between a tag and the thumbnail's top-left corner, in points.
+const TAG_INSET: f32 = 3.0;
+
+/// Room around a tag's text, in points.
+const TAG_PADDING: Vec2 = Vec2::new(4.0, 1.0);
+
+/// Roundness of a tag, in points.
+const TAG_CORNER_RADIUS: f32 = 2.0;
 
 /// Draws `thumbnail` fitted into `slot`, on a canvas-colored background, with a
 /// `painter` clipped to the slot.
@@ -40,6 +53,27 @@ pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
 pub fn paint_fitted(painter: &Painter, texture: &TextureHandle, slot: Rect) {
     let image_rect = fit_within(texture.size_vec2(), slot);
     painter.image(texture.id(), image_rect, FULL_TEXTURE, Color32::WHITE);
+}
+
+/// Draws a small dark tag reading `text` in `color` in the top-left corner of `image`.
+pub fn paint_tag(painter: &Painter, image: Rect, text: &str, color: Color32) {
+    let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
+    let galley = painter.layout_no_wrap(text.to_owned(), font, color);
+    let tag = Rect::from_min_size(
+        image.left_top() + Vec2::splat(TAG_INSET),
+        galley.size() + TAG_PADDING * 2.0,
+    );
+    painter.rect_filled(tag, TAG_CORNER_RADIUS, theme::TAG_BACKGROUND);
+    painter.galley(tag.min + TAG_PADDING, galley, color);
+}
+
+/// Outlines the thumbnail in `image` in the accent color, as the one the viewer shows.
+pub fn outline(ui: &egui::Ui, image: Rect) {
+    let accent = theme::palette(ui.ctx()).accent;
+    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, accent);
+    let radius = theme::THUMBNAIL_CORNER_RADIUS;
+    ui.painter()
+        .rect_stroke(image, radius, stroke, StrokeKind::Inside);
 }
 
 /// The largest rectangle with the aspect ratio of `image_size`, centered in `slot`.

@@ -10,15 +10,15 @@ use stack_core::{
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::max_texture_edge;
 use crate::stack_result::StoredResult;
-use crate::viewer_texture::ViewerTexture;
+use crate::texture_with_thumbnail::{PreviewWithThumbnail, TextureWithThumbnail};
 
-/// A finished stack's image and depth map, made small enough to upload, and how
-/// much each frame added to it.
+/// A finished stack's image and depth map, made small enough to upload, with their
+/// filmstrip thumbnails, and how much each frame added to it.
 pub struct ResultPreviews {
     /// The result in sRGB, shrunk to fit a texture if needed.
-    pub image: PreviewImage,
+    pub image: PreviewWithThumbnail,
     /// The depth map in gray levels, nearest white, shrunk like `image`.
-    pub depth: PreviewImage,
+    pub depth: PreviewWithThumbnail,
     /// Each stacked frame's share of the full-size depth map.
     pub shares: FrameShares,
 }
@@ -38,21 +38,21 @@ impl ResultPreviews {
             PreviewImage::from_linear(image, DisplayLook::Neutral).into_thumbnail(max_edge);
         let depth_preview = depth.to_preview().into_thumbnail(max_edge);
         Self {
-            image: image_preview.upright(orientation),
-            depth: depth_preview.upright(orientation),
+            image: PreviewWithThumbnail::new(image_preview.upright(orientation)),
+            depth: PreviewWithThumbnail::new(depth_preview.upright(orientation)),
             shares: FrameShares::of(depth),
         }
     }
 }
 
-/// A stack's result, uploaded for the viewer.
+/// A stack's result, uploaded for the viewer and the filmstrip.
 pub struct ShownResult {
     /// Index of the stack in the opened folder.
     pub stack: usize,
     /// The stacked image.
-    pub image: ViewerTexture,
+    pub image: TextureWithThumbnail,
     /// The depth map.
-    pub depth: ViewerTexture,
+    pub depth: TextureWithThumbnail,
     /// Each stacked frame's share of the result.
     pub shares: FrameShares,
 }
@@ -62,8 +62,8 @@ impl ShownResult {
     pub fn upload(stack: usize, previews: ResultPreviews, egui_ctx: &egui::Context) -> Self {
         Self {
             stack,
-            image: ViewerTexture::upload(egui_ctx, "stack result", &previews.image),
-            depth: ViewerTexture::upload(egui_ctx, "depth map", &previews.depth),
+            image: TextureWithThumbnail::upload(egui_ctx, "stack result", &previews.image),
+            depth: TextureWithThumbnail::upload(egui_ctx, "depth map", &previews.depth),
             shares: previews.shares,
         }
     }

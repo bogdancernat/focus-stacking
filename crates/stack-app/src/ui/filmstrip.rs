@@ -1,27 +1,37 @@
-//! Bottom strip: thumbnails of the selected stack's frames, in shot order.
+//! Bottom strip: thumbnails of the selected stack's frames, in shot order, then an
+//! arrow and its result and depth map once it has them.
 //!
 //! Clicking a thumbnail, or pressing <kbd>←</kbd> / <kbd>→</kbd>, picks the frame
 //! shown in the viewer. Right-clicking one, or pressing <kbd>X</kbd> for the shown
-//! frame, leaves it out of stacking or puts it back.
+//! frame, leaves it out of stacking or puts it back. Clicking the result or the depth
+//! map shows it instead.
 
 use eframe::egui;
-use egui::{Button, Key, Modifiers, Rect, ScrollArea, Stroke, StrokeKind, Vec2};
+use egui::{Button, Key, Modifiers, ScrollArea, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::FocusStack;
 
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::frame_contributions::Contributions;
+use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnails;
 use crate::ui::frame_thumbnail::{self, FrameMarks};
 use crate::ui::glass::{self, Glass};
+use crate::ui::result_tiles::{self, TileScroll};
 use crate::ui::theme;
+use crate::ui::thumbnail_view;
 use crate::ui::widgets;
+use crate::view_mode::ViewMode;
 
-/// What the filmstrip shows: the selected stack's frames.
+/// What the filmstrip shows: the selected stack's frames, then its result.
 pub struct Strip<'a> {
     pub stack: &'a FocusStack,
-    /// Index of the frame shown in the viewer.
+    /// Index of the selected frame, outlined while the viewer shows frames.
     pub shown_frame: usize,
+    /// What the viewer shows: a frame, the result or the depth map.
+    pub shown: ViewMode,
+    /// The stack's result, if it has one or is being stacked.
+    pub result: Option<ResultView<'a>>,
     /// The stack's frames that are left out of stacking.
     pub excluded: &'a ExcludedFrames,
     /// How much each frame added to the stack's result, once it has one.
@@ -34,6 +44,10 @@ pub struct Strip<'a> {
 pub enum FilmstripAction {
     /// Show the frame at this index in the viewer.
     Show(usize),
+    /// Show the stack's result in the viewer.
+    ShowResult,
+    /// Show the stack's depth map in the viewer.
+    ShowDepth,
     /// Leave the frame at this index out of stacking, or put it back.
     ToggleExcluded(usize),
 }
@@ -108,7 +122,12 @@ fn frame_strip(
     let max_share = strip
         .contributions
         .map_or(0.0, |contributions| contributions.max_share());
-    let outlined = stepped_to.unwrap_or(strip.shown_frame);
+    let scroll = TileScroll::on_switch(ui, strip.shown);
+    let outlined = match (stepped_to, strip.shown) {
+        (Some(frame), _) => Some(frame),
+        (None, ViewMode::Frame) => Some(strip.shown_frame),
+        (None, ViewMode::Result | ViewMode::Depth) => None,
+    };
     let mut picked = None;
     ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -122,8 +141,8 @@ fn frame_strip(
                 };
                 let thumbnail = strip.thumbnails.get(&frame.path);
                 let response = frame_thumbnail::show(ui, thumbnail, size, &marks);
-                if index == outlined {
-                    outline(ui, frame_thumbnail::image_rect(response.rect));
+                if outlined == Some(index) {
+                    thumbnail_view::outline(ui, frame_thumbnail::image_rect(response.rect));
                 }
                 if stepped_to == Some(index) {
                     response.scroll_to_me(None);
@@ -135,6 +154,10 @@ fn frame_strip(
                 if response.on_hover_text(hint).clicked() {
                     picked = Some(FilmstripAction::Show(index));
                 }
+            }
+            if let Some(result) = strip.result {
+                let tiles = result_tiles::show(ui, result, strip.shown, size, scroll);
+                picked = picked.or(tiles);
             }
         });
     });
@@ -161,14 +184,6 @@ fn context_menu(
         }
     });
     picked
-}
-
-fn outline(ui: &egui::Ui, rect: Rect) {
-    let accent = theme::palette(ui.ctx()).accent;
-    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, accent);
-    let radius = theme::THUMBNAIL_CORNER_RADIUS;
-    ui.painter()
-        .rect_stroke(rect, radius, stroke, StrokeKind::Inside);
 }
 
 fn no_stack_hint(ui: &mut egui::Ui) {

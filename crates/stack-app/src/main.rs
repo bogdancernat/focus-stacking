@@ -27,6 +27,7 @@ mod stack_request;
 mod stack_result;
 mod stack_run;
 mod stacked;
+mod texture_with_thumbnail;
 mod thumbnails;
 mod ui;
 mod view_mode;

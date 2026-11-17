@@ -74,9 +74,22 @@ impl PreviewImage {
     ///
     /// An image that already fits is returned unchanged, without copying.
     pub fn into_thumbnail(self, max_edge: u32) -> Self {
+        if fitted_size(self.size, max_edge) == self.size {
+            return self;
+        }
+        self.thumbnail(max_edge)
+    }
+
+    /// A copy shrunk to fit within `max_edge` × `max_edge` pixels, keeping its aspect
+    /// ratio, while the image itself is kept.
+    pub fn thumbnail(&self, max_edge: u32) -> Self {
         let size = fitted_size(self.size, max_edge);
         if size == self.size {
-            return self;
+            // Cloned only when it already fits, so it is at most thumbnail-sized.
+            return Self {
+                size,
+                pixels: self.pixels.clone(),
+            };
         }
         let ImageSize { width, height } = self.size;
         let full = ImageBuffer::<Rgba<u8>, &[u8]>::from_raw(width, height, &self.pixels)

@@ -2,7 +2,7 @@
 //! is left out of stacking, over a bar showing how much it added to the result.
 
 use eframe::egui;
-use egui::{Align2, FontFamily, FontId, Painter, Pos2, Rect, Sense, Vec2};
+use egui::{Align2, FontId, Painter, Pos2, Rect, Sense, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::Frame;
 
@@ -17,13 +17,7 @@ use crate::ui::thumbnail_view;
 /// Label of the tag on a frame that added next to nothing to the result.
 const UNUSED_TAG: &str = "Unused";
 
-/// Gap between the tag and the thumbnail's top-left corner, in points.
-const TAG_INSET: f32 = 3.0;
-
-/// Room around the tag's text, in points.
-const TAG_PADDING: Vec2 = Vec2::new(4.0, 1.0);
-
-/// Roundness of the tag and the bar, in points.
+/// Roundness of the bar, in points.
 const CORNER_RADIUS: f32 = 2.0;
 
 /// What a filmstrip thumbnail marks on its frame.
@@ -67,7 +61,7 @@ pub fn show(
     if let Some(contribution) = marks.contribution {
         paint_bar(&painter, bar_rect(slot), contribution, marks.max_share);
         if let Contribution::Unused(_) = contribution {
-            paint_unused_tag(&painter, image);
+            thumbnail_view::paint_tag(&painter, image, UNUSED_TAG, theme::OVERLAY_WARNING);
         }
     }
     response
@@ -133,15 +127,4 @@ fn paint_bar(painter: &Painter, bar: Rect, contribution: Contribution, max_share
     let mut filled = bar;
     filled.set_width(bar.width() * fraction);
     painter.rect_filled(filled, CORNER_RADIUS, color);
-}
-
-fn paint_unused_tag(painter: &Painter, image: Rect) {
-    let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
-    let galley = painter.layout_no_wrap(UNUSED_TAG.to_owned(), font, theme::OVERLAY_WARNING);
-    let tag = Rect::from_min_size(
-        image.left_top() + Vec2::splat(TAG_INSET),
-        galley.size() + TAG_PADDING * 2.0,
-    );
-    painter.rect_filled(tag, CORNER_RADIUS, theme::TAG_BACKGROUND);
-    painter.galley(tag.min + TAG_PADDING, galley, theme::OVERLAY_WARNING);
 }

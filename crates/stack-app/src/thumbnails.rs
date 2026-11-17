@@ -11,7 +11,7 @@ use stack_core::{CancelToken, PreviewError, PreviewImage};
 use crate::display_text::{display_name, error_message};
 
 /// Longest edge of a thumbnail, in pixels: sharp in the filmstrip on a 2× display.
-const THUMBNAIL_EDGE: u32 = 256;
+pub const THUMBNAIL_EDGE: u32 = 256;
 
 /// A thumbnail made on a worker thread, on its way to the UI thread.
 struct LoadedThumbnail {

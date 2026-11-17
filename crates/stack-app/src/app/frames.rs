@@ -14,9 +14,12 @@ impl StackerApp {
         let index = self.selected_stack()?;
         let folder = self.folder.as_ref()?;
         let (stack, shown_frame) = folder.selected_stack()?;
+        let result = self.result_view();
         Some(Strip {
             stack,
             shown_frame,
+            shown: self.view.shown_with(result),
+            result,
             excluded: folder.scanned()?.excluded(index)?,
             contributions: self.contributions(),
             thumbnails: &folder.thumbnails,
@@ -89,6 +92,8 @@ impl StackerApp {
                 // Picking a frame means looking at frames.
                 self.view = ViewMode::Frame;
             }
+            FilmstripAction::ShowResult => self.view = ViewMode::Result,
+            FilmstripAction::ShowDepth => self.view = ViewMode::Depth,
             FilmstripAction::ToggleExcluded(frame) => {
                 if let Some(scanned) = folder.scanned_mut() {
                     scanned.toggle_excluded(stack, frame);

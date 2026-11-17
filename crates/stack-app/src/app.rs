@@ -152,9 +152,6 @@ impl StackerApp {
         self.viewport = viewport;
         let toast_action = ui::toast::show(ui.ctx(), glass, viewer.area, &self.messages());
 
-        if let Some(view) = viewer.picked {
-            self.view = view;
-        }
         if let Some(ToastAction::DismissError) = toast_action {
             self.last_error = None;
         }

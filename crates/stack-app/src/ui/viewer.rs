@@ -16,7 +16,7 @@ use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnail;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::theme;
-use crate::ui::viewer_toolbar::{self, ToolbarAction, ZoomPreset};
+use crate::ui::viewer_toolbar::{self, ZoomPreset};
 use crate::ui::viewport::Viewport;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
@@ -27,8 +27,6 @@ const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
 
 /// What the viewer did this frame.
 pub struct ViewerResponse {
-    /// A view mode the user switched to.
-    pub picked: Option<ViewMode>,
     /// The image to paint on the canvas, if one is shown.
     pub image: Option<PlacedImage>,
     /// The viewer's area between the panels, toolbar included.
@@ -59,20 +57,15 @@ pub fn show(
             let area = ui.max_rect();
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             let shown = mode.shown_with(result);
-            let action = viewer_toolbar::show(ui, glass, shown, result, raw_decode, gpu_name);
-            let (picked, preset) = match action {
-                Some(ToolbarAction::Show(mode)) => (Some(mode), None),
-                Some(ToolbarAction::Zoom(preset)) => (None, Some(preset)),
-                None => (None, None),
-            };
+            let preset = viewer_toolbar::show(ui, glass, shown, raw_decode, gpu_name);
             let mut canvas = Canvas { viewport, preset };
-            let image = match (picked.unwrap_or(shown), result, folder) {
+            let image = match (shown, result, folder) {
                 (ViewMode::Result, Some(result), _)
                 | (ViewMode::Depth, Some(result @ ResultView::Loading), _) => {
                     stack_result(ui, result, &mut canvas)
                 }
                 (ViewMode::Depth, Some(ResultView::Final { depth, .. }), _) => {
-                    Some(canvas.place(ui, depth))
+                    Some(canvas.place(ui, &depth.texture))
                 }
                 (_, _, Some(folder)) => selected_file(ui, folder, &mut canvas),
                 (_, _, None) => {
@@ -85,11 +78,7 @@ pub fn show(
                     None
                 }
             };
-            ViewerResponse {
-                picked,
-                image,
-                area,
-            }
+            ViewerResponse { image, area }
         })
         .inner
 }
@@ -100,8 +89,8 @@ fn stack_result(
     canvas: &mut Canvas<'_>,
 ) -> Option<PlacedImage> {
     match result {
-        ResultView::Live(Some(texture)) | ResultView::Final { image: texture, .. } => {
-            Some(canvas.place(ui, texture))
+        ResultView::Live(Some(image)) | ResultView::Final { image, .. } => {
+            Some(canvas.place(ui, &image.texture))
         }
         ResultView::Live(None) => {
             widgets::empty_state(

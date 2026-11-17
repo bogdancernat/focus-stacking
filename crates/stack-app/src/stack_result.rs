@@ -12,7 +12,7 @@ use stack_core::{
 
 use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
-use crate::viewer_texture::ViewerTexture;
+use crate::texture_with_thumbnail::TextureWithThumbnail;
 
 /// A stack that finished.
 pub struct StackResult {
@@ -197,12 +197,12 @@ impl StackResults {
 #[derive(Clone, Copy)]
 pub enum ResultView<'a> {
     /// The stack is running: its latest live result, once one has arrived.
-    Live(Option<&'a ViewerTexture>),
+    Live(Option<&'a TextureWithThumbnail>),
     /// The stack finished, and its result is being loaded from the cache.
     Loading,
     /// The stack finished: its image and its depth map.
     Final {
-        image: &'a ViewerTexture,
-        depth: &'a ViewerTexture,
+        image: &'a TextureWithThumbnail,
+        depth: &'a TextureWithThumbnail,
     },
 }

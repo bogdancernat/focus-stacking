@@ -23,6 +23,7 @@ mod library_row;
 mod pinned_footer;
 mod progress_line;
 mod result_badge;
+mod result_tiles;
 mod segmented;
 pub mod selection_details;
 mod side_grip;
