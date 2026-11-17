@@ -3,54 +3,67 @@
 use std::time::Duration;
 
 use eframe::egui;
+use egui_phosphor::regular as icons;
 
 use super::StackerApp;
 use crate::display_text::display_name;
 use crate::excluded_frames::MIN_STACKED_FRAMES;
 use crate::selection::Selection;
-use crate::stack_queue::{RunEnd, StackQueue};
+use crate::stack_queue::RunEnd;
 use crate::stack_result::StackResult;
 use crate::stack_run::{RunOutcome, StackRun};
 use crate::stacked::Stacked;
-use crate::ui::stack_controls::StackButton;
+use crate::ui::action_row::{Availability, Offer, RowAction};
 use crate::view_mode::ViewMode;
 
 impl StackerApp {
-    /// What the Stack button can do, given the selection and any running stack.
-    pub(super) fn stack_button(&self) -> StackButton {
-        if let Some(run) = &self.stack_run {
-            return StackButton::Running {
-                progress: run.progress(),
-                queue: self.queue.as_ref().map(StackQueue::position),
-                cancelling: run.is_cancelling(),
-            };
+    /// The Stack action for the selection: Restack once it has a result.
+    pub(super) fn stack_offer(&self) -> Offer {
+        let (glyph, label, hint) = match self.selected_result() {
+            Some(_) => (
+                icons::ARROW_CLOCKWISE,
+                "Restack",
+                "Stack the selected stack again, replacing its result",
+            ),
+            None => (icons::STACK, "Stack", "Stack the selected stack"),
+        };
+        Offer {
+            action: RowAction::Stack,
+            glyph,
+            label: label.to_owned(),
+            hint: hint.to_owned(),
+            availability: self.stack_availability(),
         }
+    }
+
+    /// Whether the selection can be stacked now, given the GPU and what is selected.
+    fn stack_availability(&self) -> Availability {
         if self.gpu.is_none() {
-            return StackButton::Unavailable("Stacking needs a GPU, and none was found");
+            return Availability::Unavailable("Stacking needs a GPU, and none was found");
         }
         match self.folder.as_ref().and_then(|folder| folder.selection) {
-            Some(Selection::StackFrame { stack, .. }) => self.stack_button_for(stack),
+            Some(Selection::StackFrame { stack, .. }) => self.frames_availability(stack),
             Some(Selection::Single(_)) => {
-                StackButton::Unavailable("Single images can be previewed, but not stacked")
+                Availability::Unavailable("Single images can be previewed, but not stacked")
             }
-            None => StackButton::Unavailable("Select a stack in the library first"),
+            None => Availability::Unavailable("Select a stack in the library first"),
         }
     }
 
     /// Whether the stack at `stack` has enough frames left in to be stacked.
-    fn stack_button_for(&self, stack: usize) -> StackButton {
+    fn frames_availability(&self, stack: usize) -> Availability {
         let included = self
             .folder
             .as_ref()
             .and_then(|folder| folder.scanned()?.stack_request(stack))
             .map_or(0, |request| request.stacked_frames.len());
         if included < MIN_STACKED_FRAMES {
-            return StackButton::Unavailable(
+            return Availability::Unavailable(
                 "At least 2 frames must be included. Right-click a frame in the filmstrip \
                 to include it.",
             );
         }
-        StackButton::Ready
+        Availability::Ready
     }
 
     /// Starts stacking the selected stack's included frames with the inspector's settings.

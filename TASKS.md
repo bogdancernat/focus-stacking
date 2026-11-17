@@ -422,7 +422,7 @@ Result out of date      [↻ Restack        ⌘↩] [⇪]
 
 The order avoids a gap: saving many results works (10.5) before Stack All stops saving them (10.6).
 
-- [ ] **10.1 Action row in the inspector's footer** (S)
+- [x] **10.1 Action row in the inspector's footer** (S)
   - One row: a wide accent button for the next step, and a square gray icon button for the other action.
     - No result: Stack alone, full width.
     - A result: Export… (<kbd>Cmd</kbd>+<kbd>E</kbd>), with a Restack icon button (<kbd>Cmd</kbd>+<kbd>Enter</kbd>,

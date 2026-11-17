@@ -4,6 +4,7 @@
 //! because the central panel takes whatever space is left.
 
 mod about_icon;
+pub mod action_row;
 mod canvas;
 pub mod drop_overlay;
 pub mod filmstrip;

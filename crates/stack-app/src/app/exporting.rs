@@ -1,24 +1,33 @@
 //! Exporting the selected stack's result from the app.
 
 use eframe::egui;
+use egui_phosphor::regular as icons;
 
 use super::StackerApp;
 use crate::display_text::display_name;
 use crate::excluded_frames;
 use crate::export::Export;
 use crate::export_name::export_file_name;
-use crate::ui::inspector::ExportButton;
+use crate::ui::action_row::{Availability, Offer, RowAction};
 
 impl StackerApp {
-    /// What the Export button can do, given the selected stack's result.
-    pub(super) fn export_button(&self) -> ExportButton {
-        if self.export.is_some() {
-            return ExportButton::Saving;
-        }
-        match self.selected_result() {
-            Some(_) => ExportButton::Ready,
-            None => ExportButton::Unavailable("Stack the selected stack to export its result"),
-        }
+    /// The Export action, once the selected stack has a result.
+    pub(super) fn export_offer(&self) -> Option<Offer> {
+        self.selected_result()?;
+        let (label, availability) = match self.export {
+            Some(_) => (
+                "Saving…",
+                Availability::Unavailable("A result is being saved"),
+            ),
+            None => ("Export…", Availability::Ready),
+        };
+        Some(Offer {
+            action: RowAction::Export,
+            glyph: icons::EXPORT,
+            label: label.to_owned(),
+            hint: "Save the result as a 16-bit TIFF, named after the stack".to_owned(),
+            availability,
+        })
     }
 
     /// Asks where to save the selected stack's result, then writes it in the background.

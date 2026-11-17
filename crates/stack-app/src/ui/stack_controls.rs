@@ -1,5 +1,4 @@
-//! The inspector's Stack / Cancel button, with stacking progress above it, pinned in
-//! the inspector's footer.
+//! The inspector footer while a stack runs: its progress, and the Cancel button.
 
 use eframe::egui;
 use egui::{Align, Button, Key, KeyboardShortcut, Label, Layout, Modifiers, RichText, Vec2};
@@ -11,9 +10,6 @@ use crate::ui::progress_line;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-/// Starts stacking the selected stack.
-const STACK_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Enter);
-
 /// Stops the running stack.
 const CANCEL_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
 
@@ -24,82 +20,35 @@ const PROGRESS_GAP: f32 = 6.0;
 /// Space between the progress line and the Cancel button.
 const BUTTON_GAP: f32 = 12.0;
 
-/// What the Stack button can do right now.
-pub enum StackButton {
-    /// Stacking cannot start, for this reason, shown as the button's tooltip.
-    Unavailable(&'static str),
-    /// The selected stack can be stacked.
-    Ready,
-    /// A stack is being stacked.
-    Running {
-        progress: Option<Progress>,
-        /// Where the stack stands in its batch, when Stack All is running.
-        queue: Option<QueuePosition>,
-        /// The user asked to stop, and the job is finishing its current frame.
-        cancelling: bool,
-    },
+/// How tall the controls are, for the footer they are pinned in.
+pub const HEIGHT: f32 = PROGRESS_TEXT_HEIGHT
+    + PROGRESS_GAP
+    + progress_line::LINE_HEIGHT
+    + BUTTON_GAP
+    + theme::PRIMARY_BUTTON_HEIGHT;
+
+/// A stack being stacked.
+pub struct RunningStack {
+    pub progress: Option<Progress>,
+    /// Where the stack stands in its batch, when several are stacked.
+    pub queue: Option<QueuePosition>,
+    /// The user asked to stop, and the job is finishing its current frame.
+    pub cancelling: bool,
 }
 
-/// What the user asked for, with the button or its shortcut.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StackAction {
-    Start,
-    Cancel,
-}
-
-/// How tall the controls for `button` are, for the footer they are pinned in.
-pub fn height(button: &StackButton) -> f32 {
-    match button {
-        StackButton::Running { .. } => {
-            PROGRESS_TEXT_HEIGHT
-                + PROGRESS_GAP
-                + progress_line::LINE_HEIGHT
-                + BUTTON_GAP
-                + theme::PRIMARY_BUTTON_HEIGHT
-        }
-        StackButton::Unavailable(_) | StackButton::Ready => theme::PRIMARY_BUTTON_HEIGHT,
-    }
-}
-
-/// Shows the controls, exactly [`height`] tall. Returns what the user asked for.
-pub fn show(ui: &mut egui::Ui, button: &StackButton) -> Option<StackAction> {
-    // The gaps are set here, so the height matches `height`.
+/// Shows the controls, exactly [`HEIGHT`] tall. Returns whether the user asked to cancel.
+pub fn show(ui: &mut egui::Ui, run: &RunningStack) -> bool {
+    // The gaps are set here, so the height matches `HEIGHT`.
     ui.spacing_mut().item_spacing.y = 0.0;
-    match button {
-        StackButton::Unavailable(reason) => {
-            ui.add_enabled(false, stack_button(ui))
-                .on_disabled_hover_text(*reason);
-            None
-        }
-        StackButton::Ready => {
-            let shortcut = ui.input_mut(|input| input.consume_shortcut(&STACK_SHORTCUT));
-            let clicked = ui
-                .add(stack_button(ui))
-                .on_hover_text("Stack the selected stack")
-                .clicked();
-            (clicked || shortcut).then_some(StackAction::Start)
-        }
-        StackButton::Running {
-            progress,
-            queue,
-            cancelling,
-        } => {
-            progress_text(ui, *progress, *queue);
-            ui.add_space(PROGRESS_GAP);
-            progress_line::show(ui, progress_line::fraction(*progress), ui.available_width());
-            ui.add_space(BUTTON_GAP);
-            cancel_button(ui, *cancelling, *queue)
-        }
-    }
-}
-
-/// The accent Stack button, with its shortcut.
-fn stack_button(ui: &egui::Ui) -> Button<'static> {
-    let shortcut = ui.ctx().format_shortcut(&STACK_SHORTCUT);
-    // Dimmer than the label, as shortcuts are on other buttons.
-    let dimmed = theme::palette(ui.ctx()).text_on_accent.gamma_multiply(0.7);
-    let shortcut = RichText::new(shortcut).color(dimmed);
-    widgets::primary_button(ui, icons::STACK, "Stack").shortcut_text(shortcut)
+    progress_text(ui, run.progress, run.queue);
+    ui.add_space(PROGRESS_GAP);
+    progress_line::show(
+        ui,
+        progress_line::fraction(run.progress),
+        ui.available_width(),
+    );
+    ui.add_space(BUTTON_GAP);
+    cancel_button(ui, run)
 }
 
 /// What the run is doing on the left, and how far along it is on the right.
@@ -116,23 +65,19 @@ fn progress_text(ui: &mut egui::Ui, progress: Option<Progress>, queue: Option<Qu
     });
 }
 
-fn cancel_button(
-    ui: &mut egui::Ui,
-    cancelling: bool,
-    queue: Option<QueuePosition>,
-) -> Option<StackAction> {
+fn cancel_button(ui: &mut egui::Ui, run: &RunningStack) -> bool {
     let size = Vec2::new(ui.available_width(), theme::PRIMARY_BUTTON_HEIGHT);
     let button = |label| {
         Button::new((widgets::icon(icons::X), label))
             .min_size(size)
             .corner_radius(theme::ROW_CORNER_RADIUS)
     };
-    if cancelling {
+    if run.cancelling {
         ui.add_enabled(false, button("Cancelling…"));
-        return None;
+        return false;
     }
     let shortcut = ui.input_mut(|input| input.consume_shortcut(&CANCEL_SHORTCUT));
-    let hint = match queue {
+    let hint = match run.queue {
         Some(_) => {
             "Stop after the frame being stacked, and skip the stacks still waiting. \
             The TIFFs already saved stay. (Esc)"
@@ -143,5 +88,5 @@ fn cancel_button(
         .add(button("Cancel").shortcut_text("Esc"))
         .on_hover_text(hint)
         .clicked();
-    (clicked || shortcut).then_some(StackAction::Cancel)
+    clicked || shortcut
 }

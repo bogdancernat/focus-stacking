@@ -1,5 +1,6 @@
 //! Top-level application state and the per-frame UI entry point.
 
+mod actions;
 mod batch;
 mod deleting;
 mod details;
@@ -29,7 +30,6 @@ use crate::stack_run::StackRun;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
-use crate::ui::stack_controls::StackAction;
 use crate::ui::toast::ToastAction;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
@@ -116,8 +116,8 @@ impl StackerApp {
 
     fn handle_inspector_action(&mut self, action: InspectorAction, egui_ctx: &egui::Context) {
         match action {
-            InspectorAction::Stack(StackAction::Start) => self.start_stacking(egui_ctx),
-            InspectorAction::Stack(StackAction::Cancel) => self.cancel_stacking(),
+            InspectorAction::Stack => self.start_stacking(egui_ctx),
+            InspectorAction::Cancel => self.cancel_stacking(),
             InspectorAction::Export => self.start_export(egui_ctx),
             InspectorAction::ExcludeUnusedFrames => self.exclude_unused_frames(),
         }
@@ -129,8 +129,7 @@ impl StackerApp {
         // The side panels run the window's full height; the filmstrip sits between them.
         let library_action = ui::library::show(ui, glass, &self.library());
         let inspector = Inspector {
-            stack: self.stack_button(),
-            export: self.export_button(),
+            footer: self.inspector_footer(),
             details: self.selection_details(),
             unused_frames: self.unused_included_frames().len(),
         };
