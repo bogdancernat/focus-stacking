@@ -4,9 +4,11 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use stack_core::{DisplayLook, Orientation, PreviewImage};
+use stack_core::Orientation;
 
+use crate::camera_look;
 use crate::display_text::display_name;
+use crate::look_previews::LookPreviews;
 
 /// Where a file's preview comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +17,7 @@ pub enum PreviewSource {
     /// but smaller and with the camera's own processing.
     EmbeddedJpeg,
     /// The sensor data, decoded the way it will be stacked. Takes about a second.
+    /// Rendered as it will be exported, and matched to the embedded JPEG's tones.
     Raw,
 }
 
@@ -28,27 +31,26 @@ impl PreviewSource {
         path: &Path,
         orientation: Orientation,
         max_edge: u32,
-    ) -> anyhow::Result<PreviewImage> {
+    ) -> anyhow::Result<LookPreviews> {
         let started = Instant::now();
-        let preview = match self {
+        let previews = match self {
             // Read upright already: it reads the orientation from the file itself.
-            Self::EmbeddedJpeg => stack_core::read_embedded_preview(path)
-                .context("cannot read the embedded preview")?,
+            Self::EmbeddedJpeg => {
+                let jpeg = stack_core::read_embedded_preview(path)
+                    .context("cannot read the embedded preview")?;
+                LookPreviews::single(jpeg.into_thumbnail(max_edge))
+            }
             Self::Raw => {
                 let linear = stack_core::decode_raw(path).context("cannot decode the RAW file")?;
-                PreviewImage::from_linear(&linear, DisplayLook::Neutral)
+                let curves = camera_look::fit_to_embedded(path, &linear);
+                LookPreviews::render(&linear, curves.as_ref(), max_edge, orientation)
             }
         };
-        // Shrunk first, so turning moves fewer pixels.
-        let preview = preview.into_thumbnail(max_edge);
         tracing::debug!(
             "{}: loaded {self:?} preview in {:.0?}",
             display_name(path),
             started.elapsed()
         );
-        Ok(match self {
-            Self::EmbeddedJpeg => preview,
-            Self::Raw => preview.upright(orientation),
-        })
+        Ok(previews)
     }
 }

@@ -5,9 +5,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use stack_core::{CancelToken, Orientation, PreviewImage};
+use stack_core::{CancelToken, Orientation};
 
 use crate::display_text::display_name;
+use crate::look_previews::LookPreviews;
 use crate::preview_source::PreviewSource;
 use crate::viewer_texture::ViewerTexture;
 
@@ -20,7 +21,7 @@ const RAW_DECODE_DELAY: Duration = Duration::from_millis(300);
 struct LoadedPreview {
     path: PathBuf,
     source: PreviewSource,
-    result: anyhow::Result<PreviewImage>,
+    result: anyhow::Result<LookPreviews>,
 }
 
 /// What the viewer can draw for the shown file.
@@ -127,13 +128,13 @@ impl FramePreview {
     fn receive_embedded(
         &mut self,
         name: &str,
-        result: anyhow::Result<PreviewImage>,
+        result: anyhow::Result<LookPreviews>,
         egui_ctx: &egui::Context,
     ) {
         self.state = match result {
-            Ok(preview) => {
-                tracing::debug!("{name}: embedded preview is {}", preview.size());
-                PreviewState::Ready(ViewerTexture::upload(egui_ctx, name, &preview))
+            Ok(previews) => {
+                tracing::debug!("{name}: embedded preview is {}", previews.base.size());
+                PreviewState::Ready(ViewerTexture::upload_looks(egui_ctx, name, &previews))
             }
             Err(error) => {
                 tracing::warn!("{name}: {error:#}");
@@ -147,13 +148,14 @@ impl FramePreview {
     fn receive_raw(
         &mut self,
         name: &str,
-        result: anyhow::Result<PreviewImage>,
+        result: anyhow::Result<LookPreviews>,
         egui_ctx: &egui::Context,
     ) {
         match result {
-            Ok(preview) => {
-                tracing::debug!("{name}: RAW preview is {}", preview.size());
-                self.state = PreviewState::Ready(ViewerTexture::upload(egui_ctx, name, &preview));
+            Ok(previews) => {
+                tracing::debug!("{name}: RAW preview is {}", previews.base.size());
+                let texture = ViewerTexture::upload_looks(egui_ctx, name, &previews);
+                self.state = PreviewState::Ready(texture);
                 self.raw = RawDecode::Done;
             }
             Err(error) => {

@@ -1,14 +1,24 @@
-//! An image uploaded for the viewer, with the blurred copy glass panels show over it.
+//! An image uploaded for the viewer in each of its looks, with the blurred copy glass
+//! panels show over it.
 
 use eframe::egui;
 use egui::{Pos2, Rect, TextureHandle, TextureId, TextureOptions, Vec2};
 use stack_core::PreviewImage;
 
 use crate::blurred_copy::{self, BlurredCopy};
+use crate::look_previews::LookPreviews;
 use crate::thumbnails;
 
-/// An image the viewer can show, uploaded to the GPU.
+/// An image the viewer can show, uploaded to the GPU in each of its looks.
 pub struct ViewerTexture {
+    /// Without the camera look: as it will be exported, or the image's only look.
+    base: TextureLayer,
+    /// With the camera's tones, when they could be matched.
+    camera: Option<TextureLayer>,
+}
+
+/// One look of an image, uploaded to the GPU.
+pub struct TextureLayer {
     /// The image itself.
     pub image: TextureHandle,
     /// Its blurred copy, which glass panels show where they cover the image.
@@ -16,8 +26,34 @@ pub struct ViewerTexture {
 }
 
 impl ViewerTexture {
-    /// Uploads `preview` and its blurred copy as textures named after `name`.
+    /// Uploads `preview`, an image with a single look, as textures named after `name`.
     pub fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> Self {
+        Self {
+            base: TextureLayer::upload(egui_ctx, name, preview),
+            camera: None,
+        }
+    }
+
+    /// Uploads each look of `previews` as textures named after `name`.
+    pub fn upload_looks(egui_ctx: &egui::Context, name: &str, previews: &LookPreviews) -> Self {
+        let camera_name = format!("{name} camera look");
+        Self {
+            base: TextureLayer::upload(egui_ctx, name, &previews.base),
+            camera: previews
+                .camera
+                .as_ref()
+                .map(|camera| TextureLayer::upload(egui_ctx, &camera_name, camera)),
+        }
+    }
+
+    /// The look the viewer shows: the camera's, when there is one.
+    pub fn shown(&self) -> &TextureLayer {
+        self.camera.as_ref().unwrap_or(&self.base)
+    }
+}
+
+impl TextureLayer {
+    fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> Self {
         Self {
             image: thumbnails::upload(egui_ctx, name, preview),
             backdrop: Backdrop::upload(egui_ctx, name, preview),

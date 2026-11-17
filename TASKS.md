@@ -370,7 +370,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
   - `PreviewImage::from_linear` takes a `DisplayLook`: `Neutral` (today's conversion) or `Camera(&ToneCurves)`.
   - All three callers pass `Neutral` for now. `write_tiff` is not touched.
   - ✔ Check: the app looks exactly as before.
-- [ ] **9.3 Camera look for the shown frame** (S)
+- [x] **9.3 Camera look for the shown frame** (S)
   - The RAW preview load also reads the file's embedded JPEG, fits `ToneCurves` and builds both previews.
   - `ViewerTexture` holds a neutral layer and an optional camera layer (image and backdrop each).
     The viewer shows the camera layer when there is one.

@@ -153,9 +153,10 @@ fn selected_file(
 }
 
 impl Canvas<'_> {
-    /// Places `texture` and its blurred copy in the remaining space.
+    /// Places the shown look of `texture` and its blurred copy in the remaining space.
     fn place(&mut self, ui: &mut egui::Ui, texture: &ViewerTexture) -> PlacedImage {
-        self.place_texture(ui, &texture.image, Some(&texture.backdrop))
+        let layer = texture.shown();
+        self.place_texture(ui, &layer.image, Some(&layer.backdrop))
     }
 
     /// Places `texture` in the remaining space, zooming on scroll or pinch and panning
