@@ -396,6 +396,73 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
     Live updates are small, so both layers are built.
   - ✔ Check: the live result while stacking has the camera look, and the toggle flips it.
 
+## M10 — One place for Stack and Export
+
+Today there are two Stack buttons on opposite sides: the inspector's stacks the shown stack and saves nothing,
+while the library's Stack All stacks many and saves a TIFF for each. Export sits in the scrolling inspector
+and is disabled most of the time. M10 puts every action in one row in the inspector's footer, acting on the
+stacks selected in the library:
+
+- **Stack computes, Export saves.** Stacking never writes files. Export writes them, for one stack or many.
+- **The accent button is always the next likely step.** A square gray icon button beside it holds the other
+  action, and is hidden when that action doesn't apply.
+- **The row is always one button high**, so the footer never jumps while browsing stacks.
+- **Restack is offered prominently only when the result is out of date**: the settings changed, or frames were
+  excluded or included, since it was stacked. Otherwise it is just the small icon.
+- **Stack All becomes Select All, then Stack**, with a "Select All" link in the library header and
+  <kbd>Cmd</kbd>+<kbd>A</kbd>.
+
+```
+No result               [≡ Stack              ⌘↩]
+Result up to date       [⇪ Export…        ⌘E] [↻]
+Result out of date      [↻ Restack        ⌘↩] [⇪]
+3 selected, 2 unstacked [≡ Stack 2 Stacks ⌘↩] [⇪]
+3 selected, all done    [⇪ Export 3 Results…] [↻]
+```
+
+The order avoids a gap: saving many results works (10.5) before Stack All stops saving them (10.6).
+
+- [ ] **10.1 Action row in the inspector's footer** (S)
+  - One row: a wide accent button for the next step, and a square gray icon button for the other action.
+    - No result: Stack alone, full width.
+    - A result: Export… (<kbd>Cmd</kbd>+<kbd>E</kbd>), with a Restack icon button (<kbd>Cmd</kbd>+<kbd>Enter</kbd>,
+      named in its tooltip).
+  - The Output section keeps its format, color and compression lines, but loses its Export button.
+  - While a stack runs, progress and Cancel take the footer, as today.
+  - ✔ Check: an unstacked stack shows only Stack. A stacked one shows Export… with the Restack icon beside it,
+    the footer staying the same height. Both shortcuts work, and Export still saves the TIFF.
+- [ ] **10.2 Out-of-date results** (S)
+  - A result is out of date when the inspector's settings or the stack's included frames differ from those it
+    was stacked with.
+  - Then the row flips: Restack is the accent button, and Export becomes the icon button.
+  - The selection details say "Out of date: settings changed" or "…frames changed".
+  - Unit test: the out-of-date rule, on small synthetic settings and frame lists.
+  - ✔ Check: change the smoothing of a stacked stack: Restack turns accent. Change it back: Export does.
+- [ ] **10.3 Select all stacks** (S)
+  - A "Select All" text link in the library header, and <kbd>Cmd</kbd>+<kbd>A</kbd> in the library, select every
+    stack, except while a stack is being renamed.
+  - ✔ Check: both highlight every stack, and the library's Stack All button reads "Stack Selected (N)".
+- [ ] **10.4 Selection summary** (S)
+  - With two or more stacks selected, the inspector's details show a summary instead of the shown stack's:
+    "3 stacks · 60 frames · 1 stacked".
+  - ✔ Check: Cmd-click a second stack: the summary appears. A plain click brings back one stack's details.
+- [ ] **10.5 Export several results** (S)
+  - With two or more stacks selected and at least one stacked, the row offers "Export N Results…": the accent
+    button when every selected stack is up to date, else the icon button.
+  - It asks for a folder once (default `<folder>/Stacked/`, as Stack All does), then writes each result from
+    the cache, one after another, named as today. Stacks without a result are skipped, and the final notice
+    counts them.
+  - Progress reads "Saving 2 of 5".
+  - ✔ Check: stack both test stacks, select both, Export 2 Results… writes 2 TIFFs to `Stacked/`.
+- [ ] **10.6 Stack follows the selection** (S)
+  - With two or more stacks selected, the row's Stack reads "Stack N Stacks", counting only the stacks with no
+    result or an out-of-date one; its tooltip names how many are skipped. They run through the existing queue,
+    which no longer asks for a folder or saves files.
+  - The library's footer, its Stack All button and <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> go away.
+  - `PLAN.md`'s layout table follows.
+  - ✔ Check: Cmd+A, then Stack 2 Stacks stacks both, with "Stack 1 of 2" in the progress line, and writes no
+    files. Export 2 Results… then saves them.
+
 ---
 
 ## Notes
