@@ -28,6 +28,7 @@ use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
+use crate::stacking_gpu;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
@@ -38,7 +39,8 @@ use crate::viewer_look::ViewerLook;
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
-    /// The GPU that draws the UI, shared with stacking. `None` without a wgpu renderer.
+    /// Stacking's own device on the GPU that draws the UI. `None` without a wgpu
+    /// renderer or when the device cannot be opened.
     gpu: Option<GpuContext>,
     /// The most recent error, shown in the toast until dismissed, replaced or a new
     /// folder is opened.
@@ -76,25 +78,7 @@ impl StackerApp {
     pub fn new(creation_context: &eframe::CreationContext<'_>) -> Self {
         ui::theme::apply(&creation_context.egui_ctx);
 
-        let gpu = creation_context
-            .wgpu_render_state
-            .as_ref()
-            .map(|render_state| {
-                let info = render_state.adapter.get_info();
-                GpuContext::from_device(
-                    render_state.device.clone(),
-                    render_state.queue.clone(),
-                    &info,
-                )
-            });
-        match &gpu {
-            Some(gpu) => tracing::info!(
-                "Using GPU {}, max buffer {}",
-                gpu.name(),
-                gpu.max_buffer_size()
-            ),
-            None => tracing::warn!("No wgpu renderer: stacking is unavailable"),
-        }
+        let gpu = stacking_gpu::open(creation_context);
         let cache = cache_folder::result_cache();
         tracing::info!("Caching results in {}", cache.folder().display());
 

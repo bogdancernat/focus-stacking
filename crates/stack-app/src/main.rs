@@ -30,6 +30,7 @@ mod stack_request;
 mod stack_result;
 mod stack_run;
 mod stacked;
+mod stacking_gpu;
 mod texture_with_thumbnail;
 mod thumbnails;
 mod ui;
@@ -54,7 +55,7 @@ fn main() -> eframe::Result {
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([900.0, 600.0])
             .with_icon(app_icon()),
-        // wgpu uses Metal on macOS. Stacking shares the same GPU device.
+        // wgpu uses Metal on macOS. Stacking opens its own device on the same GPU.
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_options(),
         // The bundled fonts cover all UI text. Without the `system_fonts` feature the
@@ -86,8 +87,8 @@ fn app_icon() -> egui::IconData {
     }
 }
 
-/// Opens the GPU device with the adapter's full limits, because stacking shares
-/// it and a 20 MP frame (320 MB) is larger than wgpu's default 256 MB buffer limit.
+/// Opens the UI's GPU device with the adapter's full limits, so the viewer can show
+/// images larger than wgpu's default 8192 px texture limit.
 fn wgpu_options() -> WgpuConfiguration {
     let setup = WgpuSetupCreateNew {
         device_descriptor: Arc::new(|adapter| DeviceDescriptor {

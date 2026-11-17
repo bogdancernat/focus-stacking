@@ -1,7 +1,7 @@
 //! The GPU device and queue that every GPU stage runs on.
 
 use wgpu::{
-    AdapterInfo, Device, DeviceDescriptor, Instance, InstanceDescriptor, PowerPreference, Queue,
+    Adapter, Device, DeviceDescriptor, Instance, InstanceDescriptor, PowerPreference, Queue,
     RequestAdapterOptions,
 };
 
@@ -22,8 +22,7 @@ pub struct GpuContext {
 impl GpuContext {
     /// Opens the system's high-performance GPU without a window, e.g. for the CLI.
     ///
-    /// Requests the adapter's full limits, because a 20 MP frame (320 MB) is larger
-    /// than wgpu's default 256 MB buffer limit. Honours wgpu's environment variables,
+    /// Requests the adapter's full limits, like [`GpuContext::open_on`]. Honours wgpu's environment variables,
     /// such as `WGPU_BACKEND`. Blocks until the device is open.
     ///
     /// # Errors
@@ -33,16 +32,18 @@ impl GpuContext {
         pollster::block_on(open_headless())
     }
 
-    /// Wraps a device the app already opened, such as eframe's, so results can be
-    /// drawn without copying them back to the CPU.
+    /// Opens a device of its own on an adapter the app already has, such as eframe's.
     ///
-    /// The device needs limits large enough for whole frames, as [`GpuContext::headless`] requests.
-    pub fn from_device(device: Device, queue: Queue, info: &AdapterInfo) -> Self {
-        Self {
-            device,
-            queue,
-            name: format!("{} ({:?})", info.name, info.backend),
-        }
+    /// Stacking must not share the window's device: wgpu resizes a window only once
+    /// that device's queue is idle, and fails if another thread submits meanwhile.
+    /// Requests the same full limits as [`GpuContext::headless`]. Blocks until the
+    /// device is open.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GpuError::RequestDevice`] when the GPU refuses to open a device.
+    pub fn open_on(adapter: &Adapter) -> Result<Self, GpuError> {
+        pollster::block_on(open_device(adapter))
     }
 
     /// The device, for creating buffers, textures and pipelines.
@@ -110,8 +111,19 @@ async fn open_headless() -> Result<GpuContext, GpuError> {
         .request_adapter(&options)
         .await
         .map_err(GpuError::NoAdapter)?;
-    let info = adapter.get_info();
+    let context = open_device(&adapter).await?;
+    tracing::info!(
+        "Using GPU {}, headless, max buffer {}",
+        context.name(),
+        context.max_buffer_size()
+    );
+    Ok(context)
+}
 
+/// Opens a device with the adapter's full limits, because a 20 MP frame (320 MB) is
+/// larger than wgpu's default 256 MB buffer limit.
+async fn open_device(adapter: &Adapter) -> Result<GpuContext, GpuError> {
+    let info = adapter.get_info();
     let descriptor = DeviceDescriptor {
         label: Some("stacking"),
         required_limits: adapter.limits(),
@@ -124,12 +136,9 @@ async fn open_headless() -> Result<GpuContext, GpuError> {
             name: info.name.clone(),
             source,
         })?;
-
-    let context = GpuContext::from_device(device, queue, &info);
-    tracing::info!(
-        "Using GPU {}, headless, max buffer {}",
-        context.name(),
-        context.max_buffer_size()
-    );
-    Ok(context)
+    Ok(GpuContext {
+        device,
+        queue,
+        name: format!("{} ({:?})", info.name, info.backend),
+    })
 }

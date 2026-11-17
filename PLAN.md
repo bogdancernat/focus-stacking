@@ -25,7 +25,7 @@ All are well-known, actively maintained crates.
 |---|---|---|
 | GUI | `eframe` / `egui` (wgpu backend) | The simplest mature Rust GUI. It renders through Metal on macOS. |
 | Icons and font | `egui-phosphor`, Geist font (embedded) | A consistent icon set and a clean, readable UI font. Geist, by Vercel, uses the free OFL license. |
-| GPU compute | `wgpu` + WGSL shaders | Metal backend. The device can be shared with egui, so results display without a CPU round-trip. |
+| GPU compute | `wgpu` + WGSL shaders | Metal backend. Stacking opens its own device on egui's adapter: sharing egui's device lets a stack's submissions crash a window resize (`Surface::configure` needs the device idle). |
 | RAW decoding | `rawler` (from the dnglab project) | Pure Rust. Supports Olympus ORF, including the E-M1 III. Handles demosaic, white balance and color matrix. |
 | Images / export | `image`, `tiff` | Standard. 16-bit TIFF output. |
 | Linear algebra | `nalgebra` | Transforms, homography solving and least squares for alignment. |
