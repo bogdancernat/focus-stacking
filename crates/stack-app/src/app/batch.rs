@@ -9,10 +9,11 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::excluded_frames::MIN_STACKED_FRAMES;
+use crate::export_name::export_file_name;
 use crate::stack_queue::{RunEnd, StackQueue};
-use crate::stack_request::StackRequest;
+use crate::stack_request::{ExportTo, StackRequest};
 use crate::stack_run::StackRun;
-use crate::ui::library::{BatchButton, BatchScope};
+use crate::ui::library_footer::{BatchButton, BatchScope};
 
 /// Name of the folder, inside the opened one, that the TIFFs are saved in by default.
 const DEFAULT_OUTPUT_FOLDER: &str = "Stacked";
@@ -134,8 +135,13 @@ impl StackerApp {
         if request.stacked_frames.len() < MIN_STACKED_FRAMES {
             anyhow::bail!("Stack {number} has fewer than 2 frames included, so it was skipped");
         }
+        let file_name = export_file_name(&request.frames, self.stack_name(stack));
+        let export = ExportTo {
+            folder: output_folder,
+            file_name,
+        };
         let request = StackRequest {
-            export_folder: Some(output_folder),
+            export: Some(export),
             ..request
         };
         let cache = self.cache.clone();

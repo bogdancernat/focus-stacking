@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use stack_core::CaptureTime;
@@ -24,6 +24,28 @@ pub fn display_name(path: &Path) -> Cow<'_, str> {
         .to_string_lossy()
 }
 
+/// What the library calls the stack numbered `number`: the `name` the user gave it,
+/// or else "Stack 3".
+pub fn stack_title(number: usize, name: Option<&str>) -> String {
+    match name {
+        Some(name) => name.to_owned(),
+        None => format!("Stack {number}"),
+    }
+}
+
+/// `path` with the home folder shortened to `~`, as Finder and the shell show it.
+pub fn display_path(path: &Path) -> String {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    match home
+        .as_deref()
+        .and_then(|home| path.strip_prefix(home).ok())
+    {
+        Some(relative) if relative.as_os_str().is_empty() => "~".to_owned(),
+        Some(relative) => format!("~/{}", relative.display()),
+        None => path.display().to_string(),
+    }
+}
+
 /// An error followed by all its causes, on one line.
 pub fn error_message(error: &(dyn Error + 'static)) -> String {
     let messages: Vec<String> = anyhow::Chain::new(error).map(ToString::to_string).collect();
@@ -40,6 +62,16 @@ pub fn format_exposure(exposure: Duration) -> String {
     } else {
         format!("{seconds:.1} s")
     }
+}
+
+/// Formats the time of day of a capture time as `09:41`.
+pub fn format_clock_time(time: CaptureTime) -> String {
+    format!("{:02}:{:02}", time.hour, time.minute)
+}
+
+/// Formats an f-number the way cameras show it: `f/5.6`.
+pub fn format_aperture(f_number: f64) -> String {
+    format!("f/{f_number:.1}")
 }
 
 /// Formats a capture time as `15 Nov 2026, 09:41`.

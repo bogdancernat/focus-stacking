@@ -5,7 +5,8 @@ use eframe::egui;
 use super::StackerApp;
 use crate::display_text::display_name;
 use crate::excluded_frames;
-use crate::export::{Export, default_file_name};
+use crate::export::Export;
+use crate::export_name::export_file_name;
 use crate::ui::inspector::ExportButton;
 
 impl StackerApp {
@@ -28,9 +29,12 @@ impl StackerApp {
         let Some((frames, _)) = folder.selected_stack() else {
             return;
         };
+        let name = self
+            .selected_stack()
+            .and_then(|stack| self.stack_name(stack));
         let dialog = rfd::FileDialog::new()
             .set_title("Export 16-bit TIFF")
-            .set_file_name(default_file_name(frames))
+            .set_file_name(export_file_name(frames, name))
             .set_directory(&folder.path)
             .add_filter("16-bit TIFF", &["tif", "tiff"]);
         // The native dialog is modal, so blocking this frame until it closes is fine.

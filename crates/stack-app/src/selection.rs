@@ -23,7 +23,7 @@ impl Selection {
     pub fn after_stack_removed(self, removed: usize) -> Option<Self> {
         match self {
             Self::StackFrame { stack, frame } => {
-                let stack = stack_index_after_removal(stack, removed)?;
+                let stack = index_after_removal(stack, removed)?;
                 Some(Self::StackFrame { stack, frame })
             }
             Self::Single(_) => Some(self),
@@ -31,10 +31,10 @@ impl Selection {
     }
 }
 
-/// Where the stack at `index` ends up once the stack at `removed` is gone.
+/// Where the entry at `index` of a list ends up once the entry at `removed` is gone.
 ///
-/// `None` if it is the removed stack itself.
-pub fn stack_index_after_removal(index: usize, removed: usize) -> Option<usize> {
+/// `None` if it is the removed entry itself.
+pub fn index_after_removal(index: usize, removed: usize) -> Option<usize> {
     match index.cmp(&removed) {
         Ordering::Less => Some(index),
         Ordering::Equal => None,

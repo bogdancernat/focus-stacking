@@ -1,18 +1,24 @@
-//! The inspector's Details section: the selected stack or image, and how it was shot.
+//! The top of the inspector: a card naming the selected stack or image, then how it
+//! was shot and, for a stack, its result.
 
 use eframe::egui;
 use egui::{RichText, WidgetText};
 use egui_phosphor::regular as icons;
 use stack_core::{Alignment, BlendMethod, CaptureInfo, ImageSize, StackSettings};
 
-use crate::display_text::{format_capture_time, format_exposure};
+use crate::display_text::{format_aperture, format_capture_time, format_exposure};
+use crate::ui::headings;
+use crate::ui::info_card;
 use crate::ui::theme;
+use crate::ui::two_line_text::TwoLineText;
 use crate::ui::widgets;
 
 /// What the inspector knows about the selected library entry.
 pub enum Details {
     /// A focus stack, described by its first frame.
     Stack {
+        /// Its name, or "Stack 3".
+        title: String,
         frame_count: usize,
         /// How many of its frames are left in for stacking.
         included_count: usize,
@@ -38,31 +44,44 @@ pub enum ResultState {
     },
 }
 
-/// Shows the section, one labeled value per line.
+/// Shows the card, then one labeled value per line.
 pub fn show(ui: &mut egui::Ui, details: &Details) {
-    widgets::section_heading(ui, "Details");
     match details {
         Details::Stack {
+            title,
             frame_count,
             included_count,
             info,
             result,
         } => {
+            card(ui, icons::STACK, title, info);
+            headings::section(ui, "Details");
             widgets::labeled_value(ui, "Frames", frames_text(*included_count, *frame_count));
             capture_rows(ui, info);
+            headings::section(ui, "Result");
             result_rows(ui, result, *frame_count);
         }
         Details::Single { name, info } => {
-            widgets::labeled_value(ui, "File", name.as_str());
+            card(ui, icons::IMAGE, name, info);
+            headings::section(ui, "Details");
             capture_rows(ui, info);
         }
     }
 }
 
-/// When and with what the frame was taken, and its exposure. Anything the camera did
-/// not record is left out.
+/// A card with `glyph`, `title` and when the frame described by `info` was taken.
+fn card(ui: &mut egui::Ui, glyph: &str, title: &str, info: &CaptureInfo) {
+    let taken = format_capture_time(info.capture_time);
+    let text = TwoLineText {
+        title,
+        subtitle: &taken,
+    };
+    info_card::show(ui, glyph, &text);
+}
+
+/// What the frame was taken with, and its exposure. Anything the camera did not
+/// record is left out.
 fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
-    widgets::labeled_value(ui, "Taken", format_capture_time(info.capture_time));
     // The model alone names the camera; the maker is the fallback.
     if let Some(camera) = info.model.as_ref().or(info.make.as_ref()) {
         widgets::labeled_value(ui, "Camera", camera.as_str());
@@ -77,7 +96,7 @@ fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
         widgets::labeled_value(ui, "Shutter", format_exposure(exposure));
     }
     if let Some(f_number) = info.f_number {
-        widgets::labeled_value(ui, "Aperture", format!("f/{f_number:.1}"));
+        widgets::labeled_value(ui, "Aperture", format_aperture(f_number));
     }
     if let Some(iso) = info.iso {
         widgets::labeled_value(ui, "ISO", iso.to_string());
@@ -97,8 +116,8 @@ fn frames_text(count: usize, total: usize) -> String {
 /// from the current ones. The stack has `frame_count` frames.
 fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
     match result {
-        ResultState::NotStacked => widgets::labeled_value(ui, "Result", weak("Not stacked yet")),
-        ResultState::Stacking => widgets::labeled_value(ui, "Result", weak("Stacking…")),
+        ResultState::NotStacked => widgets::labeled_value(ui, "Status", weak("Not stacked yet")),
+        ResultState::Stacking => widgets::labeled_value(ui, "Status", weak("Stacking…")),
         ResultState::Stacked {
             size,
             settings,
@@ -106,7 +125,7 @@ fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
         } => {
             let size = size.to_string();
             let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, theme::ACCENT);
-            widgets::labeled_value(ui, "Result", check);
+            widgets::labeled_value(ui, "Size", check);
             widgets::labeled_value(ui, "Stacked", frames_text(*stacked_count, frame_count));
             widgets::labeled_value(ui, "Method", method_text(settings));
             widgets::labeled_value(ui, "Aligned", alignment_text(settings.alignment));

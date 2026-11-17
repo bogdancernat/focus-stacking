@@ -1,24 +1,26 @@
-//! Bottom bar: the GPU in use, stacking progress, the latest error or notice, and the app version.
+//! Bottom bar: the GPU in use, stacking progress, the latest error or notice, and the
+//! app version, all in small, quiet text.
 
 use eframe::egui;
-use egui::{Align, Button, Label, Layout};
+use egui::text::LayoutJob;
+use egui::{Align, Button, Color32, Frame, Label, Layout, Margin, RichText};
 use egui_phosphor::regular as icons;
 use stack_core::Progress;
 
 use crate::stack_queue::QueuePosition;
 use crate::ui::glass::{self, Glass};
-use crate::ui::stack_controls;
+use crate::ui::progress_line;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-/// Width of the progress bar, in points.
-const PROGRESS_WIDTH: f32 = 160.0;
-
-/// Width of the progress bar during Stack All, in points: room for "Stack 3 of 7 · ".
-const QUEUE_PROGRESS_WIDTH: f32 = 250.0;
+/// Length of the progress line, in points.
+const PROGRESS_WIDTH: f32 = 120.0;
 
 /// Room kept free for the app version at the right end, in points.
 const VERSION_WIDTH: f32 = 140.0;
+
+/// Space inside the wash behind an error.
+const ERROR_MARGIN: Margin = Margin::symmetric(8, 2);
 
 /// What the user asked for in the status bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,35 +52,22 @@ pub fn show(
         egui::Panel::bottom("status_bar").exact_size(glass::outer_size(theme::STATUS_BAR_HEIGHT));
     glass.panel(ui, panel, theme::STATUS_BAR_MARGIN, |ui| {
         ui.horizontal_centered(|ui| {
-            ui.label(widgets::icon_and_text(
-                icons::GRAPHICS_CARD,
-                gpu_name,
-                theme::TEXT,
-            ));
+            let gpu = icon_and_small_text(icons::GRAPHICS_CARD, gpu_name, theme::TEXT_WEAK);
+            ui.label(gpu).on_hover_text("The GPU that stacks");
 
             if let Some(progress) = status.progress {
-                ui.separator();
-                let width = match status.queue {
-                    Some(_) => QUEUE_PROGRESS_WIDTH,
-                    None => PROGRESS_WIDTH,
-                };
-                ui.scope(|ui| {
-                    ui.set_width(width);
-                    stack_controls::progress_bar(ui, Some(progress), status.queue);
-                });
+                widgets::bar_divider(ui);
+                progress_report(ui, progress, status.queue);
             }
             if let Some(notice) = status.notice {
-                ui.separator();
-                ui.label(widgets::icon_and_text(
-                    icons::INFO,
-                    notice,
-                    theme::TEXT_WEAK,
-                ));
+                widgets::bar_divider(ui);
+                ui.label(icon_and_small_text(icons::INFO, notice, theme::TEXT));
             }
             let action = status.last_error.and_then(|error| error_message(ui, error));
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.weak(format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION));
+                let version = format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION);
+                ui.label(RichText::new(version).small().color(theme::TEXT_WEAK));
             });
             action
         })
@@ -86,18 +75,40 @@ pub fn show(
     })
 }
 
-/// The error, cut to the room left, and a button that dismisses it.
+/// What the running stack is doing, and a line showing how far along it is.
+fn progress_report(ui: &mut egui::Ui, progress: Progress, queue: Option<QueuePosition>) {
+    let label = progress_line::label(Some(progress), queue);
+    ui.label(RichText::new(label).small().color(theme::TEXT));
+    progress_line::show(ui, progress.fraction(), PROGRESS_WIDTH);
+    let percent = progress_line::percent(Some(progress));
+    ui.label(RichText::new(percent).small().color(theme::TEXT_WEAK));
+}
+
+/// The error on a red wash, cut to the room left, with a button that dismisses it.
 fn error_message(ui: &mut egui::Ui, error: &str) -> Option<StatusAction> {
-    ui.separator();
-    let text = widgets::icon_and_text(icons::WARNING_CIRCLE, error, theme::ERROR);
+    widgets::bar_divider(ui);
     let room = (ui.available_width() - VERSION_WIDTH).max(0.0);
-    ui.scope(|ui| {
+    let wash = Frame::new()
+        .fill(theme::ERROR_FILL)
+        .corner_radius(theme::ROW_CORNER_RADIUS)
+        .inner_margin(ERROR_MARGIN);
+    let inner = wash.show(ui, |ui| {
         ui.set_max_width(room);
-        ui.add(Label::new(text).truncate()).on_hover_text(error);
+        ui.horizontal(|ui| {
+            let text = icon_and_small_text(icons::WARNING_CIRCLE, error, theme::ERROR);
+            ui.add(Label::new(text).truncate()).on_hover_text(error);
+            let dismiss = Button::new(widgets::icon(icons::X).color(theme::ERROR)).frame(false);
+            ui.add(dismiss)
+                .on_hover_text("Dismiss")
+                .clicked()
+                .then_some(StatusAction::DismissError)
+        })
+        .inner
     });
-    let dismiss = Button::new(widgets::icon(icons::X)).frame(false);
-    ui.add(dismiss)
-        .on_hover_text("Dismiss")
-        .clicked()
-        .then_some(StatusAction::DismissError)
+    inner.inner
+}
+
+/// An icon followed by small text, both in `color`.
+fn icon_and_small_text(glyph: &str, text: &str, color: Color32) -> LayoutJob {
+    widgets::icon_and_text_sized(glyph, text, color, theme::SMALL_SIZE)
 }

@@ -82,9 +82,10 @@ impl StackRun {
             let previews = ResultPreviews::of(&output.image, &output.depth, max_edge);
             frame_contributions::log(request.stack, &request.stacked_frames, &previews.shares);
             job.report(Progress::new(Stage::Saving, 0, 1));
-            let exported = request.export_folder.as_deref().map(|folder| {
-                export::save_in_folder(&output.image, &request.frames, &included, folder)
-            });
+            let exported = request
+                .export
+                .as_ref()
+                .map(|to| export::save_in_folder(&output.image, &included, to));
             let mut stacked = Stacked::keep(output, previews, request, &settings, &cache);
             stacked.exported = exported;
             Ok(stacked)

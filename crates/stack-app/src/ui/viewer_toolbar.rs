@@ -4,12 +4,15 @@
 //! Result and Depth are enabled once the selected stack has them.
 
 use eframe::egui;
-use egui::{Align, Button, Key, Layout, Modifiers};
+use egui::{
+    Align, Button, IntoAtoms, Key, Layout, Modifiers, Rect, RichText, Sense, UiBuilder, Vec2,
+};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
 use crate::stack_result::ResultView;
 use crate::ui::glass::Glass;
+use crate::ui::segmented::{self, Segment, SegmentState};
 use crate::ui::theme;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
@@ -22,6 +25,13 @@ pub enum ZoomPreset {
     /// 100%: one image pixel per screen pixel.
     ActualPixels,
 }
+
+/// Extra space between the RAW status and the toolbar's right end, on top of the
+/// toolbar's margin: text there needs more room than buttons to clear the rounded corner.
+const RIGHT_TEXT_PADDING: f32 = 10.0;
+
+/// The view modes, in the order of the view switch's segments.
+const VIEW_MODES: [ViewMode; 3] = [ViewMode::Frame, ViewMode::Result, ViewMode::Depth];
 
 /// What the user asked for in the toolbar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,56 +53,71 @@ pub fn show(
 ) -> Option<ToolbarAction> {
     let panel = egui::Panel::top("viewer_toolbar");
     glass.panel(ui, panel, theme::TOOLBAR_MARGIN, |ui| {
-        ui.horizontal(|ui| {
-            let zoom = zoom_buttons(ui).map(ToolbarAction::Zoom);
-            ui.separator();
-            let picked = view_switch(ui, shown, result).map(ToolbarAction::Show);
-            // The RAW status is about the frame, so it hides with the frame.
-            if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    raw_status(ui, raw_decode);
-                });
-            }
-            zoom.or(picked)
-        })
-        .inner
+        let size = Vec2::new(ui.available_width(), segmented::HEIGHT);
+        let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+        let left = Layout::left_to_right(Align::Center);
+        let zoom = in_row(ui, row, left, zoom_buttons).map(ToolbarAction::Zoom);
+        let picked = view_switch(ui, row, shown, result).map(ToolbarAction::Show);
+        // The RAW status is about the frame, so it hides with the frame.
+        if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
+            let right = Layout::right_to_left(Align::Center);
+            let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
+            in_row(ui, inset, right, |ui| raw_status(ui, raw_decode));
+        }
+        zoom.or(picked)
     })
+}
+
+/// Lays out `add_contents` across `row`, which the toolbar has already taken.
+fn in_row<R>(
+    ui: &mut egui::Ui,
+    row: Rect,
+    layout: Layout,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let mut part = ui.new_child(UiBuilder::new().max_rect(row).layout(layout));
+    add_contents(&mut part)
 }
 
 /// Laid out right to left, so the first widget added is the rightmost.
 fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
+    let small =
+        |glyph, text, color| widgets::icon_and_text_sized(glyph, text, color, theme::SMALL_SIZE);
     match raw_decode {
         // Scrubbing passes through these quickly, so stay quiet to avoid flicker.
         RawDecode::AwaitingEmbedded | RawDecode::Scheduled(_) => {}
         RawDecode::Running => {
-            ui.weak("Decoding RAW…");
+            ui.label(
+                RichText::new("Decoding RAW…")
+                    .small()
+                    .color(theme::TEXT_WEAK),
+            );
             ui.spinner();
         }
         RawDecode::Done => {
-            ui.label(widgets::icon_and_text(
-                icons::APERTURE,
-                "RAW",
-                theme::TEXT_WEAK,
-            ));
+            ui.label(small(icons::APERTURE, "RAW", theme::TEXT_WEAK))
+                .on_hover_text("Showing the decoded RAW, not the camera's JPEG preview");
         }
         RawDecode::Failed(message) => {
-            let text = widgets::icon_and_text(icons::WARNING_CIRCLE, "RAW failed", theme::ERROR);
-            ui.label(text).on_hover_text(message);
+            ui.label(small(icons::WARNING_CIRCLE, "RAW failed", theme::ERROR))
+                .on_hover_text(message);
         }
     }
 }
 
 fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
     let fit = ui
-        .add(Button::new((widgets::icon(icons::CORNERS_OUT), "Fit")))
+        .add(toolbar_button((widgets::icon(icons::CORNERS_OUT), "Fit")))
         .on_hover_text("Fit the image to the window (F)");
     let actual = ui
-        .add(Button::new("100%"))
+        .add(toolbar_button("100%"))
         .on_hover_text("One image pixel per screen pixel (1)");
+    // While a stack is being renamed, F and 1 are typed into its name.
+    let typing = ui.ctx().text_edit_focused();
     let (fit_key, actual_key) = ui.input_mut(|input| {
         (
-            input.consume_key(Modifiers::NONE, Key::F),
-            input.consume_key(Modifiers::NONE, Key::Num1),
+            !typing && input.consume_key(Modifiers::NONE, Key::F),
+            !typing && input.consume_key(Modifiers::NONE, Key::Num1),
         )
     });
     if fit.clicked() || fit_key {
@@ -104,37 +129,54 @@ fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {
     }
 }
 
+/// A button that shows its frame only under the pointer, as tall as the view switch.
+fn toolbar_button<'a>(contents: impl IntoAtoms<'a>) -> Button<'a> {
+    Button::new(contents)
+        .frame_when_inactive(false)
+        .corner_radius(theme::ROW_CORNER_RADIUS)
+        .min_size(Vec2::new(0.0, segmented::HEIGHT))
+}
+
+/// The Frame / Result / Depth switch, centred in `row`. Returns the mode picked.
 fn view_switch(
     ui: &mut egui::Ui,
+    row: Rect,
     shown: ViewMode,
     result: Option<ResultView<'_>>,
 ) -> Option<ViewMode> {
-    let frame = ui
-        .add(Button::selectable(shown == ViewMode::Frame, "Frame"))
-        .on_hover_text("Show the selected frame (Space)");
-    let result_button = ui
-        .add_enabled(
-            result.is_some(),
-            Button::selectable(shown == ViewMode::Result, "Result"),
-        )
-        .on_hover_text("Show the stacked result (Space)")
-        .on_disabled_hover_text("Stack the selected stack to see its result");
     let has_depth = matches!(result, Some(ResultView::Final { .. } | ResultView::Loading));
-    let depth_button = ui
-        .add_enabled(
-            has_depth,
-            Button::selectable(shown == ViewMode::Depth, "Depth"),
-        )
-        .on_hover_text("Show which frame is sharpest where, nearest white (D)")
-        .on_disabled_hover_text("The depth map appears once stacking finishes");
+    let no_result = result
+        .is_none()
+        .then_some("Stack the selected stack to see its result");
+    let no_depth = (!has_depth).then_some("The depth map appears once stacking finishes");
+    let segments = [
+        Segment {
+            label: "Frame",
+            hint: "Show the selected frame (Space)",
+            state: segment_state(shown == ViewMode::Frame, None),
+        },
+        Segment {
+            label: "Result",
+            hint: "Show the stacked result (Space)",
+            state: segment_state(shown == ViewMode::Result, no_result),
+        },
+        Segment {
+            label: "Depth",
+            hint: "Show which frame is sharpest where, nearest white (D)",
+            state: segment_state(shown == ViewMode::Depth, no_depth),
+        },
+    ];
+    let width = segmented::fit_width(ui, &segments);
+    let rect = Rect::from_center_size(row.center(), Vec2::new(width, row.height()));
+    let index = segmented::show_at(ui, rect, "view_mode", &segments)?;
+    VIEW_MODES.get(index).copied()
+}
 
-    if frame.clicked() {
-        Some(ViewMode::Frame)
-    } else if result_button.clicked() {
-        Some(ViewMode::Result)
-    } else if depth_button.clicked() {
-        Some(ViewMode::Depth)
-    } else {
-        None
+/// A segment's state: chosen if it is `shown`, else unavailable for the reason given.
+fn segment_state(shown: bool, unavailable: Option<&'static str>) -> SegmentState {
+    match (shown, unavailable) {
+        (true, _) => SegmentState::Chosen,
+        (false, Some(reason)) => SegmentState::Unavailable(reason),
+        (false, None) => SegmentState::Available,
     }
 }

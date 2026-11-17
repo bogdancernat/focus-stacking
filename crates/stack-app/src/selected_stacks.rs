@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::selection::stack_index_after_removal;
+use crate::selection::index_after_removal;
 
 /// How a click on a stack's row changes which stacks are selected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +66,7 @@ impl SelectedStacks {
     pub fn after_stack_removed(&self, removed: usize) -> Self {
         let kept = self
             .iter()
-            .filter_map(|stack| stack_index_after_removal(stack, removed));
+            .filter_map(|stack| index_after_removal(stack, removed));
         Self(kept.collect())
     }
 }

@@ -4,13 +4,16 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use stack_core::{FocusStack, Frame, FrameGroups, JobContext, ResultCache, UnreadableFile};
+use stack_core::{
+    CacheKey, FocusStack, Frame, FrameGroups, JobContext, ResultCache, UnreadableFile,
+};
 
-use crate::display_text::{display_name, error_message};
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::found_result::{self, FoundResult};
 use crate::selection::Selection;
 use crate::stack_request::StackRequest;
+
+mod logging;
 
 /// The RAW files of a folder, grouped into focus stacks by their metadata.
 pub struct ScannedFolder {
@@ -23,6 +26,9 @@ pub struct ScannedFolder {
     pub found_results: Vec<FoundResult>,
     /// The frames left out of each stack, in step with `groups.stacks`.
     excluded: Vec<ExcludedFrames>,
+    /// The key each stack's result is cached under, in step with `groups.stacks`.
+    /// `None` for a stack whose files couldn't be read.
+    keys: Vec<Option<CacheKey>>,
 }
 
 impl ScannedFolder {
@@ -44,13 +50,15 @@ impl ScannedFolder {
         );
 
         let groups = stack_core::group_frames(scan.frames);
-        let found_results = found_result::find_cached_results(&groups.stacks, cache);
+        let keys = found_result::stack_keys(&groups.stacks);
+        let found_results = found_result::find_cached_results(&keys, cache);
         let excluded = exclusions_of_results(&groups.stacks, &found_results);
         let scanned = Self {
             groups,
             unreadable: scan.unreadable,
             found_results,
             excluded,
+            keys,
         };
         scanned.log_groups();
         Ok(scanned)
@@ -126,17 +134,26 @@ impl ScannedFolder {
             // A stack's frame list holds only paths and capture info, so cloning it is cheap.
             frames: frames.clone(),
             stacked_frames,
-            export_folder: None,
+            export: None,
         })
     }
 
-    /// Forgets the stack at `index` and its excluded frames. Stacks after it move up.
+    /// The key the result of the stack at `stack` is cached under, which also stands
+    /// for the stack between runs. `None` if its files couldn't be read.
+    pub fn key(&self, stack: usize) -> Option<CacheKey> {
+        self.keys.get(stack).copied().flatten()
+    }
+
+    /// Forgets the stack at `index` and what is kept about it. Stacks after it move up.
     pub fn remove_stack(&mut self, index: usize) {
         if index < self.groups.stacks.len() {
             self.groups.stacks.remove(index);
         }
         if index < self.excluded.len() {
             self.excluded.remove(index);
+        }
+        if index < self.keys.len() {
+            self.keys.remove(index);
         }
     }
 
@@ -150,28 +167,6 @@ impl ScannedFolder {
         stack_firsts
             .chain(&self.groups.singles)
             .map(|frame| frame.path.as_path())
-    }
-
-    /// Logs what grouping found, so the user can paste it into a bug report.
-    fn log_groups(&self) {
-        for (index, stack) in self.groups.stacks.iter().enumerate() {
-            let first_shot = stack.first_shot().map(|shot| shot.0);
-            tracing::info!(
-                "Stack {}: {} frames, first shot {first_shot:?}",
-                index + 1,
-                stack.frames.len()
-            );
-            log_frames(&stack.frames);
-        }
-
-        tracing::info!("{} single images", self.groups.singles.len());
-        log_frames(&self.groups.singles);
-
-        for file in &self.unreadable {
-            let name = display_name(&file.path);
-            let message = error_message(&file.error);
-            tracing::warn!("{name}: cannot read metadata: {message}");
-        }
     }
 }
 
@@ -187,10 +182,4 @@ fn exclusions_of_results(stacks: &[FocusStack], found: &[FoundResult]) -> Vec<Ex
         *slot = ExcludedFrames::all_but(&result.header.stacked_frames, stack.frames.len());
     }
     excluded
-}
-
-fn log_frames(frames: &[Frame]) {
-    for frame in frames {
-        tracing::debug!("  {}: {:?}", display_name(&frame.path), frame.info);
-    }
 }

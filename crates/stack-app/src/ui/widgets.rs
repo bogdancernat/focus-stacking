@@ -6,19 +6,24 @@
 use eframe::egui;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, Button, Color32, FontFamily, FontId, Layout, RichText, Sense, TextFormat, Vec2,
-    WidgetText,
+    Align, Button, Color32, FontFamily, FontId, Label, Layout, RichText, Sense, Stroke, TextFormat,
+    Vec2, WidgetText,
 };
+use egui_phosphor::regular as icons;
 
 use crate::ui::fonts;
 use crate::ui::theme;
 
-/// Extra space between letters of a section heading, in points.
-/// Small uppercase text reads better slightly spread out.
-const SECTION_LETTER_SPACING: f32 = 0.8;
-
 /// Space between an icon and the text after it, in points.
 const ICON_GAP: f32 = 6.0;
+
+/// Height of a line with a label and its value: a little taller than the text, so
+/// a list of them breathes.
+const VALUE_ROW_HEIGHT: f32 = 20.0;
+
+/// Height of the divider between groups of a bar's contents: shorter than the bar,
+/// so it separates without boxing anything in.
+const DIVIDER_HEIGHT: f32 = 14.0;
 
 /// A Phosphor icon, such as `egui_phosphor::regular::FOLDER_OPEN`.
 ///
@@ -31,48 +36,47 @@ pub fn icon(glyph: &str) -> RichText {
 
 /// An icon followed by text, as one label in one color.
 pub fn icon_and_text(glyph: &str, text: &str, color: Color32) -> LayoutJob {
+    icon_and_text_sized(glyph, text, color, theme::BODY_SIZE)
+}
+
+/// An icon followed by text `text_size` points tall, as one label in one color. The
+/// icon keeps to the text's scale.
+pub fn icon_and_text_sized(glyph: &str, text: &str, color: Color32, text_size: f32) -> LayoutJob {
+    let icon_size = theme::ICON_SIZE * text_size / theme::BODY_SIZE;
     let mut job = LayoutJob::default();
-    append(&mut job, glyph, icon_font(theme::ICON_SIZE), color, 0.0);
-    append(&mut job, text, text_font(theme::BODY_SIZE), color, ICON_GAP);
+    append(&mut job, glyph, icon_font(icon_size), color, 0.0);
+    append(&mut job, text, text_font(text_size), color, ICON_GAP);
     job
 }
 
-/// A bold uppercase title on a band that spans the panel edge to edge.
-/// Starts a group of controls.
-pub fn section_heading(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(theme::SECTION_GAP);
-    let size = Vec2::new(ui.available_width(), theme::SECTION_BAND_HEIGHT);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-
-    // The panel's padding is outside our rect; grow into it to reach the edges.
-    let padding = f32::from(theme::PANEL_PADDING);
-    let band = rect.expand2(Vec2::new(padding, 0.0));
-    ui.painter().rect_filled(band, 0.0, theme::SECTION_BAND);
-
-    let format = TextFormat {
-        font_id: FontId::new(theme::SMALL_SIZE, fonts::bold()),
-        color: theme::TEXT,
-        extra_letter_spacing: SECTION_LETTER_SPACING,
-        ..Default::default()
-    };
-    let job = LayoutJob::single_section(text.to_uppercase(), format);
-    let galley = ui.painter().layout_job(job);
-    let position = Align2::LEFT_CENTER
-        .align_size_within_rect(galley.size(), rect)
-        .min;
-    ui.painter().galley(position, galley, theme::TEXT);
-
-    ui.add_space(theme::SECTION_GAP_BELOW);
+/// The "Move to Trash…" entry of a context menu, in red since it removes files.
+/// Closes the menu when clicked. Returns whether it was clicked.
+pub fn trash_menu_button(ui: &mut egui::Ui) -> bool {
+    let label = icon_and_text(icons::TRASH, "Move to Trash…", theme::ERROR);
+    let clicked = ui.button(label).clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
 }
 
-/// A label on the left with its value on the right, on one line.
+/// A dimmed label on the left with its value on the right, on a line of fixed height.
+/// A value too long for the line is cut short, with the full text on hover.
 pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText>) {
-    ui.horizontal(|ui| {
-        ui.label(label);
+    let size = Vec2::new(ui.available_width(), VALUE_ROW_HEIGHT);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.label(RichText::new(label).color(theme::TEXT_WEAK));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(value);
+            ui.add(Label::new(value).truncate());
         });
     });
+}
+
+/// A short upright line between groups of a bar's contents.
+pub fn bar_divider(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, DIVIDER_HEIGHT), Sense::hover());
+    let stroke = Stroke::new(1.0, theme::HAIRLINE);
+    ui.painter().vline(rect.center().x, rect.y_range(), stroke);
 }
 
 /// The one prominent action of a panel: full width, filled with the accent color.
@@ -84,6 +88,7 @@ pub fn primary_button(ui: &egui::Ui, glyph: &str, text: &str) -> Button<'static>
     let size = Vec2::new(ui.available_width(), theme::PRIMARY_BUTTON_HEIGHT);
     Button::new((glyph, label))
         .fill(theme::ACCENT)
+        .corner_radius(theme::ROW_CORNER_RADIUS)
         .min_size(size)
 }
 

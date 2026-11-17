@@ -2,7 +2,7 @@
 //! Also draws any texture fitted into a rectangle, for the viewer.
 
 use eframe::egui;
-use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, TextureHandle, Vec2};
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, TextureHandle, Vec2};
 use egui_phosphor::regular as icons;
 
 use crate::thumbnails::Thumbnail;
@@ -11,18 +11,6 @@ use crate::ui::theme;
 
 /// Texture coordinates that cover the whole texture.
 const FULL_TEXTURE: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
-
-/// Allocates a `size` slot that responds to `sense`, and draws `thumbnail` inside it.
-pub fn show(
-    ui: &mut egui::Ui,
-    thumbnail: Option<&Thumbnail>,
-    size: Vec2,
-    sense: Sense,
-) -> egui::Response {
-    let (slot, response) = ui.allocate_exact_size(size, sense);
-    paint(&ui.painter_at(slot), thumbnail, slot);
-    response
-}
 
 /// Draws `thumbnail` fitted into `slot`, on a canvas-colored background, with a
 /// `painter` clipped to the slot.

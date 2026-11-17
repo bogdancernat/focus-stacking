@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
-use stack_core::{CacheError, CacheKey, FocusStack, ResultCache, ResultHeader};
+use stack_core::{CacheKey, FocusStack, ResultCache, ResultHeader};
 
 use crate::display_text::error_message;
 use crate::stack_result::{StackResult, StoredResult};
@@ -30,37 +30,49 @@ impl From<FoundResult> for StackResult {
     }
 }
 
-/// Looks up each of `stacks` in `cache`, in parallel. A stack whose lookup fails is
-/// logged and treated as not stacked.
+/// The key each of `stacks` is cached under, worked out in parallel. `None` for a
+/// stack whose files can't be read, which is logged.
 ///
 /// Touches every frame's file details, so call it off the UI thread.
-pub fn find_cached_results(stacks: &[FocusStack], cache: &ResultCache) -> Vec<FoundResult> {
-    let started = Instant::now();
-    let found: Vec<FoundResult> = stacks
+pub fn stack_keys(stacks: &[FocusStack]) -> Vec<Option<CacheKey>> {
+    stacks
         .par_iter()
         .enumerate()
-        .filter_map(|(stack, frames)| match look_up(frames, cache) {
-            Ok(found) => found.map(|(key, header)| FoundResult { stack, key, header }),
+        .map(|(stack, frames)| match CacheKey::of_stack(frames) {
+            Ok(key) => Some(key),
             Err(error) => {
                 let message = error_message(&error);
-                tracing::warn!("Stack {}: cannot look up its result: {message}", stack + 1);
+                tracing::warn!("Stack {}: cannot read its files: {message}", stack + 1);
                 None
+            }
+        })
+        .collect()
+}
+
+/// Looks up the stacks with `keys` in `cache`, in parallel. A stack whose lookup
+/// fails is logged and treated as not stacked.
+pub fn find_cached_results(keys: &[Option<CacheKey>], cache: &ResultCache) -> Vec<FoundResult> {
+    let started = Instant::now();
+    let found: Vec<FoundResult> = keys
+        .par_iter()
+        .enumerate()
+        .filter_map(|(stack, key)| {
+            let key = (*key)?;
+            match cache.header(key) {
+                Ok(header) => header.map(|header| FoundResult { stack, key, header }),
+                Err(error) => {
+                    let message = error_message(&error);
+                    tracing::warn!("Stack {}: cannot look up its result: {message}", stack + 1);
+                    None
+                }
             }
         })
         .collect();
     tracing::info!(
         "Found cached results for {} of {} stacks in {:.0?}",
         found.len(),
-        stacks.len(),
+        keys.len(),
         started.elapsed()
     );
     found
-}
-
-fn look_up(
-    frames: &FocusStack,
-    cache: &ResultCache,
-) -> Result<Option<(CacheKey, ResultHeader)>, CacheError> {
-    let key = CacheKey::of_stack(frames)?;
-    Ok(cache.header(key)?.map(|header| (key, header)))
 }

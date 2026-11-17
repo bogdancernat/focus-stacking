@@ -1,14 +1,14 @@
 //! Opening a folder, and acting on the library's clicks.
 
 use std::mem;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use eframe::egui;
 
 use super::StackerApp;
 use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::stack_result::{StackResult, StackResults};
-use crate::ui::library::LibraryAction;
+use crate::ui::library::{Library, LibraryAction};
 use crate::ui::viewport::Viewport;
 
 impl StackerApp {
@@ -30,6 +30,17 @@ impl StackerApp {
         }
     }
 
+    /// What the library panel shows.
+    pub(super) fn library(&self) -> Library<'_> {
+        Library {
+            folder: self.folder.as_ref(),
+            results: &self.results,
+            stacking: self.stack_run.as_ref().map(|run| run.stack),
+            names: &self.stack_names,
+            batch: self.batch_button(),
+        }
+    }
+
     pub(super) fn handle_library_action(
         &mut self,
         action: LibraryAction,
@@ -39,6 +50,8 @@ impl StackerApp {
         match (action, folder) {
             (LibraryAction::OpenFolder, _) => self.pick_and_open_folder(egui_ctx),
             (LibraryAction::DeleteStack(index), _) => self.delete_stack(index, egui_ctx),
+            (LibraryAction::DeleteSingle(index), _) => self.delete_single(index, egui_ctx),
+            (LibraryAction::RenameStack(index, name), _) => self.rename_stack(index, &name),
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
             (LibraryAction::StackAll, _) => self.start_batch(egui_ctx),
             (LibraryAction::SelectStack(index, click), Some(folder)) => {
@@ -87,12 +100,6 @@ impl StackerApp {
             parent.to_owned()
         };
         self.open_folder(folder, ui.ctx());
-    }
-
-    /// The folder to show for `path`, as saved by an earlier session: `None` if it
-    /// is gone, e.g. on a card that was ejected.
-    pub(super) fn reopenable(path: &Path) -> Option<PathBuf> {
-        path.is_dir().then(|| path.to_owned())
     }
 
     /// Opens `path` in place of the current folder.

@@ -2,6 +2,8 @@
 
 use std::fmt;
 use std::fs;
+use std::num::ParseIntError;
+use std::str::FromStr;
 use std::time::UNIX_EPOCH;
 
 use super::cache_error::CacheError;
@@ -17,7 +19,7 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 ///
 /// Changing, adding or removing a frame changes the key, so a cached result never
 /// stands in for different files.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CacheKey(u64);
 
 impl CacheKey {
@@ -58,6 +60,19 @@ impl CacheKey {
 impl fmt::Display for CacheKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:016x}", self.0)
+    }
+}
+
+/// Reads a key back from the 16 hex digits [`Display`](fmt::Display) shows it as,
+/// e.g. to look up something stored under it.
+impl FromStr for CacheKey {
+    type Err = ParseIntError;
+
+    /// # Errors
+    ///
+    /// Returns an error if `text` is not a hexadecimal number that fits in 64 bits.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        u64::from_str_radix(text, 16).map(Self)
     }
 }
 

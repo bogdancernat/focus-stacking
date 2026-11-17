@@ -11,7 +11,7 @@ use crate::background_job::BackgroundJob;
 use crate::frame_preview::FramePreview;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::SelectedStacks;
-use crate::selection::Selection;
+use crate::selection::{Selection, index_after_removal};
 use crate::thumbnails::Thumbnails;
 
 /// What is known so far about the files in the opened folder.
@@ -112,6 +112,42 @@ impl OpenedFolder {
                 .map(|frame| frame.path.clone())
                 .collect(),
         )
+    }
+
+    /// The file of the single image at `index`, or `None` if there is no such image.
+    pub fn single_path(&self, index: usize) -> Option<PathBuf> {
+        let single = self.scanned()?.groups.singles.get(index)?;
+        Some(single.path.clone())
+    }
+
+    /// Forgets the single image at `index`, e.g. after it was moved to the Trash.
+    ///
+    /// If it was shown, the image that takes its place in the list is shown instead.
+    pub fn remove_single(&mut self, index: usize, egui_ctx: &egui::Context) {
+        let Some(scanned) = self.scanned_mut() else {
+            return;
+        };
+        let singles = &mut scanned.groups.singles;
+        if index >= singles.len() {
+            return;
+        }
+        singles.remove(index);
+        let remaining = singles.len();
+
+        let Some(Selection::Single(shown)) = self.selection else {
+            return;
+        };
+        if let Some(shifted) = index_after_removal(shown, index) {
+            self.selection = Some(Selection::Single(shifted));
+            return;
+        }
+        // Show nothing rather than a file that is gone.
+        self.selection = None;
+        self.preview = FramePreview::new();
+        // The next image has moved up into this place; past the end, take the new last one.
+        if let Some(last) = remaining.checked_sub(1) {
+            self.select_single(index.min(last), egui_ctx);
+        }
     }
 
     /// Forgets the stack at `index`, e.g. after its files were moved to the Trash.

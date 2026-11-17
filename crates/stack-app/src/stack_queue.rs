@@ -5,7 +5,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crate::display_text::display_name;
-use crate::selection::stack_index_after_removal;
+use crate::selection::index_after_removal;
 
 /// Where the running stack stands in its batch, such as "Stack 3 of 7".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +94,7 @@ impl StackQueue {
         self.waiting = self
             .waiting
             .iter()
-            .filter_map(|&stack| stack_index_after_removal(stack, removed))
+            .filter_map(|&stack| index_after_removal(stack, removed))
             .collect();
         self.total -= before - self.waiting.len();
     }

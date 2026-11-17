@@ -69,11 +69,13 @@ pub fn show(
             no_stack_hint(ui);
             return None;
         };
-        let toggled = ui
-            .input_mut(|input| input.consume_key(Modifiers::NONE, Key::X))
-            .then_some(FilmstripAction::ToggleExcluded(strip.shown_frame));
-        let stepped_to = pressed_step(ui)
-            .and_then(|step| step.apply(strip.shown_frame, strip.stack.frames.len()));
+        // While a stack is being renamed, its keys are typed into the name.
+        let typing = ui.ctx().text_edit_focused();
+        let x_pressed = !typing && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::X));
+        let toggled = x_pressed.then_some(FilmstripAction::ToggleExcluded(strip.shown_frame));
+        let step = if typing { None } else { pressed_step(ui) };
+        let stepped_to =
+            step.and_then(|step| step.apply(strip.shown_frame, strip.stack.frames.len()));
         let picked = frame_strip(ui, strip, stepped_to);
         picked.or(stepped_to.map(FilmstripAction::Show)).or(toggled)
     })

@@ -1,7 +1,7 @@
 //! What the inspector shows about the selected library entry.
 
 use super::StackerApp;
-use crate::display_text::display_name;
+use crate::display_text::{display_name, stack_title};
 use crate::opened_folder::FolderContents;
 use crate::selection::Selection;
 use crate::ui::selection_details::{Details, ResultState};
@@ -19,7 +19,9 @@ impl StackerApp {
                 let excluded = scanned.excluded(stack)?;
                 // A bracket keeps exposure fixed, so the first frame speaks for all of them.
                 let first = frames.first()?;
+                let name = self.stack_name(stack);
                 Some(Details::Stack {
+                    title: stack_title(stack + 1, name),
                     frame_count: frames.len(),
                     included_count: excluded.included_count(frames.len()),
                     info: first.info.clone(),

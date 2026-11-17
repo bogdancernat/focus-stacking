@@ -7,10 +7,10 @@ mod exporting;
 mod folder;
 mod frames;
 mod messages;
+mod naming;
+mod persistence;
 mod stacking;
 mod viewing;
-
-use std::path::Path;
 
 use eframe::egui;
 use egui::UiBuilder;
@@ -19,6 +19,7 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 use crate::cache_folder;
 use crate::export::Export;
 use crate::opened_folder::OpenedFolder;
+use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
@@ -29,9 +30,6 @@ use crate::ui::stack_controls::StackAction;
 use crate::ui::status_bar::StatusAction;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewMode;
-
-/// Storage key of the folder that was open when the app last closed.
-const LAST_FOLDER_KEY: &str = "last_folder";
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
@@ -53,6 +51,8 @@ pub struct StackerApp {
     queue: Option<StackQueue>,
     /// The finished stacks of the opened folder.
     results: StackResults,
+    /// The names the user gave stacks, in any folder.
+    stack_names: StackNames,
     /// Where finished stacks are kept on disk, so they needn't stay in memory.
     cache: ResultCache,
     /// The result being saved, if any.
@@ -98,17 +98,13 @@ impl StackerApp {
             stack_run: None,
             queue: None,
             results: StackResults::default(),
+            stack_names: StackNames::default(),
             cache,
             export: None,
             view: ViewMode::default(),
             viewport: Viewport::default(),
         };
-        let last_folder = creation_context
-            .storage
-            .and_then(|storage| storage.get_string(LAST_FOLDER_KEY));
-        if let Some(path) = last_folder.and_then(|path| Self::reopenable(Path::new(&path))) {
-            app.open_folder(path, &creation_context.egui_ctx);
-        }
+        app.restore(creation_context.storage, &creation_context.egui_ctx);
         app
     }
 
@@ -131,9 +127,7 @@ impl StackerApp {
             self.last_error = None;
         }
         // The side panels run from top to status bar; the filmstrip sits between them.
-        let batch = self.batch_button();
-        let library_action =
-            ui::library::show(ui, glass, self.folder.as_ref(), &self.results, &batch);
+        let library_action = ui::library::show(ui, glass, &self.library());
         let inspector = Inspector {
             stack: self.stack_button(),
             export: self.export_button(),
@@ -190,11 +184,9 @@ impl eframe::App for StackerApp {
         ui::drop_overlay::show(ui.ctx());
     }
 
-    /// Remembers the open folder for the next start. eframe remembers the window size.
+    /// Remembers the open folder and the stacks' names for the next start. eframe
+    /// remembers the window size.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        if let Some(folder) = &self.folder {
-            // A path that isn't valid UTF-8 comes back altered and is then not reopened.
-            storage.set_string(LAST_FOLDER_KEY, folder.path.to_string_lossy().into_owned());
-        }
+        self.save_state(storage);
     }
 }

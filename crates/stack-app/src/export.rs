@@ -4,13 +4,11 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CaptureInfo, FocusStack, Frame, LinearImage, ResultCache};
+use stack_core::{CaptureInfo, FocusStack, LinearImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
+use crate::stack_request::ExportTo;
 use crate::stack_result::StoredResult;
-
-/// Extension of exported files.
-const EXTENSION: &str = "tif";
 
 /// A TIFF being written in the background.
 pub struct Export {
@@ -47,17 +45,16 @@ impl Export {
     }
 }
 
-/// Saves `image`, the result of `stack`, in `folder` under its default name, and
-/// returns where. Never replaces a file: a clash gets a ` (2)` suffix, or the next
-/// free number. `stacked` are the frames it was stacked from; the TIFF takes its
-/// reference frame's metadata. Slow: call it off the UI thread.
+/// Saves `image` as `to` asks, and returns where. Never replaces a file: a clash
+/// gets a ` (2)` suffix, or the next free number. `stacked` are the frames it was
+/// stacked from; the TIFF takes its reference frame's metadata. Slow: call it off
+/// the UI thread.
 pub fn save_in_folder(
     image: &LinearImage,
-    stack: &FocusStack,
     stacked: &FocusStack,
-    folder: &Path,
+    to: &ExportTo,
 ) -> anyhow::Result<PathBuf> {
-    let path = unused_path(folder, &default_file_name(stack));
+    let path = unused_path(&to.folder, &to.file_name);
     let capture = stacked.reference_frame().map(|frame| &frame.info);
     stack_core::write_tiff(image, capture, &path)
         .with_context(|| format!("cannot save {}", path.display()))?;
@@ -81,19 +78,5 @@ fn unused_path(folder: &Path, name: &str) -> PathBuf {
             return candidate;
         }
         number += 1;
-    }
-}
-
-/// The suggested file name for `stack`'s result, from its first and last files,
-/// such as `P9150001-P9150020.tif`.
-pub fn default_file_name(stack: &FocusStack) -> String {
-    let stem = |frame: Option<&Frame>| {
-        let stem = frame?.path.file_stem()?;
-        Some(stem.to_string_lossy().into_owned())
-    };
-    match (stem(stack.frames.first()), stem(stack.frames.last())) {
-        (Some(first), Some(last)) if first != last => format!("{first}-{last}.{EXTENSION}"),
-        (Some(first), _) => format!("{first}.{EXTENSION}"),
-        (None, _) => format!("stack.{EXTENSION}"),
     }
 }

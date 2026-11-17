@@ -53,6 +53,10 @@ impl StackerApp {
     /// and back on <kbd>D</kbd>, when the selected stack has a result. Runs before any
     /// panel, so a focused button never also takes Space as a click.
     pub(super) fn switch_view_on_keys(&mut self, ui: &egui::Ui) {
+        // While a stack is being renamed, Space and D are typed into its name.
+        if ui.ctx().text_edit_focused() {
+            return;
+        }
         let result = self.result_view();
         if result.is_none() {
             return;

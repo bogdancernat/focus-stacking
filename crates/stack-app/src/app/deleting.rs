@@ -1,4 +1,5 @@
-//! Deleting a stack's result, or moving its files to the Trash once the user confirms.
+//! Deleting a stack's result, or moving a stack's or a single image's files to the
+//! Trash once the user confirms.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -9,7 +10,7 @@ use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 
 use super::StackerApp;
 use crate::display_text::display_name;
-use crate::selection::stack_index_after_removal;
+use crate::selection::index_after_removal;
 use crate::stack_result::StoredResult;
 
 /// Label of the confirmation dialog's button that deletes.
@@ -55,7 +56,8 @@ impl StackerApp {
             return;
         };
         let number = index + 1;
-        if confirm(number, &paths) == Confirmation::Cancelled {
+        let title = format!("Move Stack {number} to the Trash?");
+        if confirm(&title, &stack_description(&paths)) == Confirmation::Cancelled {
             return;
         }
 
@@ -83,6 +85,34 @@ impl StackerApp {
         ));
     }
 
+    /// Asks the user to confirm, then moves the single image at `index` to the Trash
+    /// and removes it from the library.
+    pub(super) fn delete_single(&mut self, index: usize, egui_ctx: &egui::Context) {
+        let Some(path) = self
+            .folder
+            .as_ref()
+            .and_then(|folder| folder.single_path(index))
+        else {
+            return;
+        };
+        let name = display_name(&path).into_owned();
+        let title = format!("Move {name} to the Trash?");
+        let description = "You can put it back from the Trash in Finder.";
+        if confirm(&title, description) == Confirmation::Cancelled {
+            return;
+        }
+        let trashed = trash::delete(&path).with_context(|| format!("moving {name} to the Trash"));
+        if let Err(error) = trashed {
+            self.show_error(&error);
+            return;
+        }
+        tracing::info!("Moved single image {name} to the Trash");
+        if let Some(folder) = &mut self.folder {
+            folder.remove_single(index, egui_ctx);
+        }
+        self.show_notice(format!("Moved {name} to the Trash"));
+    }
+
     /// Drops everything that refers to the stack at `index`, and moves the indices of
     /// the stacks after it up by one.
     fn forget_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
@@ -91,7 +121,7 @@ impl StackerApp {
         }
         // Dropping a run on the removed stack cancels it.
         self.stack_run = self.stack_run.take().and_then(|mut run| {
-            run.stack = stack_index_after_removal(run.stack, index)?;
+            run.stack = index_after_removal(run.stack, index)?;
             Some(run)
         });
         self.results.remove_stack(index);
@@ -99,21 +129,26 @@ impl StackerApp {
     }
 }
 
-/// Shows a native dialog asking whether to move stack `number`'s files to the Trash.
-fn confirm(number: usize, paths: &[PathBuf]) -> Confirmation {
+/// What the confirmation dialog says about a stack's frames at `paths`.
+fn stack_description(paths: &[PathBuf]) -> String {
     let (Some(first), Some(last)) = (paths.first(), paths.last()) else {
-        return Confirmation::Cancelled;
+        return String::new();
     };
-    let description = format!(
+    format!(
         "Its {} frames, {} to {}, will be moved to the Trash. \
          You can put them back from the Trash in Finder.",
         paths.len(),
         display_name(first),
         display_name(last),
-    );
+    )
+}
+
+/// Shows a native dialog with `title` and `description`, asking whether to move files
+/// to the Trash.
+fn confirm(title: &str, description: &str) -> Confirmation {
     let answer = MessageDialog::new()
         .set_level(MessageLevel::Warning)
-        .set_title(format!("Move Stack {number} to the Trash?"))
+        .set_title(title)
         .set_description(description)
         .set_buttons(MessageButtons::OkCancelCustom(
             CONFIRM_BUTTON.to_owned(),

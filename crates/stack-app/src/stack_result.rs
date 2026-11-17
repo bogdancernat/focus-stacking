@@ -9,7 +9,7 @@ use stack_core::{
     CacheKey, DepthMap, ImageSize, LinearImage, ResultCache, StackOutput, StackSettings,
 };
 
-use crate::selection::stack_index_after_removal;
+use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
 use crate::viewer_texture::ViewerTexture;
 
@@ -155,7 +155,7 @@ impl StackResults {
         let kept = mem::take(&mut self.results)
             .into_iter()
             .filter_map(|mut result| {
-                result.stack = stack_index_after_removal(result.stack, removed)?;
+                result.stack = index_after_removal(result.stack, removed)?;
                 Some(result)
             });
         self.results = kept.collect();
