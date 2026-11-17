@@ -6,7 +6,6 @@ use stack_core::PreviewImage;
 
 use crate::blurred_copy::{self, BlurredCopy};
 use crate::thumbnails;
-use crate::ui::theme;
 
 /// An image the viewer can show, uploaded to the GPU.
 pub struct ViewerTexture {
@@ -26,7 +25,7 @@ impl ViewerTexture {
     }
 }
 
-/// A blurred copy of an image, with a canvas-colored border, uploaded to the GPU.
+/// A blurred copy of an image, with a transparent border, uploaded to the GPU.
 pub struct Backdrop {
     texture: TextureHandle,
     /// Size of the copy without its border, in texels.
@@ -43,7 +42,7 @@ pub struct PlacedBackdrop {
 
 impl Backdrop {
     fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> Self {
-        let copy = BlurredCopy::of(preview, theme::palette(egui_ctx).canvas);
+        let copy = BlurredCopy::of(preview);
         let [width, height] = copy.inner_size();
         let inner_size = Vec2::new(width as f32, height as f32);
         let name = format!("{name} backdrop");

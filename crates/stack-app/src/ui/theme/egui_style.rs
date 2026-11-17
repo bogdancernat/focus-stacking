@@ -4,9 +4,8 @@ use std::collections::BTreeMap;
 
 use eframe::egui;
 use egui::style::{WidgetVisuals, Widgets};
-use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme};
+use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, Theme, ThemePreference};
 
-use super::dark::DARK;
 use super::palette::Palette;
 use super::{
     BODY_SIZE, BUTTON_PADDING, CORNER_RADIUS, HEADING_SIZE, ITEM_SPACING, MONOSPACE_SIZE,
@@ -14,22 +13,26 @@ use super::{
 };
 use crate::ui::fonts;
 
-/// Installs the fonts and the dark theme. Call once at startup.
+/// Installs the fonts and both themes, and follows the macOS appearance.
+/// Call once at startup.
 pub fn apply(ctx: &egui::Context) {
     fonts::install(ctx);
 
-    // The MVP has no light theme, so ignore the system appearance.
-    ctx.set_theme(Theme::Dark);
-    ctx.style_mut_of(Theme::Dark, |style| {
-        style.visuals = visuals(&DARK);
-        style.text_styles = text_styles();
-        style.spacing.item_spacing = ITEM_SPACING;
-        style.spacing.button_padding = BUTTON_PADDING;
-    });
+    ctx.set_theme(ThemePreference::System);
+    for theme in [Theme::Dark, Theme::Light] {
+        ctx.style_mut_of(theme, |style| {
+            style.visuals = visuals(theme);
+            style.text_styles = text_styles();
+            style.spacing.item_spacing = ITEM_SPACING;
+            style.spacing.button_padding = BUTTON_PADDING;
+        });
+    }
 }
 
-fn visuals(palette: &Palette) -> egui::Visuals {
-    let mut visuals = egui::Visuals::dark();
+/// egui's own look for `theme`, recolored with its palette.
+fn visuals(theme: Theme) -> egui::Visuals {
+    let palette = Palette::of(theme);
+    let mut visuals = theme.default_visuals();
     visuals.panel_fill = palette.panel;
     visuals.window_fill = palette.panel;
     visuals.extreme_bg_color = palette.canvas;

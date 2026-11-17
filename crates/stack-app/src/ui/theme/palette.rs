@@ -4,12 +4,15 @@ use eframe::egui;
 use egui::{Color32, Shadow, Theme};
 
 use super::dark::DARK;
+use super::light::LIGHT;
 
 /// Every color a theme paints with, apart from the overlays drawn over the photo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {
-    /// Behind the image in the viewer. The darkest surface, so the image stands out.
+    /// Behind the image in the viewer: the surface the image stands out from.
     pub canvas: Color32,
+    /// Lines ruled on the canvas, making it graph paper. `None` leaves it plain.
+    pub canvas_grid: Option<GridLines>,
     /// Faint backgrounds, a step between the canvas and the panels.
     pub toolbar: Color32,
     /// Menus and windows, and what the glass panels look like over the bare canvas.
@@ -73,11 +76,26 @@ pub struct Palette {
     pub grip: Color32,
 }
 
+/// The two line colors of the graph-paper canvas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridLines {
+    /// Most lines: faint, so the grid stays in the background.
+    pub fine: Color32,
+    /// Every [`super::GRID_MAJOR_EVERY`]th line, stronger, as on printed graph paper.
+    pub major: Color32,
+}
+
+impl Palette {
+    /// The palette of `theme`.
+    pub fn of(theme: Theme) -> &'static Self {
+        match theme {
+            Theme::Dark => &DARK,
+            Theme::Light => &LIGHT,
+        }
+    }
+}
+
 /// The palette of the theme egui currently shows.
 pub fn palette(ctx: &egui::Context) -> &'static Palette {
-    match ctx.theme() {
-        Theme::Dark => &DARK,
-        // Until the app has a light palette, `theme::apply` keeps egui in dark mode.
-        Theme::Light => &DARK,
-    }
+    Palette::of(ctx.theme())
 }

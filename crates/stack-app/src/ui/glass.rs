@@ -2,7 +2,8 @@
 //!
 //! The canvas fills the whole window, and a zoomed image can be panned under the panels.
 //! egui cannot blur what is already drawn, but the only thing under a panel is the image
-//! on a plain canvas. So each panel paints the image's blurred copy, lined up with the
+//! on the canvas, whose fine grid, if any, would blur away to the canvas's own tone. So
+//! each panel paints the plain canvas and the image's blurred copy, lined up with the
 //! image, under a translucent tint: the same look as blurring the screen behind it.
 //!
 //! Panels are laid out before the viewer places the image, so the canvas and each
@@ -14,6 +15,7 @@ use egui::epaint::RectShape;
 use egui::layers::ShapeIdx;
 use egui::{Color32, Frame, Margin, Painter, Pos2, Rect, Shadow, Shape, Stroke, TextureId};
 
+use crate::ui::canvas;
 use crate::ui::side_grip::{Side, SideGrip};
 use crate::ui::theme::{self, Palette};
 use crate::viewer_texture::PlacedBackdrop;
@@ -148,7 +150,8 @@ impl Glass {
     /// Paints the canvas with `image` on it, then each panel's shadow and backdrop.
     pub fn paint(self, image: Option<PlacedImage>) {
         let palette = theme::palette(self.painter.ctx());
-        let mut canvas = vec![Shape::rect_filled(self.window, 0, palette.canvas)];
+        let pixels_per_point = self.painter.pixels_per_point();
+        let mut canvas = canvas::shapes(self.window, palette, pixels_per_point);
         if let Some(image) = image {
             let shape = Shape::image(image.texture, image.rect, FULL_TEXTURE, Color32::WHITE);
             canvas.push(shape);
@@ -189,12 +192,16 @@ fn glass_frame(palette: &Palette, padding: Margin) -> Frame {
         .corner_radius(theme::GLASS_CORNER_RADIUS)
 }
 
-/// What shows through the glass at `rect`: the image's blurred copy, or the bare canvas.
-fn backdrop_shape(palette: &Palette, rect: Rect, backdrop: Option<PlacedBackdrop>) -> RectShape {
+/// What shows through the glass at `rect`: the canvas, under the image's blurred copy
+/// if it has one. The copy fades out past the image, letting the canvas show there.
+/// The grid is left out: frosted glass would blur it away.
+fn backdrop_shape(palette: &Palette, rect: Rect, backdrop: Option<PlacedBackdrop>) -> Shape {
     let radius = theme::GLASS_CORNER_RADIUS;
-    match backdrop {
-        Some(backdrop) => RectShape::filled(rect, radius, Color32::WHITE)
-            .with_texture(backdrop.texture, backdrop.uv(rect)),
-        None => RectShape::filled(rect, radius, palette.canvas),
-    }
+    let canvas = RectShape::filled(rect, radius, palette.canvas);
+    let Some(backdrop) = backdrop else {
+        return canvas.into();
+    };
+    let copy = RectShape::filled(rect, radius, Color32::WHITE)
+        .with_texture(backdrop.texture, backdrop.uv(rect));
+    Shape::Vec(vec![canvas.into(), copy.into()])
 }

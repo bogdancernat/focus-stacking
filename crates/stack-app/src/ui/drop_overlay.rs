@@ -15,17 +15,16 @@ pub fn show(ctx: &egui::Context) {
     }
     let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("drop_overlay")));
     let window = ctx.content_rect();
-    let text = theme::palette(ctx).text;
     painter.rect_filled(window, 0.0, theme::DROP_OVERLAY);
 
     let hint = widgets::icon_and_text(
         icons::FOLDER_PLUS,
         "Drop folders to add them to the library",
-        text,
+        theme::OVERLAY_TEXT,
     );
     let galley = painter.layout_job(hint);
     let position = Align2::CENTER_CENTER
         .align_size_within_rect(galley.size(), window)
         .min;
-    painter.galley(position, galley, text);
+    painter.galley(position, galley, theme::OVERLAY_TEXT);
 }

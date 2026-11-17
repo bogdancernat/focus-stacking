@@ -324,7 +324,7 @@ M8 adds a white/silver light theme with a graph-paper canvas behind the image, a
   - Sizes, margins and fonts stay constants: only colors change between themes.
   - Mechanical: about 150 call sites in about 30 files. No visual change.
   - ✔ Check: the app looks exactly as before.
-- [ ] **8.2 Light palette and graph-paper canvas** (M)
+- [x] **8.2 Light palette and graph-paper canvas** (M)
   - A `LIGHT` palette:
     - white/silver glass panels: a light translucent tint, a darker hairline edge, a softer but wider shadow,
     - dark gray text, the same indigo accent (deepened if white text on it reads poorly),

@@ -107,7 +107,7 @@ fn paint_excluded(painter: &Painter, image: Rect) {
         Align2::CENTER_CENTER,
         icons::PROHIBIT,
         font,
-        theme::palette(painter.ctx()).text,
+        theme::OVERLAY_TEXT,
     );
 }
 
@@ -137,12 +137,11 @@ fn paint_bar(painter: &Painter, bar: Rect, contribution: Contribution, max_share
 
 fn paint_unused_tag(painter: &Painter, image: Rect) {
     let font = FontId::new(theme::SMALL_SIZE, FontFamily::Proportional);
-    let warning = theme::palette(painter.ctx()).warning;
-    let galley = painter.layout_no_wrap(UNUSED_TAG.to_owned(), font, warning);
+    let galley = painter.layout_no_wrap(UNUSED_TAG.to_owned(), font, theme::OVERLAY_WARNING);
     let tag = Rect::from_min_size(
         image.left_top() + Vec2::splat(TAG_INSET),
         galley.size() + TAG_PADDING * 2.0,
     );
     painter.rect_filled(tag, CORNER_RADIUS, theme::TAG_BACKGROUND);
-    painter.galley(tag.min + TAG_PADDING, galley, warning);
+    painter.galley(tag.min + TAG_PADDING, galley, theme::OVERLAY_WARNING);
 }

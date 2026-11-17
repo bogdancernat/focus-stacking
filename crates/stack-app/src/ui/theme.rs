@@ -8,10 +8,11 @@ use egui::{Color32, CornerRadius, Margin, Vec2};
 
 mod dark;
 mod egui_style;
+mod light;
 mod palette;
 
 pub use egui_style::apply;
-pub use palette::{Palette, palette};
+pub use palette::{GridLines, Palette, palette};
 
 // Overlays drawn over the photo stay dark in every theme: the photo is what they must
 // read against, not the panels.
@@ -23,6 +24,16 @@ pub const DROP_OVERLAY: Color32 = Color32::from_black_alpha(170);
 pub const EXCLUDED_DIM: Color32 = Color32::from_black_alpha(160);
 /// Behind a small tag drawn over a thumbnail, so it reads over any image.
 pub const TAG_BACKGROUND: Color32 = Color32::from_black_alpha(190);
+/// Text and icons over [`DROP_OVERLAY`] and [`EXCLUDED_DIM`]: the dark theme's text.
+pub const OVERLAY_TEXT: Color32 = Color32::from_gray(220);
+/// A warning over [`TAG_BACKGROUND`]: the dark theme's amber, bright on the dark tag.
+pub const OVERLAY_WARNING: Color32 = Color32::from_rgb(232, 168, 56);
+
+/// Distance between neighbouring lines of the graph-paper canvas, in points: close to
+/// the squares of printed graph paper on a laptop display.
+pub const GRID_SPACING: f32 = 16.0;
+/// Every this many lines, the graph paper rules a stronger one, as printed paper does.
+pub const GRID_MAJOR_EVERY: usize = 5;
 
 /// Body and button text size, in points.
 pub const BODY_SIZE: f32 = 13.0;

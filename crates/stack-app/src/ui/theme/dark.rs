@@ -15,7 +15,9 @@ pub const DARK: Palette = {
     let widget = Color32::from_gray(54);
     let [r, g, b] = INDIGO;
     Palette {
+        // The darkest surface, so the image stands out.
         canvas: Color32::from_gray(22),
+        canvas_grid: None,
         toolbar: Color32::from_gray(30),
         panel: Color32::from_gray(36),
         separator: Color32::from_gray(18),
