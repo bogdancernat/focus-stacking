@@ -313,6 +313,36 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
   - No confirmation, since restacking brings the result back.
   - ✔ Check: remove A's result. Its badge goes, the viewer's Result mode says it isn't stacked, and it stays gone after a restart.
 
+## M8 — Light theme
+
+Today the app has one dark look, built from color constants in `ui/theme.rs`.
+M8 adds a white/silver light theme with a graph-paper canvas behind the image, and a System / Light / Dark switch.
+
+- [ ] **8.1 Palette per theme** (L)
+  - The color constants in `ui/theme.rs` become fields of a `Palette` struct, with one `DARK` instance holding today's values.
+  - Panels look up the palette for egui's current theme (`ctx.theme()`), e.g. `theme::palette(ui)`.
+  - Sizes, margins and fonts stay constants: only colors change between themes.
+  - Mechanical: about 150 call sites in about 30 files. No visual change.
+  - ✔ Check: the app looks exactly as before.
+- [ ] **8.2 Light palette and graph-paper canvas** (M)
+  - A `LIGHT` palette:
+    - white/silver glass panels: a light translucent tint, a darker hairline edge, a softer but wider shadow,
+    - dark gray text, the same indigo accent (deepened if white text on it reads poorly),
+    - error, warning and selection colors that keep their contrast on white.
+  - egui's own light `Visuals` get the same treatment, via `ctx.set_style_of(Theme::Light, …)`.
+  - The canvas behind the image is graph paper: an off-white sheet with fine grid lines and a stronger line every 5th.
+    The spacing and colors are named constants. The grid is fixed to the window; it doesn't pan or zoom with the image.
+    The dark theme keeps its plain canvas.
+  - Overlays drawn on top of images (thumbnail tags, the excluded-frame dim, the drop overlay) stay dark in both themes, since they sit on the photo.
+  - ✔ Check: with macOS in Light mode, every panel, row highlight, button, tooltip and the toast read clearly.
+    The graph paper shows around a fitted image and under the glass when no image is shown.
+- [ ] **8.3 Theme switch** (S)
+  - A System / Light / Dark choice, using egui's `ThemePreference`. System follows the macOS appearance live.
+  - Placed next to the bug icon in the viewer toolbar: an icon button that opens a small menu with the three choices.
+  - The choice is remembered across runs, like the library.
+  - ✔ Check: each choice switches the look at once. With System, changing the macOS appearance switches the app.
+    A restart keeps the choice.
+
 ---
 
 ## Notes
