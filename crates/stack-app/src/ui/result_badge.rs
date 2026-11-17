@@ -1,18 +1,25 @@
 //! A check mark on a library thumbnail, for a stack that has a finished result.
 
 use eframe::egui;
-use egui::{Align2, FontId, Painter, Rect, Stroke, Vec2};
-use egui_phosphor::regular as icons;
+use egui::{Painter, Rect, Stroke, Vec2};
 
-use crate::ui::fonts;
 use crate::ui::theme;
 
 /// Radius of the badge, in points: big enough to spot while scrolling, small enough
 /// to leave most of a 48 × 36 thumbnail visible.
 const RADIUS: f32 = 7.0;
 
-/// Size of the check mark inside the badge, in points.
-const GLYPH_SIZE: f32 = 10.0;
+/// The check mark's short stroke start, corner and long stroke end, from the badge's
+/// center, in points. Drawn as a path rather than an icon glyph, because the loaded
+/// Phosphor font only has outlined icons and the mark should read as solid.
+const CHECK_POINTS: [Vec2; 3] = [
+    Vec2::new(-3.3, 0.2),
+    Vec2::new(-1.0, 2.5),
+    Vec2::new(3.4, -2.3),
+];
+
+/// Thickness of the check mark, in points: bold enough to read as filled at this size.
+const CHECK_WIDTH: f32 = 2.0;
 
 /// Width of the dark ring that sets the badge apart from a bright thumbnail, in points.
 const RING_WIDTH: f32 = 1.5;
@@ -26,12 +33,6 @@ pub fn paint(painter: &Painter, thumbnail: Rect) {
     let palette = theme::palette(painter.ctx());
     let ring = Stroke::new(RING_WIDTH, palette.canvas);
     painter.circle(center, RADIUS, palette.accent, ring);
-    let font = FontId::new(GLYPH_SIZE, fonts::icons());
-    painter.text(
-        center,
-        Align2::CENTER_CENTER,
-        icons::CHECK_FAT,
-        font,
-        palette.text_on_accent,
-    );
+    let check = CHECK_POINTS.map(|offset| center + offset).to_vec();
+    painter.line(check, Stroke::new(CHECK_WIDTH, palette.text_on_accent));
 }
