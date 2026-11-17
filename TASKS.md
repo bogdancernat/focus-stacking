@@ -431,7 +431,7 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - While a stack runs, progress and Cancel take the footer, as today.
   - ✔ Check: an unstacked stack shows only Stack. A stacked one shows Export… with the Restack icon beside it,
     the footer staying the same height. Both shortcuts work, and Export still saves the TIFF.
-- [ ] **10.2 Out-of-date results** (S)
+- [x] **10.2 Out-of-date results** (S)
   - A result is out of date when the inspector's settings or the stack's included frames differ from those it
     was stacked with.
   - Then the row flips: Restack is the accent button, and Export becomes the icon button.

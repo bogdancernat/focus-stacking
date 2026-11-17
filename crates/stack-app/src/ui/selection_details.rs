@@ -7,6 +7,7 @@ use egui_phosphor::regular as icons;
 use stack_core::{Alignment, CaptureInfo, ImageSize, StackSettings};
 
 use crate::display_text::{format_aperture, format_capture_time, format_exposure};
+use crate::result_freshness::Freshness;
 use crate::ui::headings;
 use crate::ui::info_card;
 use crate::ui::stack_settings;
@@ -42,6 +43,8 @@ pub enum ResultState {
         size: ImageSize,
         settings: StackSettings,
         stacked_count: usize,
+        /// Whether stacking now would use the same settings and frames.
+        freshness: Freshness,
     },
 }
 
@@ -126,7 +129,12 @@ fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
             size,
             settings,
             stacked_count,
+            freshness,
         } => {
+            if let Some(change) = freshness.change() {
+                let status = RichText::new(format!("Out of date: {change}")).color(palette.warning);
+                widgets::labeled_value(ui, "Status", status);
+            }
             let size = size.to_string();
             let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, palette.accent);
             widgets::labeled_value(ui, "Size", check);

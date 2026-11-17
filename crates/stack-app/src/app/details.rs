@@ -3,6 +3,7 @@
 use super::StackerApp;
 use crate::display_text::{display_name, stack_title};
 use crate::opened_folder::FolderContents;
+use crate::result_freshness::Freshness;
 use crate::selection::Selection;
 use crate::ui::selection_details::{Details, ResultState};
 
@@ -52,6 +53,8 @@ impl StackerApp {
                 size: result.size,
                 settings: result.settings,
                 stacked_count: result.stacked_frames.len(),
+                // Only a folder that isn't scanned gives no answer, and then nothing changed.
+                freshness: self.result_freshness(stack).unwrap_or(Freshness::UpToDate),
             },
             None => ResultState::NotStacked,
         }
