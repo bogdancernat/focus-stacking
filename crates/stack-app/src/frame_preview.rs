@@ -134,7 +134,7 @@ impl FramePreview {
         self.state = match result {
             Ok(previews) => {
                 tracing::debug!("{name}: embedded preview is {}", previews.base.size());
-                PreviewState::Ready(ViewerTexture::upload_looks(egui_ctx, name, &previews))
+                PreviewState::Ready(ViewerTexture::upload(egui_ctx, name, &previews))
             }
             Err(error) => {
                 tracing::warn!("{name}: {error:#}");
@@ -154,7 +154,7 @@ impl FramePreview {
         match result {
             Ok(previews) => {
                 tracing::debug!("{name}: RAW preview is {}", previews.base.size());
-                let texture = ViewerTexture::upload_looks(egui_ctx, name, &previews);
+                let texture = ViewerTexture::upload(egui_ctx, name, &previews);
                 self.state = PreviewState::Ready(texture);
                 self.raw = RawDecode::Done;
             }

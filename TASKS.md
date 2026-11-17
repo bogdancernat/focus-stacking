@@ -384,7 +384,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
   - Its tooltip says the TIFF is exported neutral. When the shown image has no camera layer, the tooltip says why.
   - The Export button's tooltip also says the TIFF is saved neutral.
   - ✔ Check: <kbd>\\</kbd> flips a decoded frame instantly. "As exported" matches an exported TIFF opened in Preview.
-- [ ] **9.5 Camera look for the final result** (S)
+- [x] **9.5 Camera look for the final result** (S)
   - The result load reads the reference frame's embedded JPEG, fits the result against it, and builds both layers.
     The depth map stays as it is.
   - ✔ Check: switching Frame ↔ Result with <kbd>Space</kbd> keeps the same brightness and colors.

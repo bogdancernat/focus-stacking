@@ -3,19 +3,21 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{
-    DepthMap, DisplayLook, FrameShares, LinearImage, Orientation, PreviewImage, ResultCache,
-};
+use stack_core::{DepthMap, FrameShares, LinearImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
+use crate::camera_look;
 use crate::frame_preview::max_texture_edge;
+use crate::look_previews::LookPreviews;
+use crate::result_display::ResultDisplay;
 use crate::stack_result::StoredResult;
 use crate::texture_with_thumbnail::{PreviewWithThumbnail, TextureWithThumbnail};
 
 /// A finished stack's image and depth map, made small enough to upload, with their
 /// filmstrip thumbnails, and how much each frame added to it.
 pub struct ResultPreviews {
-    /// The result in sRGB, shrunk to fit a texture if needed.
+    /// The result in sRGB, shrunk to fit a texture if needed, as exported and with the
+    /// camera look.
     pub image: PreviewWithThumbnail,
     /// The depth map in gray levels, nearest white, shrunk like `image`.
     pub depth: PreviewWithThumbnail,
@@ -24,22 +26,29 @@ pub struct ResultPreviews {
 }
 
 impl ResultPreviews {
-    /// Makes the previews of `image` and `depth`, at most `max_edge` pixels on a side
-    /// and turned upright by `orientation`, how the camera was held for the stack.
-    /// Slow for a full-size result: call it off the UI thread.
+    /// Makes the previews of `image` and `depth`, at most `max_edge` pixels on a side,
+    /// shown as `display` says. The image's camera look matches the reference frame's
+    /// embedded JPEG. Slow for a full-size result: call it off the UI thread.
     pub fn of(
         image: &LinearImage,
         depth: &DepthMap,
         max_edge: u32,
-        orientation: Orientation,
+        display: &ResultDisplay,
     ) -> Self {
+        let orientation = display.orientation;
+        let target = display
+            .reference_frame
+            .as_deref()
+            .and_then(camera_look::read_target);
+        let curves = target.and_then(|target| camera_look::fit(image, &target, "Result"));
+        let image_previews = LookPreviews::render(image, curves.as_ref(), max_edge, orientation);
         // Shrunk first, so turning moves fewer pixels.
-        let image_preview =
-            PreviewImage::from_linear(image, DisplayLook::Neutral).into_thumbnail(max_edge);
         let depth_preview = depth.to_preview().into_thumbnail(max_edge);
         Self {
-            image: PreviewWithThumbnail::new(image_preview.upright(orientation)),
-            depth: PreviewWithThumbnail::new(depth_preview.upright(orientation)),
+            image: PreviewWithThumbnail::new(image_previews),
+            depth: PreviewWithThumbnail::new(LookPreviews::single(
+                depth_preview.upright(orientation),
+            )),
             shares: FrameShares::of(depth),
         }
     }
@@ -78,11 +87,11 @@ pub struct ResultLoad {
 
 impl ResultLoad {
     /// Starts making the previews of `stored`, the result of the stack at index `stack`,
-    /// turned upright by `orientation`.
+    /// shown as `display` says.
     pub fn start(
         stack: usize,
         stored: StoredResult,
-        orientation: Orientation,
+        display: ResultDisplay,
         cache: ResultCache,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
@@ -90,7 +99,7 @@ impl ResultLoad {
         let job = BackgroundJob::spawn("result load", egui_ctx, move |_| {
             let started = Instant::now();
             let previews = stored.read(&cache, |image, depth| {
-                ResultPreviews::of(image, depth, max_edge, orientation)
+                ResultPreviews::of(image, depth, max_edge, &display)
             })?;
             let number = stack + 1;
             tracing::debug!(

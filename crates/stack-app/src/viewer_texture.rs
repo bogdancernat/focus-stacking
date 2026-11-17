@@ -27,16 +27,8 @@ pub struct TextureLayer {
 }
 
 impl ViewerTexture {
-    /// Uploads `preview`, an image with a single look, as textures named after `name`.
-    pub fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> Self {
-        Self {
-            base: TextureLayer::upload(egui_ctx, name, preview),
-            camera: None,
-        }
-    }
-
     /// Uploads each look of `previews` as textures named after `name`.
-    pub fn upload_looks(egui_ctx: &egui::Context, name: &str, previews: &LookPreviews) -> Self {
+    pub fn upload(egui_ctx: &egui::Context, name: &str, previews: &LookPreviews) -> Self {
         let camera_name = format!("{name} camera look");
         Self {
             base: TextureLayer::upload(egui_ctx, name, &previews.base),

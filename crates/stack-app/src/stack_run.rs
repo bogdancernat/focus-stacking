@@ -12,6 +12,8 @@ use stack_core::{
 use crate::background_job::BackgroundJob;
 use crate::frame_contributions;
 use crate::frame_preview::max_texture_edge;
+use crate::look_previews::LookPreviews;
+use crate::result_display::ResultDisplay;
 use crate::shown_result::ResultPreviews;
 use crate::stack_request::StackRequest;
 use crate::stacked::Stacked;
@@ -67,11 +69,13 @@ impl StackRun {
         let (sender, live_results) = mpsc::channel();
         let repaint_ctx = egui_ctx.clone();
         let max_edge = max_texture_edge(egui_ctx);
-        let orientation = request.frames.orientation();
+        let display = ResultDisplay::of(&request.frames);
+        let orientation = display.orientation;
         let job = BackgroundJob::spawn("stacking", egui_ctx, move |job: &JobContext| {
             let send_live_result = |preview: PreviewImage| {
                 // A send error means the run was dropped, so nobody needs the preview.
-                let _ = sender.send(PreviewWithThumbnail::new(preview.upright(orientation)));
+                let previews = LookPreviews::single(preview.upright(orientation));
+                let _ = sender.send(PreviewWithThumbnail::new(previews));
                 repaint_ctx.request_repaint();
             };
             let live = Some(&send_live_result as &dyn Fn(PreviewImage));
@@ -83,7 +87,7 @@ impl StackRun {
                     Err(StackError::Cancelled(cancelled)) => return Err(cancelled.into()),
                     Err(error) => return Err(error.into()),
                 };
-            let previews = ResultPreviews::of(&output.image, &output.depth, max_edge, orientation);
+            let previews = ResultPreviews::of(&output.image, &output.depth, max_edge, &display);
             frame_contributions::log(request.stack, &request.stacked_frames, &previews.shares);
             job.report(Progress::new(Stage::Saving, 0, 1));
             Ok(Stacked::keep(output, previews, request, &settings, &cache))

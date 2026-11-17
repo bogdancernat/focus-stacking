@@ -18,6 +18,7 @@ mod notice;
 mod opened_folder;
 mod output_folder;
 mod preview_source;
+mod result_display;
 mod result_freshness;
 mod scanned_folder;
 mod selected_stacks;

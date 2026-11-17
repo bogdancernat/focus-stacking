@@ -6,10 +6,10 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use eframe::egui;
 use stack_core::{
-    CacheKey, DepthMap, ImageSize, LinearImage, Orientation, ResultCache, StackOutput,
-    StackSettings,
+    CacheKey, DepthMap, ImageSize, LinearImage, ResultCache, StackOutput, StackSettings,
 };
 
+use crate::result_display::ResultDisplay;
 use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
 use crate::texture_with_thumbnail::TextureWithThumbnail;
@@ -101,15 +101,15 @@ impl StackResults {
     }
 
     /// Makes the shown result follow the `selected` stack: drops any other stack's,
-    /// and loads the selected stack's result if it has one, turned upright by its
-    /// `orientation`. Call once per frame.
+    /// and loads the selected stack's result if it has one, shown as `display` says.
+    /// Call once per frame.
     ///
     /// A result that can't be loaded, e.g. because its cache file was deleted, is
     /// forgotten and the error returned.
     pub fn follow_selection(
         &mut self,
         selected: Option<usize>,
-        orientation: Orientation,
+        display: &ResultDisplay,
         cache: &ResultCache,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<()> {
@@ -133,7 +133,9 @@ impl StackResults {
         let Some(stored) = self.get(stack).map(|result| result.stored.clone()) else {
             return Ok(());
         };
-        match ResultLoad::start(stack, stored, orientation, cache.clone(), egui_ctx) {
+        // A clone for the loading thread: an orientation and one path.
+        let display = display.clone();
+        match ResultLoad::start(stack, stored, display, cache.clone(), egui_ctx) {
             Ok(load) => self.loading = Some(load),
             Err(error) => return Err(self.forget(stack, error)),
         }

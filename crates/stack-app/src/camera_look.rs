@@ -15,13 +15,15 @@ use crate::display_text::display_name;
 /// Returns `None`, after logging why, when that JPEG can't be read or matched.
 /// The viewer then shows only the neutral rendering.
 pub fn fit_to_embedded(path: &Path, linear: &LinearImage) -> Option<ToneCurves> {
-    let name = display_name(path);
-    let target = read_target(path, &name)?;
-    fit(linear, &target, &name)
+    let target = read_target(path)?;
+    fit(linear, &target, &display_name(path))
 }
 
-/// Measures the tones of the JPEG embedded in the RAW file at `path`, named `name`.
-fn read_target(path: &Path, name: &str) -> Option<ToneTarget> {
+/// Measures the tones of the JPEG embedded in the RAW file at `path`.
+///
+/// Returns `None`, after logging why, when that JPEG can't be read or is empty.
+pub fn read_target(path: &Path) -> Option<ToneTarget> {
+    let name = display_name(path);
     let read = stack_core::read_embedded_preview(path).context("cannot read the embedded preview");
     let jpeg = match read {
         Ok(jpeg) => jpeg,
@@ -37,8 +39,10 @@ fn read_target(path: &Path, name: &str) -> Option<ToneTarget> {
     target
 }
 
-/// Fits curves that give `linear`, named `name`, the tones of `target`.
-fn fit(linear: &LinearImage, target: &ToneTarget, name: &str) -> Option<ToneCurves> {
+/// Fits curves that give `linear`, named `name` in the log, the tones of `target`.
+///
+/// Returns `None`, after logging why, when `linear` has no pixels to match.
+pub fn fit(linear: &LinearImage, target: &ToneTarget, name: &str) -> Option<ToneCurves> {
     let started = Instant::now();
     let curves = ToneCurves::fit(linear, target);
     match curves {
