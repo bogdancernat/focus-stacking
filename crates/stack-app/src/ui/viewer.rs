@@ -7,7 +7,7 @@
 //! panels, so a zoomed image can be panned under them.
 
 use eframe::egui;
-use egui::{CursorIcon, Frame, Rect, Sense, TextureHandle};
+use egui::{Frame, Rect};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::PreviewState;
@@ -15,15 +15,13 @@ use crate::opened_folder::OpenedFolder;
 use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnail;
 use crate::ui::glass::{Glass, PlacedImage};
-use crate::ui::theme;
-use crate::ui::viewer_toolbar::{self, ZoomPreset};
+use crate::ui::look_toggle::{self, LookToggle};
+use crate::ui::viewer_canvas::ViewerCanvas;
+use crate::ui::viewer_toolbar;
 use crate::ui::viewport::Viewport;
 use crate::ui::widgets;
-use crate::view_mode::ViewMode;
-use crate::viewer_texture::{Backdrop, ViewerTexture};
-
-/// Scrolling zooms by e to the power of this per point: 100 points zoom about 1.65×.
-const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
+use crate::view_mode::{ViewChoice, ViewMode};
+use crate::viewer_look::ViewerLook;
 
 /// What the viewer did this frame.
 pub struct ViewerResponse {
@@ -31,21 +29,17 @@ pub struct ViewerResponse {
     pub image: Option<PlacedImage>,
     /// The viewer's area between the panels, toolbar included.
     pub area: Rect,
+    /// The look the user switched to with the toolbar's toggle.
+    pub look: Option<ViewerLook>,
 }
 
-/// Where images are drawn, and a zoom preset picked this frame, still to apply.
-struct Canvas<'a> {
-    viewport: &'a mut Viewport,
-    preset: Option<ZoomPreset>,
-}
-
-/// Shows the viewer in `mode`, falling back to Frame when the selected stack has no
-/// `result`, and placing images by `viewport`. The toolbar names `gpu_name` on hover.
+/// Shows the viewer as `choice` asks, falling back to Frame when the selected stack has
+/// no `result`, and placing images by `viewport`. The toolbar names `gpu_name` on hover.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     folder: Option<&OpenedFolder>,
-    mode: ViewMode,
+    choice: ViewChoice,
     result: Option<ResultView<'_>>,
     viewport: &mut Viewport,
     gpu_name: &str,
@@ -56,9 +50,18 @@ pub fn show(
         .show(ui, |ui| {
             let area = ui.max_rect();
             let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
-            let shown = mode.shown_with(result);
-            let preset = viewer_toolbar::show(ui, glass, shown, raw_decode, gpu_name);
-            let mut canvas = Canvas { viewport, preset };
+            let shown = choice.mode.shown_with(result);
+            let toggle = look_toggle::support(shown, result, folder).map(|support| LookToggle {
+                look: choice.look,
+                support,
+            });
+            let picks =
+                viewer_toolbar::show(ui, glass, shown, raw_decode, toggle.as_ref(), gpu_name);
+            let mut canvas = ViewerCanvas {
+                viewport,
+                preset: picks.zoom,
+                look: choice.look,
+            };
             let image = match (shown, result, folder) {
                 (ViewMode::Result, Some(result), _)
                 | (ViewMode::Depth, Some(result @ ResultView::Loading), _) => {
@@ -78,7 +81,11 @@ pub fn show(
                     None
                 }
             };
-            ViewerResponse { image, area }
+            ViewerResponse {
+                image,
+                area,
+                look: picks.look,
+            }
         })
         .inner
 }
@@ -86,7 +93,7 @@ pub fn show(
 fn stack_result(
     ui: &mut egui::Ui,
     result: ResultView<'_>,
-    canvas: &mut Canvas<'_>,
+    canvas: &mut ViewerCanvas<'_>,
 ) -> Option<PlacedImage> {
     match result {
         ResultView::Live(Some(image)) | ResultView::Final { image, .. } => {
@@ -116,7 +123,7 @@ fn stack_result(
 fn selected_file(
     ui: &mut egui::Ui,
     folder: &OpenedFolder,
-    canvas: &mut Canvas<'_>,
+    canvas: &mut ViewerCanvas<'_>,
 ) -> Option<PlacedImage> {
     let Some((path, state)) = folder.preview.shown() else {
         widgets::empty_state(
@@ -137,71 +144,6 @@ fn selected_file(
         PreviewState::Failed(message) => {
             widgets::empty_state(ui, icons::WARNING_CIRCLE, "Cannot show this file", message);
             None
-        }
-    }
-}
-
-impl Canvas<'_> {
-    /// Places the shown look of `texture` and its blurred copy in the remaining space.
-    fn place(&mut self, ui: &mut egui::Ui, texture: &ViewerTexture) -> PlacedImage {
-        let layer = texture.shown();
-        self.place_texture(ui, &layer.image, Some(&layer.backdrop))
-    }
-
-    /// Places `texture` in the remaining space, zooming on scroll or pinch and panning
-    /// on drag. Panels show `backdrop` where they cover it, or the bare canvas without one.
-    fn place_texture(
-        &mut self,
-        ui: &mut egui::Ui,
-        texture: &TextureHandle,
-        backdrop: Option<&Backdrop>,
-    ) -> PlacedImage {
-        let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::drag());
-        // A fitted image keeps a margin; a zoomed one may fill the whole area.
-        let slot = area.shrink(f32::from(theme::PANEL_PADDING));
-        let image_size = texture.size_vec2();
-        let pixels_per_point = ui.ctx().pixels_per_point();
-
-        *self.viewport = match self.preset.take() {
-            Some(ZoomPreset::Fit) => Viewport::Fit,
-            Some(ZoomPreset::ActualPixels) => {
-                self.viewport.actual_pixels(image_size, pixels_per_point)
-            }
-            None => *self.viewport,
-        };
-        if response.hovered() {
-            let (scroll, pinch, pointer) = ui.input(|input| {
-                let scroll = input.smooth_scroll_delta.y;
-                (scroll, input.zoom_delta(), input.pointer.hover_pos())
-            });
-            let factor = pinch * (scroll * ZOOM_PER_SCROLL_POINT).exp();
-            if let Some(anchor) = pointer
-                && factor != 1.0
-            {
-                *self.viewport =
-                    self.viewport
-                        .zoomed(factor, anchor, image_size, slot, pixels_per_point);
-            }
-        }
-        if response.dragged() {
-            *self.viewport = self
-                .viewport
-                .panned(response.drag_delta(), image_size, slot);
-        }
-        if matches!(self.viewport, Viewport::Zoomed { .. }) {
-            let cursor = if response.dragged() {
-                CursorIcon::Grabbing
-            } else {
-                CursorIcon::Grab
-            };
-            response.on_hover_cursor(cursor);
-        }
-
-        let rect = self.viewport.image_rect(image_size, slot);
-        PlacedImage {
-            texture: texture.id(),
-            rect,
-            backdrop: backdrop.map(|backdrop| backdrop.placed(rect)),
         }
     }
 }

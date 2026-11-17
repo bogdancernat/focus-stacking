@@ -31,9 +31,11 @@ impl StackerApp {
             None => ("Export…".to_owned(), Availability::Ready),
         };
         let hint = if several {
-            "Save each selected stack's result as a 16-bit TIFF, in a folder you pick"
+            "Save each selected stack's result as a 16-bit TIFF, in a folder you pick. \
+            TIFFs are saved neutral, as the viewer's As exported look shows."
         } else {
-            "Save the result as a 16-bit TIFF, named after the stack"
+            "Save the result as a 16-bit TIFF, named after the stack. \
+            It is saved neutral, as the viewer's As exported look shows."
         };
         Some(Offer {
             action: RowAction::Export,

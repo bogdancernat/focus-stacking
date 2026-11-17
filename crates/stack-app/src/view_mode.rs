@@ -1,6 +1,14 @@
 //! What the viewer shows: a source frame, the stack's result, or its depth map.
 
 use crate::stack_result::ResultView;
+use crate::viewer_look::ViewerLook;
+
+/// What the viewer is asked to show, and in which look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ViewChoice {
+    pub mode: ViewMode,
+    pub look: ViewerLook,
+}
 
 /// The viewer's mode, switched in its toolbar or with <kbd>Space</kbd> and <kbd>D</kbd>.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -33,7 +33,8 @@ use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
 use crate::ui::toast::ToastAction;
 use crate::ui::viewport::Viewport;
-use crate::view_mode::ViewMode;
+use crate::view_mode::{ViewChoice, ViewMode};
+use crate::viewer_look::ViewerLook;
 
 /// Everything the GUI needs to remember between frames.
 pub struct StackerApp {
@@ -65,6 +66,8 @@ pub struct StackerApp {
     export: Option<Export>,
     /// Whether the viewer shows a frame, the result or the depth map.
     view: ViewMode,
+    /// Whether the viewer shows the camera look or images as they will be exported.
+    look: ViewerLook,
     /// The viewer's zoom and pan, shared by frames and results so they can be compared.
     viewport: Viewport,
 }
@@ -109,6 +112,7 @@ impl StackerApp {
             cache,
             export: None,
             view: ViewMode::default(),
+            look: ViewerLook::default(),
             viewport: Viewport::default(),
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);
@@ -144,7 +148,10 @@ impl StackerApp {
             ui,
             glass,
             self.folder.as_ref(),
-            self.view,
+            ViewChoice {
+                mode: self.view,
+                look: self.look,
+            },
             result,
             &mut viewport,
             self.gpu_name(),
@@ -152,6 +159,9 @@ impl StackerApp {
         self.viewport = viewport;
         let toast_action = ui::toast::show(ui.ctx(), glass, viewer.area, &self.messages());
 
+        if let Some(look) = viewer.look {
+            self.look = look;
+        }
         if let Some(ToastAction::DismissError) = toast_action {
             self.last_error = None;
         }

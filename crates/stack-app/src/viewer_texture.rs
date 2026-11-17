@@ -8,6 +8,7 @@ use stack_core::PreviewImage;
 use crate::blurred_copy::{self, BlurredCopy};
 use crate::look_previews::LookPreviews;
 use crate::thumbnails;
+use crate::viewer_look::ViewerLook;
 
 /// An image the viewer can show, uploaded to the GPU in each of its looks.
 pub struct ViewerTexture {
@@ -46,9 +47,17 @@ impl ViewerTexture {
         }
     }
 
-    /// The look the viewer shows: the camera's, when there is one.
-    pub fn shown(&self) -> &TextureLayer {
-        self.camera.as_ref().unwrap_or(&self.base)
+    /// The layer to show for `look`: the camera's, when asked for and there is one.
+    pub fn shown(&self, look: ViewerLook) -> &TextureLayer {
+        match (look, &self.camera) {
+            (ViewerLook::Camera, Some(camera)) => camera,
+            (ViewerLook::Camera | ViewerLook::AsExported, _) => &self.base,
+        }
+    }
+
+    /// Whether the image has a camera look besides its base one.
+    pub fn has_camera_look(&self) -> bool {
+        self.camera.is_some()
     }
 }
 

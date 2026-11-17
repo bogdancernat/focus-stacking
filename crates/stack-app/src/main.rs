@@ -33,6 +33,7 @@ mod texture_with_thumbnail;
 mod thumbnails;
 mod ui;
 mod view_mode;
+mod viewer_look;
 mod viewer_texture;
 
 use std::sync::Arc;

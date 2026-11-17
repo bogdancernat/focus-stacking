@@ -1,6 +1,6 @@
 //! The viewer's toolbar: zoom buttons, whether the shown frame is its quick embedded
-//! JPEG or its decoded RAW, the appearance menu, and a bug icon with the app version
-//! and GPU on hover.
+//! JPEG or its decoded RAW, the camera look toggle, the appearance menu, and a bug icon
+//! with the app version and GPU on hover.
 //!
 //! The result and the depth map are picked in the filmstrip, after the frames.
 
@@ -11,11 +11,13 @@ use egui_phosphor::regular as icons;
 use crate::frame_preview::RawDecode;
 use crate::ui::about_icon;
 use crate::ui::glass::Glass;
+use crate::ui::look_toggle::{self, LookToggle};
 use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;
+use crate::viewer_look::ViewerLook;
 
 /// A zoom the toolbar sets in one step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,15 +33,22 @@ pub enum ZoomPreset {
 /// rounded corner.
 const RIGHT_TEXT_PADDING: f32 = 10.0;
 
-/// Shows the toolbar for the viewer in mode `shown`. Returns the zoom the user picked
-/// with a button or a shortcut.
+/// What the user picked in the toolbar, with a button or a shortcut.
+pub struct ToolbarPicks {
+    pub zoom: Option<ZoomPreset>,
+    pub look: Option<ViewerLook>,
+}
+
+/// Shows the toolbar for the viewer in mode `shown`, with the look toggle when the
+/// shown image has a `look` to act on.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     shown: ViewMode,
     raw_decode: Option<&RawDecode>,
+    look: Option<&LookToggle>,
     gpu_name: &str,
-) -> Option<ZoomPreset> {
+) -> ToolbarPicks {
     let panel = egui::Panel::top("viewer_toolbar");
     glass.panel(ui, panel, theme::TOOLBAR_MARGIN, |ui| {
         // As tall as the segmented controls elsewhere, so the toolbar keeps its height.
@@ -49,15 +58,17 @@ pub fn show(
         let zoom = in_row(ui, row, left, zoom_buttons);
         let right = Layout::right_to_left(Align::Center);
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
-        in_row(ui, inset, right, |ui| {
+        let look = in_row(ui, inset, right, |ui| {
             about_icon::show(ui, gpu_name);
             theme_menu::show(ui);
+            let picked = look.and_then(|look| look_toggle::show(ui, look));
             // The RAW status is about the frame, so it hides with the frame.
             if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
                 raw_status(ui, raw_decode);
             }
+            picked
         });
-        zoom
+        ToolbarPicks { zoom, look }
     })
 }
 

@@ -377,7 +377,7 @@ Memory: the shown frame and the shown result each keep two textures, neutral and
   - A missing or unreadable JPEG logs a warning and leaves only the neutral layer.
   - The fit time is logged.
   - ✔ Check: when the JPEG is replaced by the decoded RAW, colors and brightness barely change.
-- [ ] **9.4 Look toggle** (S)
+- [x] **9.4 Look toggle** (S)
   - A toolbar button next to the RAW status: "Look", accent-colored while on. When off, it reads "As exported".
   - <kbd>\\</kbd> flips it, except while a stack is being renamed.
   - It is on by default, and remembered across runs like the theme.
