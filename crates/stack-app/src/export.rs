@@ -1,48 +1,80 @@
-//! Saving a stacked result as a 16-bit TIFF, on a background thread.
+//! Saving stacked results as 16-bit TIFFs, on a background thread.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CaptureInfo, FocusStack, LinearImage, ResultCache};
+use stack_core::{CaptureInfo, FocusStack, JobContext, LinearImage, Progress, ResultCache, Stage};
 
 use crate::background_job::BackgroundJob;
 use crate::stack_request::ExportTo;
 use crate::stack_result::StoredResult;
 
-/// A TIFF being written in the background.
+/// One result to save, and where.
+pub struct ExportItem {
+    pub stored: StoredResult,
+    /// The metadata of the stack's reference frame, for the TIFF's Exif.
+    pub capture: Option<CaptureInfo>,
+    pub to: ExportTarget,
+}
+
+/// Where a result is saved.
+pub enum ExportTarget {
+    /// This file, replacing any file there, as picked in a save dialog.
+    File(PathBuf),
+    /// A file named as asked in a folder, never replacing one.
+    InFolder(ExportTo),
+}
+
+/// TIFFs being written in the background, one after another.
 pub struct Export {
-    /// Where it is being written.
-    pub path: PathBuf,
-    job: BackgroundJob<()>,
+    /// How many are being written.
+    pub count: usize,
+    job: BackgroundJob<Vec<PathBuf>>,
 }
 
 impl Export {
-    /// Starts writing the `stored` result to `path`, replacing any file there, with
-    /// the metadata of `capture`, the stack's reference frame. A cached result is read
-    /// back from `cache` first.
+    /// Starts writing `items`, in order, reading cached results back from `cache` first.
     pub fn start(
-        stored: StoredResult,
+        items: Vec<ExportItem>,
         cache: ResultCache,
-        capture: Option<CaptureInfo>,
-        path: PathBuf,
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
-        let target = path.clone();
-        let job = BackgroundJob::spawn("export", egui_ctx, move |_| {
-            stored
-                .read(&cache, |image, _| {
-                    stack_core::write_tiff(image, capture.as_ref(), &target)
-                })?
-                .with_context(|| format!("cannot save {}", target.display()))
+        let count = items.len();
+        let job = BackgroundJob::spawn("export", egui_ctx, move |job: &JobContext| {
+            let mut written = Vec::with_capacity(count);
+            for (index, item) in items.into_iter().enumerate() {
+                job.report(Progress::new(Stage::Exporting, index, count));
+                written.push(write_item(item, &cache)?);
+            }
+            Ok(written)
         })?;
-        Ok(Self { path, job })
+        Ok(Self { count, job })
     }
 
-    /// Returns the outcome once the file is written. Call once per frame.
-    pub fn poll(&mut self) -> Option<anyhow::Result<()>> {
+    /// How far along the writing is, once it has reported.
+    pub fn progress(&self) -> Option<Progress> {
+        self.job.progress()
+    }
+
+    /// Returns where the files went, once all are written. Call once per frame.
+    pub fn poll(&mut self) -> Option<anyhow::Result<Vec<PathBuf>>> {
         self.job.poll()
     }
+}
+
+/// Writes `item`, and returns where. Slow: call it off the UI thread.
+fn write_item(item: ExportItem, cache: &ResultCache) -> anyhow::Result<PathBuf> {
+    let path = match item.to {
+        ExportTarget::File(path) => path,
+        ExportTarget::InFolder(to) => unused_path(&to.folder, &to.file_name),
+    };
+    item.stored
+        .read(cache, |image, _| {
+            stack_core::write_tiff(image, item.capture.as_ref(), &path)
+        })?
+        .with_context(|| format!("cannot save {}", path.display()))?;
+    Ok(path)
 }
 
 /// Saves `image` as `to` asks, and returns where. Never replaces a file: a clash

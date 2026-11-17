@@ -17,7 +17,7 @@ impl StackerApp {
         let FolderContents::Scanned(scanned) = &folder.contents else {
             return None;
         };
-        if folder.selected_stacks.len() >= 2 {
+        if folder.selected_stacks.is_several() {
             return Some(self.stacks_summary(&folder.selected_stacks, scanned));
         }
         match folder.selection? {

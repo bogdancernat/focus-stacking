@@ -446,12 +446,12 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - With two or more stacks selected, the inspector's details show a summary instead of the shown stack's:
     "3 stacks · 60 frames · 1 stacked".
   - ✔ Check: Cmd-click a second stack: the summary appears. A plain click brings back one stack's details.
-- [ ] **10.5 Export several results** (S)
+- [x] **10.5 Export several results** (S)
   - With two or more stacks selected and at least one stacked, the row offers "Export N Results…": the accent
     button when every selected stack is up to date, else the icon button.
   - It asks for a folder once (default `<folder>/Stacked/`, as Stack All does), then writes each result from
-    the cache, one after another, named as today. Stacks without a result are skipped, and the final notice
-    counts them.
+    the cache, one after another, named as today, never replacing a file. Stacks without a result are
+    skipped, and the starting notice counts them.
   - Progress reads "Saving 2 of 5".
   - ✔ Check: stack both test stacks, select both, Export 2 Results… writes 2 TIFFs to `Stacked/`.
 - [ ] **10.6 Stack follows the selection** (S)

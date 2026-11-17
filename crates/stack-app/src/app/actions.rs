@@ -21,8 +21,8 @@ impl StackerApp {
         Footer::Actions(self.action_row())
     }
 
-    /// Stack leads until the selected stack has a result; then saving it is the next
-    /// step, unless the result is out of date and restacking it is.
+    /// Stack leads until every selected stack has an up-to-date result; then saving
+    /// them is the next step.
     fn action_row(&self) -> ActionRow {
         let stack = self.stack_offer();
         let Some(export) = self.export_offer() else {
@@ -31,18 +31,20 @@ impl StackerApp {
                 other: None,
             };
         };
-        let freshness = self
-            .selected_stack()
-            .and_then(|stack| self.result_freshness(stack));
-        match freshness {
-            Some(Freshness::UpToDate) | None => ActionRow {
+        let all_up_to_date = self
+            .target_stacks()
+            .into_iter()
+            .all(|stack| self.result_freshness(stack) == Some(Freshness::UpToDate));
+        if all_up_to_date {
+            ActionRow {
                 lead: export,
                 other: Some(stack),
-            },
-            Some(_) => ActionRow {
+            }
+        } else {
+            ActionRow {
                 lead: stack,
                 other: Some(export),
-            },
+            }
         }
     }
 

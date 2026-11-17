@@ -152,7 +152,7 @@ impl StackerApp {
 
 /// Asks where to save the TIFFs, starting in `<folder>/Stacked`, which is created
 /// for the purpose. Returns `None` if the user cancels.
-fn pick_output_folder(folder: &Path) -> Option<PathBuf> {
+pub(super) fn pick_output_folder(folder: &Path) -> Option<PathBuf> {
     let default = folder.join(DEFAULT_OUTPUT_FOLDER);
     // On a read-only card it can't be created; the dialog then starts in `folder`.
     let created = !default.exists() && fs::create_dir(&default).is_ok();

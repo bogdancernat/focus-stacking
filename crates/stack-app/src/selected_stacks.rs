@@ -41,6 +41,11 @@ impl SelectedStacks {
         self.0.len()
     }
 
+    /// Whether more than one stack is selected, so actions act on them all.
+    pub fn is_several(&self) -> bool {
+        self.0.len() > 1
+    }
+
     /// The selected stacks, in library order.
     pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
         self.0.iter().copied()

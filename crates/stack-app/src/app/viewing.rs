@@ -50,6 +50,24 @@ impl StackerApp {
         }
     }
 
+    /// The stacks the inspector's actions act on: those selected in the library when
+    /// there are several, else the shown one.
+    pub(super) fn target_stacks(&self) -> Vec<usize> {
+        match &self.folder {
+            Some(folder) if folder.selected_stacks.is_several() => {
+                folder.selected_stacks.iter().collect()
+            }
+            _ => self.selected_stack().into_iter().collect(),
+        }
+    }
+
+    /// Whether several stacks are selected in the library, so the actions act on them all.
+    pub(super) fn several_stacks_selected(&self) -> bool {
+        self.folder
+            .as_ref()
+            .is_some_and(|folder| folder.selected_stacks.is_several())
+    }
+
     /// The selected stack's finished result, if it has one.
     pub(super) fn selected_result(&self) -> Option<&StackResult> {
         self.results.get(self.selected_stack()?)
