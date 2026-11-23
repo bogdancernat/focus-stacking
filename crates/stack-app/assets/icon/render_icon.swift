@@ -1,6 +1,6 @@
-// Renders the Focaccia app icon from Phosphor's STACK glyph, the icon the app
-// uses for a focus stack. The lower layers are drawn out of focus and the top one
-// sharp, in the app's accent blue, like a stacked result.
+// Renders the Focaccia app icon from the front slice of Phosphor's BREAD glyph.
+// Three slices stand one behind the other like a focus stack: the back two out of
+// focus, the front one sharp, with a crust in the app's gold accent.
 //
 // Regenerate (run from this folder; needs only the Xcode command line tools):
 //
@@ -24,10 +24,13 @@ let canvas: CGFloat = 1024
 // Apple's macOS icon grid: an 824 px body, with a 100 px margin for its shadow.
 let bodyRect = CGRect(x: 100, y: 100, width: 824, height: 824)
 let bodyCornerRadius: CGFloat = 185
-let glyphHeight: CGFloat = 540
+let sliceHeight: CGFloat = 430
+// Each slice further back sits this far up and to the right of the one before it.
+let sliceStep = CGVector(dx: 62, dy: 50)
+let crustWidth: CGFloat = 30
 
-/// `egui_phosphor::regular::STACK`.
-let stackCodepoint: UInt16 = 0xE466
+/// `egui_phosphor::regular::BREAD`.
+let breadCodepoint: UInt16 = 0xE81C
 
 let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 let ciContext = CIContext(options: [.workingColorSpace: srgb])
@@ -36,9 +39,13 @@ func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor 
     CGColor(colorSpace: srgb, components: [r / 255, g / 255, b / 255, a])!
 }
 
-/// `theme::ACCENT`, and a lighter tint of it for the top of the gradient.
-let accent = rgb(62, 132, 230)
-let accentLight = rgb(120, 178, 250)
+/// The dark theme's accent, and a lighter tint of it for the top of the crust.
+let crust = rgb(222, 158, 62)
+let crustLight = rgb(244, 196, 110)
+/// The soft inside of a slice, lighter at the top where the light falls.
+let crumb = rgb(250, 230, 188)
+let crumbLight = rgb(255, 246, 222)
+let crumbHole = rgb(232, 204, 150)
 
 func makeContext() -> CGContext {
     CGContext(
@@ -85,29 +92,40 @@ func contours(of path: CGPath) -> [CGMutablePath] {
     return result
 }
 
-/// The STACK glyph's layers, scaled and centered on the canvas.
-struct StackLayers {
-    let bottom: CGPath
-    let middle: CGPath
-    let topOutline: CGPath
-    let topInside: CGPath
-}
-
-func stackLayers(_ font: CTFont) -> StackLayers {
-    let glyph = glyphPath(font, stackCodepoint)
-    let box = glyph.boundingBoxOfPath
-    let scale = glyphHeight / box.height
-    var transform = CGAffineTransform(translationX: canvas / 2, y: canvas / 2 + 6)
+/// The front slice's inner edge from the BREAD glyph, scaled to `sliceHeight`, with the
+/// whole stack of slices centered on the canvas. The first slice is the front one.
+func slices(_ font: CTFont) -> [CGPath] {
+    // The loaf's outline, the front slice's inner edge, and the back slice's inner edge.
+    let parts = contours(of: glyphPath(font, breadCodepoint))
+        .sorted { $0.boundingBoxOfPath.width > $1.boundingBoxOfPath.width }
+    precondition(parts.count == 3, "expected 3 contours in BREAD, got \(parts.count)")
+    let slice = parts[1]
+    let box = slice.boundingBoxOfPath
+    let scale = sliceHeight / box.height
+    let stackWidth = box.width * scale + 2 * sliceStep.dx
+    let stackHeight = sliceHeight + 2 * sliceStep.dy
+    let frontCenter = CGPoint(
+        x: canvas / 2 - stackWidth / 2 + box.width * scale / 2,
+        y: canvas / 2 - stackHeight / 2 + sliceHeight / 2 - 8)
+    return (0..<3).map { depth in
+        var transform = CGAffineTransform(
+            translationX: frontCenter.x + CGFloat(depth) * sliceStep.dx,
+            y: frontCenter.y + CGFloat(depth) * sliceStep.dy
+        )
         .scaledBy(x: scale, y: scale)
         .translatedBy(x: -box.midX, y: -box.midY)
-    let placed = glyph.copy(using: &transform)!
-    // Bottom chevron, middle chevron, then the top diamond's outer and inner edge.
-    let parts = contours(of: placed).sorted { $0.boundingBoxOfPath.midY < $1.boundingBoxOfPath.midY }
-    precondition(parts.count == 4, "expected 4 contours in STACK, got \(parts.count)")
-    let top = parts[2...].sorted { $0.boundingBoxOfPath.width > $1.boundingBoxOfPath.width }
-    let outline = CGMutablePath()
-    top.forEach { outline.addPath($0) }
-    return StackLayers(bottom: parts[0], middle: parts[1], topOutline: outline, topInside: top[1])
+        return slice.copy(using: &transform)!
+    }
+}
+
+/// A slice's whole shape: its inner edge grown outward by the crust.
+func silhouette(_ slice: CGPath) -> CGPath {
+    let crustRing = slice.copy(
+        strokingWithWidth: crustWidth * 2, lineCap: .round, lineJoin: .round, miterLimit: 10)
+    let shape = CGMutablePath()
+    shape.addPath(slice)
+    shape.addPath(crustRing)
+    return shape
 }
 
 func blurred(_ image: CGImage, sigma: CGFloat) -> CGImage {
@@ -121,7 +139,7 @@ func drawSoft(_ context: CGContext, _ path: CGPath, _ color: CGColor, sigma: CGF
     let layer = makeContext()
     layer.addPath(path)
     layer.setFillColor(color)
-    layer.fillPath()
+    layer.fillPath(using: .winding)
     let image = blurred(layer.makeImage()!, sigma: sigma)
     context.draw(image, in: CGRect(x: 0, y: 0, width: canvas, height: canvas))
 }
@@ -133,8 +151,8 @@ func verticalGradient(_ context: CGContext, in rect: CGRect, top: CGColor, botto
 }
 
 func drawBody(_ context: CGContext) {
-    let top = rgb(64, 64, 66)
-    let bottom = rgb(24, 24, 26)
+    let top = rgb(64, 60, 56)
+    let bottom = rgb(26, 24, 22)
     let body = CGPath(
         roundedRect: bodyRect, cornerWidth: bodyCornerRadius, cornerHeight: bodyCornerRadius,
         transform: nil)
@@ -162,21 +180,44 @@ func drawBody(_ context: CGContext) {
     context.strokePath()
 }
 
-func drawStack(_ context: CGContext, _ layers: StackLayers) {
-    drawSoft(context, layers.bottom, rgb(255, 255, 255, 0.38), sigma: 9)
-    drawSoft(context, layers.middle, rgb(255, 255, 255, 0.66), sigma: 4)
+/// A few air holes in the crumb, placed relative to the slice's box, as fractions of it.
+func drawHoles(_ context: CGContext, in box: CGRect) {
+    let holes: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [
+        (0.30, 0.55, 0.075), (0.62, 0.40, 0.06), (0.45, 0.22, 0.05), (0.70, 0.68, 0.045),
+        (0.22, 0.30, 0.04),
+    ]
+    context.setFillColor(crumbHole)
+    for hole in holes {
+        let size = box.width * hole.size
+        let center = CGPoint(x: box.minX + box.width * hole.x, y: box.minY + box.height * hole.y)
+        context.fillEllipse(
+            in: CGRect(x: center.x - size / 2, y: center.y - size * 0.4, width: size, height: size * 0.8))
+    }
+}
 
-    // A soft blue glow under the sharp top layer, then its accent fill and white edge.
-    drawSoft(context, layers.topInside, rgb(62, 132, 230, 0.55), sigma: 36)
+func drawSlices(_ context: CGContext, _ slices: [CGPath]) {
+    let front = slices[0]
+    // The back slices first, furthest and blurriest first, like the out-of-focus frames.
+    drawSoft(context, silhouette(slices[2]), rgb(222, 158, 62, 0.40), sigma: 10)
+    drawSoft(context, silhouette(slices[1]), rgb(222, 158, 62, 0.70), sigma: 5)
+
+    // A soft gold glow under the sharp front slice.
+    drawSoft(context, silhouette(front), rgb(222, 158, 62, 0.45), sigma: 34)
+
+    let frontShape = silhouette(front)
     context.saveGState()
-    context.addPath(layers.topInside)
-    context.clip()
-    verticalGradient(context, in: layers.topInside.boundingBoxOfPath, top: accentLight, bottom: accent)
+    context.addPath(frontShape)
+    context.clip(using: .winding)
+    verticalGradient(context, in: frontShape.boundingBoxOfPath, top: crustLight, bottom: crust)
     context.restoreGState()
 
-    context.addPath(layers.topOutline)
-    context.setFillColor(rgb(250, 250, 250))
-    context.fillPath()
+    context.saveGState()
+    context.addPath(front)
+    context.clip()
+    let box = front.boundingBoxOfPath
+    verticalGradient(context, in: box, top: crumbLight, bottom: crumb)
+    drawHoles(context, in: box)
+    context.restoreGState()
 }
 
 func writePNG(_ image: CGImage, to path: String) {
@@ -192,5 +233,5 @@ guard arguments.count == 3 else { fatalError("usage: render_icon.swift <Phosphor
 let font = loadFont(arguments[1])
 let context = makeContext()
 drawBody(context)
-drawStack(context, stackLayers(font))
+drawSlices(context, slices(font))
 writePNG(context.makeImage()!, to: arguments[2])
