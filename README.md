@@ -13,10 +13,13 @@ It stacks RAW focus brackets from the Olympus / OM System E-M1 Mark III (`.ORF`)
 ## Run
 
 ```sh
-cargo run -p stack-app                       # start the app
-RUST_LOG=debug cargo run -p stack-app        # with detailed logs
-cargo run --release -p stack-app             # fastest, for large stacks
+cargo dev                                    # start the app
+RUST_LOG=debug cargo dev                     # with detailed logs
+cargo release                                # fastest, for large stacks
 ```
+
+`cargo dev` and `cargo release` are aliases from `.cargo/config.toml` for
+`cargo run -p stack-app` and `cargo run --release -p stack-app`.
 
 ## Build and install the Mac app
 

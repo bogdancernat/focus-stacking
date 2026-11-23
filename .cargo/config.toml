@@ -1,0 +1,4 @@
+# Short commands for starting the app. See README.md, "Run".
+[alias]
+dev = "run -p stack-app"
+release = "run --release -p stack-app"
