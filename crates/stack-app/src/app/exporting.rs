@@ -1,15 +1,13 @@
 //! Exporting the selected stacks' results from the app: one into a file the user
 //! names, or several into a folder the user picks.
 
-use std::path::PathBuf;
-
 use eframe::egui;
 use egui_phosphor::regular as icons;
 
 use super::StackerApp;
 use crate::display_text::display_name;
 use crate::excluded_frames;
-use crate::export::{Export, ExportItem, ExportTarget, ExportTo};
+use crate::export::{Export, ExportItem, ExportTarget, ExportTo, SavedFile};
 use crate::export_name::export_file_name;
 use crate::output_folder;
 use crate::ui::action_row::{Availability, Offer, RowAction};
@@ -82,7 +80,10 @@ impl StackerApp {
         };
         self.export = None;
         match result {
-            Ok(paths) => self.show_notice(saved_notice(&paths)),
+            Ok(saved) => {
+                self.record_exports(&saved);
+                self.show_notice(saved_notice(&saved));
+            }
             Err(error) => self.show_error(&error),
         }
     }
@@ -129,6 +130,7 @@ impl StackerApp {
         // The metadata comes from the reference frame of the frames that were stacked.
         let stacked = excluded_frames::subset(frames, &result.stacked_frames);
         Some(ExportItem {
+            key: self.stack_key(stack),
             stored: result.stored.clone(),
             // A few short strings, so cloning them for the export thread is cheap.
             capture: stacked.reference_frame().map(|frame| frame.info.clone()),
@@ -164,9 +166,9 @@ fn starting_notice(count: usize, skipped: usize) -> String {
     }
 }
 
-fn saved_notice(paths: &[PathBuf]) -> String {
-    match paths {
-        [path] => format!("Saved {}", display_name(path)),
-        _ => format!("Saved {} TIFFs", paths.len()),
+fn saved_notice(saved: &[SavedFile]) -> String {
+    match saved {
+        [file] => format!("Saved {}", display_name(&file.path)),
+        _ => format!("Saved {} TIFFs", saved.len()),
     }
 }

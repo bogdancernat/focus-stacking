@@ -495,7 +495,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
   - Exporting one stack opens the save dialog in `<folder>/Stacked/`, as exporting several does.
     The folder is made for the dialog and removed again if left empty, through the same code (`output_folder.rs`).
   - ✔ Check: Export… on one stack opens the dialog in `Stacked/`. Cancel it: no empty `Stacked/` is left behind.
-- [ ] **11.2 Remember exports** (S)
+- [x] **11.2 Remember exports** (S)
   - An `ExportedFiles` record, by stack key like `StackNames`: the file each stack was last exported to, and whether
     its result changed since (restacked or removed). Kept in the app's storage between runs.
   - Export adds to it. Storing a new result for a stack marks its export stale.

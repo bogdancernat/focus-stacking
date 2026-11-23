@@ -9,6 +9,7 @@ mod display_text;
 mod excluded_frames;
 mod export;
 mod export_name;
+mod exported_files;
 mod found_result;
 mod frame_contributions;
 mod frame_preview;

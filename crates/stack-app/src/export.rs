@@ -4,13 +4,16 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{CaptureInfo, JobContext, Progress, ResultCache, Stage};
+use stack_core::{CacheKey, CaptureInfo, JobContext, Progress, ResultCache, Stage};
 
 use crate::background_job::BackgroundJob;
 use crate::stack_result::StoredResult;
 
 /// One result to save, and where.
 pub struct ExportItem {
+    /// The key of the stack the result is of, to record where it was saved.
+    /// `None` if the stack's files couldn't be read.
+    pub key: Option<CacheKey>,
     pub stored: StoredResult,
     /// The metadata of the stack's reference frame, for the TIFF's Exif.
     pub capture: Option<CaptureInfo>,
@@ -32,11 +35,18 @@ pub enum ExportTarget {
     InFolder(ExportTo),
 }
 
+/// A TIFF that was written.
+pub struct SavedFile {
+    /// The key of the stack whose result it holds, as its [`ExportItem`] gave it.
+    pub key: Option<CacheKey>,
+    pub path: PathBuf,
+}
+
 /// TIFFs being written in the background, one after another.
 pub struct Export {
     /// How many are being written.
     pub count: usize,
-    job: BackgroundJob<Vec<PathBuf>>,
+    job: BackgroundJob<Vec<SavedFile>>,
 }
 
 impl Export {
@@ -63,14 +73,14 @@ impl Export {
         self.job.progress()
     }
 
-    /// Returns where the files went, once all are written. Call once per frame.
-    pub fn poll(&mut self) -> Option<anyhow::Result<Vec<PathBuf>>> {
+    /// Returns the files written, once all are. Call once per frame.
+    pub fn poll(&mut self) -> Option<anyhow::Result<Vec<SavedFile>>> {
         self.job.poll()
     }
 }
 
 /// Writes `item`, and returns where. Slow: call it off the UI thread.
-fn write_item(item: ExportItem, cache: &ResultCache) -> anyhow::Result<PathBuf> {
+fn write_item(item: ExportItem, cache: &ResultCache) -> anyhow::Result<SavedFile> {
     let path = match item.to {
         ExportTarget::File(path) => path,
         ExportTarget::InFolder(to) => unused_path(&to.folder, &to.file_name),
@@ -80,7 +90,10 @@ fn write_item(item: ExportItem, cache: &ResultCache) -> anyhow::Result<PathBuf> 
             stack_core::write_tiff(image, item.capture.as_ref(), &path)
         })?
         .with_context(|| format!("cannot save {}", path.display()))?;
-    Ok(path)
+    Ok(SavedFile {
+        key: item.key,
+        path,
+    })
 }
 
 /// `name` in `folder`, or if a file of that name exists, the first of `name (2)`,

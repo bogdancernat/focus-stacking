@@ -4,6 +4,7 @@ mod actions;
 mod batch;
 mod deleting;
 mod details;
+mod export_record;
 mod exporting;
 mod folder;
 mod folder_library;
@@ -21,6 +22,7 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 
 use crate::cache_folder;
 use crate::export::Export;
+use crate::exported_files::ExportedFiles;
 use crate::library_folders::LibraryFolders;
 use crate::notice::Notice;
 use crate::opened_folder::OpenedFolder;
@@ -66,6 +68,8 @@ pub struct StackerApp {
     cache: ResultCache,
     /// The result being saved, if any.
     export: Option<Export>,
+    /// The file each stack was last exported to, in any folder.
+    exported_files: ExportedFiles,
     /// Whether the viewer shows a frame, the result or the depth map.
     view: ViewMode,
     /// Whether the viewer shows the camera look or images as they will be exported.
@@ -95,6 +99,7 @@ impl StackerApp {
             stack_names: StackNames::default(),
             cache,
             export: None,
+            exported_files: ExportedFiles::default(),
             view: ViewMode::default(),
             look: ViewerLook::default(),
             viewport: Viewport::default(),

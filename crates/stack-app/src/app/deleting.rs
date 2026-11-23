@@ -43,6 +43,7 @@ impl StackerApp {
             }
         }
         self.results.remove(index);
+        self.mark_export_stale(index);
         self.show_notice(format!("Removed the result of Stack {number}"));
     }
 

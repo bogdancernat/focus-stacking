@@ -1,5 +1,5 @@
 //! What the app remembers between runs: the library's folders, the one shown, the
-//! stacks' names, and the viewer's look. The appearance choice isn't here: eframe saves
+//! stacks' names and exported files, and the viewer's look. The appearance choice isn't here: eframe saves
 //! it with egui's memory.
 
 use std::path::PathBuf;
@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use super::StackerApp;
+use crate::exported_files::ExportedFiles;
 use crate::library_folders::LibraryFolders;
 use crate::stack_names::StackNames;
 use crate::viewer_look::ViewerLook;
@@ -19,6 +20,8 @@ const LIBRARY_FOLDERS_KEY: &str = "library_folders";
 
 /// Storage key of the names the user gave stacks.
 const STACK_NAMES_KEY: &str = "stack_names";
+/// Storage key of the file each stack was last exported to.
+const EXPORTED_FILES_KEY: &str = "exported_files";
 /// Storage key of the viewer's look: the camera's, or as exported.
 const VIEWER_LOOK_KEY: &str = "viewer_look";
 
@@ -35,6 +38,10 @@ impl StackerApp {
         };
         if let Some(text) = storage.get_string(STACK_NAMES_KEY) {
             self.stack_names = StackNames::from_text(&text);
+        }
+        if let Some(text) = storage.get_string(EXPORTED_FILES_KEY) {
+            self.exported_files = ExportedFiles::from_text(&text);
+            tracing::info!("Restored {} exported files", self.exported_files.len());
         }
         if let Some(text) = storage.get_string(VIEWER_LOOK_KEY) {
             self.look = ViewerLook::from_text(&text);
@@ -65,6 +72,7 @@ impl StackerApp {
     /// Saves what [`Self::restore`] restores.
     pub(super) fn save_state(&self, storage: &mut dyn eframe::Storage) {
         storage.set_string(STACK_NAMES_KEY, self.stack_names.to_text());
+        storage.set_string(EXPORTED_FILES_KEY, self.exported_files.to_text());
         storage.set_string(LIBRARY_FOLDERS_KEY, self.library_folders.to_text());
         storage.set_string(VIEWER_LOOK_KEY, self.look.to_text().to_owned());
         // A path that isn't valid UTF-8 comes back altered and is then not reopened.

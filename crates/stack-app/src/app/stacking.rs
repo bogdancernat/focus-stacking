@@ -108,6 +108,7 @@ impl StackerApp {
             stacked_frames,
             stored,
         });
+        self.mark_export_stale(stack);
         if self.selected_stack() == Some(stack) {
             self.results.show(stack, previews, egui_ctx);
         }
