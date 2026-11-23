@@ -1,4 +1,4 @@
-//! The viewer's toolbar: zoom buttons, whether the shown frame is its quick embedded
+//! The viewer's toolbar: the grid switch, zoom buttons, whether the shown frame is its quick embedded
 //! JPEG or its decoded RAW, the camera look toggle, the appearance menu, and a bug icon
 //! with the app version and GPU on hover.
 //!
@@ -16,7 +16,7 @@ use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
 use crate::ui::widgets;
-use crate::view_mode::ViewMode;
+use crate::view_mode::{ViewMode, ViewerLayout};
 use crate::viewer_look::ViewerLook;
 
 /// A zoom the toolbar sets in one step.
@@ -37,13 +37,15 @@ const RIGHT_TEXT_PADDING: f32 = 10.0;
 pub struct ToolbarPicks {
     pub zoom: Option<ZoomPreset>,
     pub look: Option<ViewerLook>,
+    pub layout: Option<ViewerLayout>,
 }
 
-/// Shows the toolbar for the viewer in mode `shown`, with the look toggle when the
-/// shown image has a `look` to act on.
+/// Shows the toolbar for the viewer in `layout` and mode `shown`, with the look toggle
+/// when the shown image has a `look` to act on. The zoom buttons show only with an image.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
+    layout: ViewerLayout,
     shown: ViewMode,
     raw_decode: Option<&RawDecode>,
     look: Option<&LookToggle>,
@@ -55,7 +57,14 @@ pub fn show(
         let size = Vec2::new(ui.available_width(), segmented::HEIGHT);
         let (row, _) = ui.allocate_exact_size(size, Sense::hover());
         let left = Layout::left_to_right(Align::Center);
-        let zoom = in_row(ui, row, left, zoom_buttons);
+        let (layout, zoom) = in_row(ui, row, left, |ui| {
+            let picked = layout_button(ui, layout);
+            let zoom = match layout {
+                ViewerLayout::Image => zoom_buttons(ui),
+                ViewerLayout::Grid => None,
+            };
+            (picked, zoom)
+        });
         let right = Layout::right_to_left(Align::Center);
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
         let look = in_row(ui, inset, right, |ui| {
@@ -68,7 +77,7 @@ pub fn show(
             }
             picked
         });
-        ToolbarPicks { zoom, look }
+        ToolbarPicks { zoom, look, layout }
     })
 }
 
@@ -108,6 +117,22 @@ fn raw_status(ui: &mut egui::Ui, raw_decode: &RawDecode) {
                 .on_hover_text(message);
         }
     }
+}
+
+/// The button that switches between the image and the grid, lit in the grid, and its
+/// key. Returns the layout picked with either.
+fn layout_button(ui: &mut egui::Ui, layout: ViewerLayout) -> Option<ViewerLayout> {
+    let hint = match layout {
+        ViewerLayout::Image => "Show the folder's stacks side by side (G)",
+        ViewerLayout::Grid => "Back to the image (G)",
+    };
+    let button = widgets::toolbar_button(widgets::icon(icons::SQUARES_FOUR))
+        .selected(layout == ViewerLayout::Grid);
+    let clicked = ui.add(button).on_hover_text(hint).clicked();
+    // While a stack is being renamed, G is typed into its name.
+    let typing = ui.ctx().text_edit_focused();
+    let pressed = !typing && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::G));
+    (clicked || pressed).then(|| layout.toggled())
 }
 
 fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {

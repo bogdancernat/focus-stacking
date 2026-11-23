@@ -205,7 +205,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | Area | Contents |
 |---|---|
 | **Library** (left) | An Add Folder button. **Folders**: each with what it held when last shown ("12 stacks · 8 stacked · 3 exported"). Once one is shown, they fold into its row; clicking it unfolds them over the stacks to switch. **Stacks**, the panel's only scroll area: the result's thumbnail once stacked, else the first frame, with a badge for stacked, exported or out of date, the frame count, and a warning badge when one applies. **Single images**: preview only. **Unreadable files**. |
-| **Viewer** (centre) | A toolbar with Fit and 100%. Zoom and pan. Shows the picked frame, the result or the depth map; <kbd>Space</kbd> and <kbd>D</kbd> switch between them. The **live result** while stacking. |
+| **Viewer** (centre) | A toolbar with a grid switch, Fit and 100%. Zoom and pan. Shows the picked frame, the result or the depth map; <kbd>Space</kbd> and <kbd>D</kbd> switch between them. The **live result** while stacking. <kbd>G</kbd> or the grid switch shows the **grid** instead: the shown folder's stacks as big tiles (result or first frame, title, frame count, badge), following the library's filter, while the filmstrip hides. Clicks select as in the library; a double-click opens the stack. |
 | **Inspector** (right) | Details of the selection (frame count, capture time, exposure, result size; a summary when several stacks are selected), stack settings, output settings, and at the bottom one **action row** for the selected stacks: a wide accent button for the next step (Stack, Export…, or Restack when the result is out of date) and a square icon button for the other. Stacking never saves files; Export does, for one stack or many. While stacking, progress and Cancel take its place. |
 | **Filmstrip** (bottom) | Thumbnails of the selected stack's frames in shot order, then an accent arrow and the **Result** and **Depth** tiles once the stack has them. Click one to view it; the shown one is highlighted. |
 | **Status bar** | The GPU in use, job progress and the latest error. |
@@ -231,6 +231,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous / next frame (scrub through focus) |
 | <kbd>Space</kbd> | Switch between Result and Frame |
 | <kbd>D</kbd> | Show the depth map |
+| <kbd>G</kbd> | Switch between the image and the grid of stacks |
 | <kbd>F</kbd> / <kbd>1</kbd> | Fit to window / 100% |
 | <kbd>Cmd</kbd>+<kbd>Enter</kbd> | Stack |
 | <kbd>Esc</kbd> | Cancel |

@@ -14,6 +14,7 @@ mod library_thumbnails;
 mod messages;
 mod naming;
 mod output;
+mod panels;
 mod persistence;
 mod result_badges;
 mod stack_offer;
@@ -38,10 +39,9 @@ use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
 use crate::stacking_gpu;
 use crate::ui;
-use crate::ui::glass::{Glass, PlacedImage};
-use crate::ui::inspector::Inspector;
+use crate::ui::glass::Glass;
 use crate::ui::viewport::Viewport;
-use crate::view_mode::{ViewChoice, ViewMode};
+use crate::view_mode::{ViewMode, ViewerLayout};
 use crate::viewer_look::ViewerLook;
 
 /// Everything the GUI needs to remember between frames.
@@ -83,6 +83,8 @@ pub struct StackerApp {
     view: ViewMode,
     /// Whether the viewer shows the camera look or images as they will be exported.
     look: ViewerLook,
+    /// Whether the viewer shows one image or the shown folder's stacks side by side.
+    layout: ViewerLayout,
     /// The viewer's zoom and pan, shared by frames and results so they can be compared.
     viewport: Viewport,
 }
@@ -113,60 +115,11 @@ impl StackerApp {
             exported_files: ExportedFiles::default(),
             view: ViewMode::default(),
             look: ViewerLook::default(),
+            layout: ViewerLayout::default(),
             viewport: Viewport::default(),
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);
         app
-    }
-
-    /// Shows the panels as glass and the viewer between them, and handles what the user
-    /// did in them. Returns the image the viewer placed on the canvas.
-    fn show_panels(&mut self, ui: &mut egui::Ui, glass: &mut Glass) -> Option<PlacedImage> {
-        // The side panels run the window's full height; the filmstrip sits between them.
-        let library_action = ui::library::show(ui, glass, &self.library());
-        let inspector = Inspector {
-            footer: self.inspector_footer(),
-            details: self.selection_details(),
-            unused_frames: self.unused_included_frames().len(),
-        };
-        let inspector_action =
-            ui::inspector::show(ui, glass, &mut self.settings, &mut self.output, &inspector);
-        let strip = self.filmstrip();
-        let filmstrip_action = ui::filmstrip::show(ui, glass, strip.as_ref());
-        // A copy, because the result view borrows the whole app.
-        let mut viewport = self.viewport;
-        let result = self.result_view();
-        let viewer = ui::viewer::show(
-            ui,
-            glass,
-            self.folder.as_ref(),
-            ViewChoice {
-                mode: self.view,
-                look: self.look,
-            },
-            result,
-            &mut viewport,
-            self.gpu_name(),
-        );
-        self.viewport = viewport;
-        let toast_action = ui::toast::show(ui.ctx(), glass, viewer.area, &self.messages());
-
-        if let Some(look) = viewer.look {
-            self.look = look;
-        }
-        if let Some(action) = toast_action {
-            self.handle_toast_action(action);
-        }
-        if let Some(action) = filmstrip_action {
-            self.handle_filmstrip_action(action, ui.ctx());
-        }
-        if let Some(action) = library_action {
-            self.handle_library_action(action, ui.ctx());
-        }
-        if let Some(action) = inspector_action {
-            self.handle_inspector_action(action, ui.ctx());
-        }
-        viewer.image
     }
 }
 

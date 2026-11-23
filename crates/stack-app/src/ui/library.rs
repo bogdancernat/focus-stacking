@@ -49,7 +49,24 @@ pub struct Library<'a> {
     pub exported: &'a ExportedFiles,
 }
 
-/// Something the user asked for in the library panel.
+impl Library<'_> {
+    /// What the library marks on the entries of `folder`, the folder it shows.
+    pub fn marks<'a>(&'a self, folder: &'a OpenedFolder) -> LibraryMarks<'a> {
+        LibraryMarks {
+            shown: folder.selection,
+            selected_stacks: &folder.selected_stacks,
+            results: self.results,
+            badges: &self.badges,
+            stacking: self.stacking,
+            names: self.names,
+            exported: self.exported,
+            filter: folder.stack_filter,
+        }
+    }
+}
+
+/// Something the user asked for in the library panel, or on a stack in the viewer's
+/// grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LibraryAction {
     /// Pick folders, add them to the library, and show the first.
@@ -73,6 +90,8 @@ pub enum LibraryAction {
     DeleteSingle(usize),
     /// Name the stack at this index; a blank name takes its name away.
     RenameStack(usize, String),
+    /// Select only the stack at this index and show it in the viewer, leaving the grid.
+    OpenStack(usize),
     /// Select every stack the library shows through its filter.
     SelectAllStacks,
     /// Show only the stacks this filter keeps.
@@ -146,16 +165,7 @@ fn folder_contents(
             None
         }
         FolderContents::Scanned(scanned) => {
-            let marks = LibraryMarks {
-                shown: folder.selection,
-                selected_stacks: &folder.selected_stacks,
-                results: library.results,
-                badges: &library.badges,
-                stacking: library.stacking,
-                names: library.names,
-                exported: library.exported,
-                filter: folder.stack_filter,
-            };
+            let marks = library.marks(folder);
             let thumbnails = EntryThumbnails {
                 frames: &folder.thumbnails,
                 results: &folder.result_thumbnails,

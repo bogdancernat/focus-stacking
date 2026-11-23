@@ -8,7 +8,7 @@ use super::StackerApp;
 use crate::result_display::ResultDisplay;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
-use crate::view_mode::ViewMode;
+use crate::view_mode::{ViewMode, ViewerLayout};
 
 impl StackerApp {
     /// What the viewer's Result mode can show for the selected stack, if anything.
@@ -96,8 +96,9 @@ impl StackerApp {
     /// and back on <kbd>D</kbd>, when the selected stack has a result. Runs before any
     /// panel, so a focused button never also takes Space as a click.
     pub(super) fn switch_view_on_keys(&mut self, ui: &egui::Ui) {
-        // While a stack is being renamed, Space and D are typed into its name.
-        if ui.ctx().text_edit_focused() {
+        // While a stack is being renamed, Space and D are typed into its name. The grid
+        // shows no image to switch.
+        if ui.ctx().text_edit_focused() || self.layout == ViewerLayout::Grid {
             return;
         }
         let result = self.result_view();

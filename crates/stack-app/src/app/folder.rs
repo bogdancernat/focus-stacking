@@ -7,9 +7,11 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::selected_stacks::StackClick;
 use crate::stack_result::{StackResult, StackResults};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::viewport::Viewport;
+use crate::view_mode::ViewerLayout;
 
 impl StackerApp {
     /// Picks up the folder's scan, thumbnails and preview, and the results the scan
@@ -66,6 +68,11 @@ impl StackerApp {
             (LibraryAction::ShowInFinder(index), _) => self.show_export_in_finder(index),
             (LibraryAction::SelectStack(index, click), Some(folder)) => {
                 folder.click_stack(index, click, egui_ctx);
+                self.start_view_if_stack_changed(shown_before);
+            }
+            (LibraryAction::OpenStack(index), Some(folder)) => {
+                folder.click_stack(index, StackClick::Only, egui_ctx);
+                self.layout = ViewerLayout::Image;
                 self.start_view_if_stack_changed(shown_before);
             }
             (LibraryAction::SelectSingle(index), Some(folder)) => {

@@ -121,7 +121,7 @@ fn paint_leading(ui: &egui::Ui, row: Rect, leading: Leading<'_>) -> Rect {
 
 /// The highlight behind an entry: the accent for selected entries, a faint wash for
 /// the entry under the pointer.
-fn highlight_fill(
+pub fn highlight_fill(
     palette: &Palette,
     selection: RowSelection,
     response: &egui::Response,
@@ -154,7 +154,7 @@ fn badges_rect(
 }
 
 /// Selected entries' titles are brighter, to read well on the accent.
-fn title_color(palette: &Palette, selection: RowSelection) -> Color32 {
+pub fn title_color(palette: &Palette, selection: RowSelection) -> Color32 {
     match selection {
         RowSelection::Shown | RowSelection::Selected => palette.text_strong,
         RowSelection::NotSelected => palette.text,

@@ -569,7 +569,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - The filter lasts for the session, and goes back to All when the folder changes.
   - Unit test: which stacks each filter keeps, on a few synthetic stack states.
   - ✔ Check: with 1 of 2 stacks stacked, Not stacked shows 1. Cmd+A, Stack: its count drops to 0.
-- [ ] **11.14 Grid view** (M)
+- [x] **11.14 Grid view** (M)
   - <kbd>G</kbd> and a toolbar button switch the viewer to a grid of the shown folder's stacks: big thumbnails
     (result or first frame), title, frame count and badge, following the filter. The filmstrip hides.
   - Clicks select as in the library, with Cmd and Shift too, and the library list follows.

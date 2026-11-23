@@ -1,15 +1,20 @@
-//! One stack in the library: its entry, and the menu it opens on a right-click.
+//! One stack in the library: what its entry shows, the entry, and the menu it opens
+//! on a right-click. The viewer's grid shows the same as tiles.
 
 use eframe::egui;
 use egui::Spinner;
 use egui_phosphor::regular as icons;
 use stack_core::{FocusStack, ShotNumber};
 
-use crate::display_text::format_clock_time;
+use crate::display_text::{format_clock_time, stack_title};
 use crate::exported_files::ExportedFile;
+use crate::scanned_folder::ScannedFolder;
+use crate::stack_names::StackNames;
 use crate::stack_result::StackResult;
 use crate::thumbnails::Thumbnail;
+use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::library::LibraryAction;
+use crate::ui::library_groups::LibraryMarks;
 use crate::ui::library_row::{self, Leading, RowResponse, RowSelection};
 use crate::ui::result_badge::{self, ResultBadge};
 use crate::ui::stack_rename::StackRename;
@@ -39,6 +44,45 @@ pub struct StackRow<'a> {
     /// The mark on its thumbnail, once it has a result.
     pub badge: Option<ResultBadge>,
     pub activity: StackActivity,
+}
+
+impl<'a> StackRow<'a> {
+    /// What the entry of the stack at `index` in `folder` shows, titled `title`, with
+    /// its thumbnail from `thumbnails` and its marks from `marks`. `None` if there is no
+    /// such stack.
+    pub fn of(
+        folder: &'a ScannedFolder,
+        index: usize,
+        title: &'a str,
+        thumbnails: &'a EntryThumbnails<'_>,
+        marks: &LibraryMarks<'_>,
+    ) -> Option<Self> {
+        let stack = folder.groups.stacks.get(index)?;
+        let frame_count = stack.frames.len();
+        let included = folder
+            .excluded(index)
+            .map_or(frame_count, |excluded| excluded.included_count(frame_count));
+        let activity = if marks.stacking == Some(index) {
+            StackActivity::Stacking
+        } else {
+            StackActivity::Idle
+        };
+        Some(Self {
+            title,
+            stack,
+            included,
+            thumbnail: thumbnails.of_stack(stack, folder.key(index)),
+            badge: marks.badges.get(index).copied().flatten(),
+            activity,
+        })
+    }
+}
+
+/// The title of the stack at `index` in `folder`: the name the user gave it in
+/// `names`, or "Stack 3".
+pub fn title_of(folder: &ScannedFolder, index: usize, names: &StackNames) -> String {
+    let name = folder.key(index).and_then(|key| names.get(key));
+    stack_title(index + 1, name)
 }
 
 /// One stack: its result's or first frame's thumbnail, marked once it has a result, its
@@ -72,7 +116,7 @@ pub fn show(ui: &mut egui::Ui, row: &StackRow<'_>, selection: RowSelection) -> R
 }
 
 /// "20 frames · 09:41", or "18 of 20 frames · 09:41" with some left out.
-fn subtitle(row: &StackRow<'_>) -> String {
+pub fn subtitle(row: &StackRow<'_>) -> String {
     let frame_count = row.stack.frames.len();
     let frames = if row.included == frame_count {
         format!("{frame_count} frames")

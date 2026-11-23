@@ -3,7 +3,6 @@
 use eframe::egui;
 use egui::ScrollArea;
 
-use crate::display_text::stack_title;
 use crate::exported_files::ExportedFiles;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::{SelectedStacks, StackClick};
@@ -18,7 +17,7 @@ use crate::ui::other_groups;
 use crate::ui::result_badge::ResultBadge;
 use crate::ui::stack_filter_chips;
 use crate::ui::stack_rename::StackRename;
-use crate::ui::stack_row::{self, StackActivity, StackRow};
+use crate::ui::stack_row::{self, StackRow};
 use crate::ui::stacks_heading;
 
 /// What the library marks on its entries.
@@ -101,31 +100,12 @@ fn stack_entry(
     marks: &LibraryMarks<'_>,
     renaming: Option<StackRename>,
 ) -> Option<LibraryAction> {
-    let stack = folder.groups.stacks.get(index)?;
-    let key = folder.key(index);
-    let name = key.and_then(|key| marks.names.get(key));
-    let exported = key.and_then(|key| marks.exported.get(key));
-    let title = stack_title(index + 1, name);
+    let title = stack_row::title_of(folder, index, marks.names);
+    // The field shows the title while it's being edited.
+    let shown_title = if renaming.is_some() { "" } else { &title };
+    let row = StackRow::of(folder, index, shown_title, thumbnails, marks)?;
+    let exported = folder.key(index).and_then(|key| marks.exported.get(key));
     let result = marks.results.get(index);
-    let included = folder
-        .excluded(index)
-        .map_or(stack.frames.len(), |excluded| {
-            excluded.included_count(stack.frames.len())
-        });
-    let activity = if marks.stacking == Some(index) {
-        StackActivity::Stacking
-    } else {
-        StackActivity::Idle
-    };
-    let row = StackRow {
-        // The field shows the title while it's being edited.
-        title: if renaming.is_some() { "" } else { &title },
-        stack,
-        included,
-        thumbnail: thumbnails.of_stack(stack, key),
-        badge: marks.badges.get(index).copied().flatten(),
-        activity,
-    };
     let entry = stack_row::show(ui, &row, stack_selection(marks, index));
     let renamed = renaming
         .and_then(|rename| rename.show(ui, entry.title))
@@ -142,7 +122,7 @@ fn stack_entry(
 }
 
 /// How the stack at `index` is selected.
-fn stack_selection(marks: &LibraryMarks<'_>, index: usize) -> RowSelection {
+pub fn stack_selection(marks: &LibraryMarks<'_>, index: usize) -> RowSelection {
     match marks.shown {
         Some(Selection::StackFrame { stack, .. }) if stack == index => RowSelection::Shown,
         _ if marks.selected_stacks.contains(index) => RowSelection::Selected,
@@ -151,7 +131,7 @@ fn stack_selection(marks: &LibraryMarks<'_>, index: usize) -> RowSelection {
 }
 
 /// What a click with `modifiers` held does to the selected stacks, as in Finder.
-fn stack_click(modifiers: egui::Modifiers) -> StackClick {
+pub fn stack_click(modifiers: egui::Modifiers) -> StackClick {
     if modifiers.command {
         StackClick::Toggle
     } else if modifiers.shift {

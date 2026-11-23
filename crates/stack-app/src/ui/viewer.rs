@@ -2,6 +2,7 @@
 //!
 //! In Frame mode, shows the selected file: its embedded JPEG, then its decoded RAW.
 //! In Result mode, shows the selected stack's result. Scroll zooms, dragging pans.
+//! In the grid layout, shows the shown folder's stacks side by side instead.
 //!
 //! The viewer only places the image. [`Glass`] paints it on the canvas behind the
 //! panels, so a zoomed image can be panned under them.
@@ -15,12 +16,14 @@ use crate::opened_folder::OpenedFolder;
 use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnail;
 use crate::ui::glass::{Glass, PlacedImage};
+use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
+use crate::ui::stack_grid;
 use crate::ui::viewer_canvas::ViewerCanvas;
 use crate::ui::viewer_toolbar;
 use crate::ui::viewport::Viewport;
 use crate::ui::widgets;
-use crate::view_mode::{ViewChoice, ViewMode};
+use crate::view_mode::{ViewChoice, ViewMode, ViewerLayout};
 use crate::viewer_look::ViewerLook;
 
 /// What the viewer did this frame.
@@ -31,14 +34,19 @@ pub struct ViewerResponse {
     pub area: Rect,
     /// The look the user switched to with the toolbar's toggle.
     pub look: Option<ViewerLook>,
+    /// The layout the user switched to, with the toolbar's button or its key.
+    pub layout: Option<ViewerLayout>,
+    /// What the user asked for on a stack in the grid.
+    pub grid_action: Option<LibraryAction>,
 }
 
 /// Shows the viewer as `choice` asks, falling back to Frame when the selected stack has
-/// no `result`, and placing images by `viewport`. The toolbar names `gpu_name` on hover.
+/// no `result`, and placing images by `viewport`. The grid shows the stacks of the
+/// `library`'s folder. The toolbar names `gpu_name` on hover.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
-    folder: Option<&OpenedFolder>,
+    library: &Library<'_>,
     choice: ViewChoice,
     result: Option<ResultView<'_>>,
     viewport: &mut Viewport,
@@ -49,14 +57,33 @@ pub fn show(
         .frame(Frame::new())
         .show(ui, |ui| {
             let area = ui.max_rect();
-            let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             let shown = choice.mode.shown_with(result);
+            if choice.layout == ViewerLayout::Grid {
+                let picks =
+                    viewer_toolbar::show(ui, glass, choice.layout, shown, None, None, gpu_name);
+                return ViewerResponse {
+                    image: None,
+                    area,
+                    look: None,
+                    layout: picks.layout,
+                    grid_action: stack_grid::show(ui, library),
+                };
+            }
+            let folder = library.folder;
+            let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
             let toggle = look_toggle::support(shown, result, folder).map(|support| LookToggle {
                 look: choice.look,
                 support,
             });
-            let picks =
-                viewer_toolbar::show(ui, glass, shown, raw_decode, toggle.as_ref(), gpu_name);
+            let picks = viewer_toolbar::show(
+                ui,
+                glass,
+                choice.layout,
+                shown,
+                raw_decode,
+                toggle.as_ref(),
+                gpu_name,
+            );
             let mut canvas = ViewerCanvas {
                 viewport,
                 preset: picks.zoom,
@@ -85,6 +112,8 @@ pub fn show(
                 image,
                 area,
                 look: picks.look,
+                layout: picks.layout,
+                grid_action: None,
             }
         })
         .inner

@@ -1,4 +1,5 @@
-//! What the viewer shows: a source frame, the stack's result, or its depth map.
+//! What the viewer shows: a source frame, the stack's result, or its depth map, or
+//! the shown folder's stacks side by side.
 
 use crate::stack_result::ResultView;
 use crate::viewer_look::ViewerLook;
@@ -8,6 +9,28 @@ use crate::viewer_look::ViewerLook;
 pub struct ViewChoice {
     pub mode: ViewMode,
     pub look: ViewerLook,
+    pub layout: ViewerLayout,
+}
+
+/// Whether the viewer shows one image or the shown folder's stacks side by side,
+/// switched in its toolbar or with <kbd>G</kbd>.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ViewerLayout {
+    /// One image, as [`ViewMode`] picks.
+    #[default]
+    Image,
+    /// A grid of the stacks the library's filter keeps, to pick them by their thumbnails.
+    Grid,
+}
+
+impl ViewerLayout {
+    /// The other layout, which <kbd>G</kbd> switches to.
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Image => Self::Grid,
+            Self::Grid => Self::Image,
+        }
+    }
 }
 
 /// The viewer's mode, switched in its toolbar or with <kbd>Space</kbd> and <kbd>D</kbd>.
