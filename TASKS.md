@@ -624,7 +624,7 @@ About               Focaccia v0.1 · baked in Rust
   - Regenerate `AppIcon.icns` and `app-icon.png` with the steps in the script's header.
   - ✔ Check: `cargo install-app`. Finder, the Dock and the About box show the bread.
     At 16 px (Finder's list view) it still reads as a loaf.
-- [ ] **12.3 Golden accent** (S)
+- [x] **12.3 Golden accent** (S)
   - The accent goes from indigo to crust gold in both themes: a deeper, browner gold in light, as the indigo is
     deepened today. `text_on_accent` turns dark where white text on gold is too faint.
   - The warning color (out-of-date badge, "Not exported") is amber today. It moves toward orange-red, so the two

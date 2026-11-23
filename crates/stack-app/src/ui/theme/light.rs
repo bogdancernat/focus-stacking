@@ -4,16 +4,16 @@ use eframe::egui::{Color32, Shadow};
 
 use super::palette::{GridLines, Palette};
 
-/// Indigo of [`LIGHT`]'s accent: the dark theme's, deepened so it holds its own
-/// against white glass and white text on it reaches a contrast of 5.5:1.
-const INDIGO: [u8; 3] = [96, 84, 224];
+/// Crust gold of [`LIGHT`]'s accent: the dark theme's, browned so it holds its own
+/// against white glass (contrast 4.7:1) and white text on it reaches 5:1.
+const CRUST_GOLD: [u8; 3] = [156, 98, 20];
 
 // As in the dark theme, grays have equal red, green and blue, so they add no color
 // cast. Washes are translucent black instead of white, darkening the white glass.
 
 /// The light theme's colors.
 pub const LIGHT: Palette = {
-    let [r, g, b] = INDIGO;
+    let [r, g, b] = CRUST_GOLD;
     Palette {
         // A step below the white glass, so the panels stand off the sheet.
         canvas: Color32::from_gray(238),
@@ -40,8 +40,9 @@ pub const LIGHT: Palette = {
         text_on_accent: Color32::WHITE,
         slider_rail: Color32::from_gray(206),
         slider_thumb: Color32::WHITE,
-        // Deeper than the dark theme's amber and red, which wash out on white.
-        warning: Color32::from_rgb(184, 110, 0),
+        // Deeper than the dark theme's orange and red, which wash out on white.
+        // The orange stays apart from the brown-gold accent (hues 34° and 23°).
+        warning: Color32::from_rgb(190, 72, 0),
         error: Color32::from_rgb(200, 48, 40),
 
         bar_track: Color32::from_black_alpha(20),

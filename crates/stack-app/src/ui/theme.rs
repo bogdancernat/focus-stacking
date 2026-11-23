@@ -26,8 +26,8 @@ pub const EXCLUDED_DIM: Color32 = Color32::from_black_alpha(160);
 pub const TAG_BACKGROUND: Color32 = Color32::from_black_alpha(190);
 /// Text and icons over [`DROP_OVERLAY`] and [`EXCLUDED_DIM`]: the dark theme's text.
 pub const OVERLAY_TEXT: Color32 = Color32::from_gray(220);
-/// A warning over [`TAG_BACKGROUND`]: the dark theme's amber, bright on the dark tag.
-pub const OVERLAY_WARNING: Color32 = Color32::from_rgb(232, 168, 56);
+/// A warning over [`TAG_BACKGROUND`]: the dark theme's orange, bright on the dark tag.
+pub const OVERLAY_WARNING: Color32 = Color32::from_rgb(242, 116, 50);
 
 /// Distance between neighbouring lines of the graph-paper canvas, in points: close to
 /// the squares of printed graph paper on a laptop display.

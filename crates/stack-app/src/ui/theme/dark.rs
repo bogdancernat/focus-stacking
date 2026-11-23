@@ -1,12 +1,13 @@
-//! The dark theme: neutral grays with one indigo accent, standard for photo editors,
-//! over a dark sheet of graph paper.
+//! The dark theme: neutral grays, standard for photo editors, with one crust-gold
+//! accent, over a dark sheet of graph paper.
 
 use eframe::egui::{Color32, Shadow};
 
 use super::palette::{GridLines, Palette};
 
-/// Indigo of [`DARK`]'s accent, also used for its selection washes.
-const INDIGO: [u8; 3] = [116, 104, 240];
+/// Crust gold of [`DARK`]'s accent, also used for its selection washes. The app icon's
+/// crust is drawn in about the same gold (`assets/icon/render_icon.swift`).
+const CRUST_GOLD: [u8; 3] = [226, 164, 66];
 
 // Grays have equal red, green and blue, so they add no color cast that would
 // bias how the user judges an image's color and brightness.
@@ -14,7 +15,7 @@ const INDIGO: [u8; 3] = [116, 104, 240];
 /// The dark theme's colors.
 pub const DARK: Palette = {
     let widget = Color32::from_gray(54);
-    let [r, g, b] = INDIGO;
+    let [r, g, b] = CRUST_GOLD;
     Palette {
         // The darkest surface, so the image stands out.
         canvas: Color32::from_gray(22),
@@ -39,13 +40,15 @@ pub const DARK: Palette = {
         text_weak: Color32::from_gray(140),
         text_faint: Color32::from_gray(75),
 
-        // A soft indigo: it reads clearly on the neutral grays, can't be mistaken for
-        // the warning or error colors, and white text on it stays legible (contrast 4.2:1).
+        // Gold reads clearly on the neutral grays (contrast 7:1 on panels). White text
+        // on it would be faint, so text on it is near black (contrast 8:1).
         accent: Color32::from_rgb(r, g, b),
-        text_on_accent: Color32::WHITE,
+        text_on_accent: Color32::from_gray(24),
         slider_rail: widget,
         slider_thumb: Color32::from_gray(235),
-        warning: Color32::from_rgb(232, 168, 56),
+        // Orange, between the gold accent and the red error color, so none of the
+        // three is mistaken for another (hues 37°, 21° and 5°).
+        warning: Color32::from_rgb(242, 116, 50),
         error: Color32::from_rgb(232, 92, 80),
 
         bar_track: Color32::from_rgba_unmultiplied_const(255, 255, 255, 22),
