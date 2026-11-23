@@ -554,7 +554,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - A folder never shown keeps its path. A missing one keeps "Not found…".
   - ✔ Check: show both folders once and restart: both show counts without being opened.
     Stack one more stack: its folder's count goes up.
-- [ ] **11.12 Folder switcher** (M)
+- [x] **11.12 Folder switcher** (M)
   - Once a folder is shown, the folder list folds into one row: the folder's name and summary, with a chevron.
     Clicking it unfolds the list over the stacks. Picking a folder, or clicking outside, folds it again.
   - The stacks then scroll in the whole panel, its only scroll area.

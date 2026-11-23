@@ -15,7 +15,9 @@ use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
 use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::folder_list;
+use crate::ui::folder_switcher;
 use crate::ui::glass::Glass;
+use crate::ui::headings;
 use crate::ui::library_empty;
 use crate::ui::library_groups::{self, LibraryMarks};
 use crate::ui::library_header::{self, ADD_FOLDER_SHORTCUT};
@@ -101,11 +103,18 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
     }
 }
 
-/// The folders, then the shown folder's groups.
-/// Returns what the user asked for in them, if anything.
+/// The folders, folded into the shown one's row once one is shown, then the shown
+/// folder's groups. Returns what the user asked for in them, if anything.
 fn library_contents(ui: &mut egui::Ui, library: &Library<'_>) -> Option<LibraryAction> {
     let shown = library.folder.map(|folder| folder.path.as_path());
-    let folder_action = folder_list::show(ui, library.folders, library.summaries, shown);
+    let shown_entry = shown.and_then(|path| library.folders.get(path));
+    let folder_action = match shown_entry {
+        Some(entry) => folder_switcher::show(ui, entry, library.folders, library.summaries),
+        None => {
+            headings::group(ui, "Library", library.folders.len());
+            folder_list::show(ui, library.folders, library.summaries, shown)
+        }
+    };
     let picked = match library.folder {
         Some(folder) => folder_contents(ui, folder, library),
         None => {

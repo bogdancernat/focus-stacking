@@ -10,6 +10,7 @@ pub mod drop_overlay;
 mod entry_thumbnails;
 pub mod filmstrip;
 mod folder_list;
+mod folder_switcher;
 mod fonts;
 mod frame_thumbnail;
 pub mod glass;

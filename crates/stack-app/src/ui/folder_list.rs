@@ -1,4 +1,5 @@
-//! The library's folders, at the top of the library panel, the shown one lit.
+//! The library's folders, at the top of the library panel while none is shown, and
+//! unfolded from the shown one's row to switch. The shown one is lit.
 
 use std::path::Path;
 
@@ -9,7 +10,6 @@ use egui_phosphor::regular as icons;
 use crate::display_text::{display_name, display_path};
 use crate::folder_summaries::{FolderSummaries, FolderSummary};
 use crate::library_folders::{LibraryFolder, LibraryFolders, Presence};
-use crate::ui::headings;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, ICON_ROW_HEIGHT, Leading, ROW_GAP, RowSelection};
 use crate::ui::theme;
@@ -22,14 +22,13 @@ const VISIBLE_FOLDERS: f32 = 5.0;
 
 /// Shows the folders, each with what it held when last shown in `summaries`, lighting
 /// the one at `shown`. Returns what the user asked for on one, by click or context
-/// menu.
+/// menu. Its heading is the caller's.
 pub fn show(
     ui: &mut egui::Ui,
     folders: &LibraryFolders,
     summaries: &FolderSummaries,
     shown: Option<&Path>,
 ) -> Option<LibraryAction> {
-    headings::group(ui, "Library", folders.len());
     let max_height = VISIBLE_FOLDERS * (ICON_ROW_HEIGHT + ROW_GAP);
     ScrollArea::vertical()
         .id_salt("library_folders")
@@ -69,11 +68,7 @@ fn folder_entry(
         ),
     };
     let name = display_name(&folder.path);
-    let subtitle = match (folder.presence, summary) {
-        (Presence::Found, Some(summary)) => summary.to_string(),
-        (Presence::Found, None) => folder.path.parent().map(display_path).unwrap_or_default(),
-        (Presence::Missing, _) => "Not found. Is its card or drive connected?".to_owned(),
-    };
+    let subtitle = subtitle(folder, summary);
     let text = TwoLineText {
         title: &name,
         subtitle: &subtitle,
@@ -86,6 +81,16 @@ fn folder_entry(
         .clicked()
         .then(|| LibraryAction::ShowFolder(folder.path.clone()));
     context_menu(&response, &folder.path).or(clicked)
+}
+
+/// What `folder`'s entry says under its name: its `summary`, or where it is if it was
+/// never shown, or that it can't be found.
+pub fn subtitle(folder: &LibraryFolder, summary: Option<FolderSummary>) -> String {
+    match (folder.presence, summary) {
+        (Presence::Found, Some(summary)) => summary.to_string(),
+        (Presence::Found, None) => folder.path.parent().map(display_path).unwrap_or_default(),
+        (Presence::Missing, _) => "Not found. Is its card or drive connected?".to_owned(),
+    }
 }
 
 /// The right-click menu of the folder at `path`. Returns the action picked from it.

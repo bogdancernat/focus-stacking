@@ -70,6 +70,11 @@ impl LibraryFolders {
         self.0.retain(|folder| folder.path != path);
     }
 
+    /// The folder at `path`, if it is in the library.
+    pub fn get(&self, path: &Path) -> Option<&LibraryFolder> {
+        self.0.iter().find(|folder| folder.path == path)
+    }
+
     /// Whether the folder at `path` is in the library.
     pub fn contains(&self, path: &Path) -> bool {
         self.0.iter().any(|folder| folder.path == path)
