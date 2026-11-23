@@ -71,13 +71,27 @@ impl StackerApp {
             (LibraryAction::SelectSingle(index), Some(folder)) => {
                 folder.select_single(index, egui_ctx);
             }
-            (LibraryAction::SelectAllStacks, Some(folder)) => {
-                folder.select_all_stacks(egui_ctx);
+            (LibraryAction::SelectAllStacks, Some(_)) => {
+                self.select_all_shown_stacks(egui_ctx);
                 self.start_view_if_stack_changed(shown_before);
+            }
+            (LibraryAction::FilterStacks(filter), Some(folder)) => {
+                tracing::debug!("Showing {} stacks", filter.label());
+                folder.stack_filter = filter;
             }
             // No folder is open, so there is nothing to select.
             (_, None) => {}
         }
+    }
+
+    /// Selects every stack the library shows through its filter.
+    fn select_all_shown_stacks(&mut self, egui_ctx: &egui::Context) {
+        let badges = self.result_badges();
+        let Some(folder) = &mut self.folder else {
+            return;
+        };
+        let shown = folder.stack_filter.kept(&badges);
+        folder.select_stacks(&shown, egui_ctx);
     }
 
     /// Opens `path` in place of the current folder.

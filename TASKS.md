@@ -562,7 +562,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - `PLAN.md`'s layout table follows.
   - ✔ Check: with 3 folders, the stacks start right under one folder row. Unfold, pick another folder:
     it shows, and the list folds.
-- [ ] **11.13 Filters** (S)
+- [x] **11.13 Filters** (S)
   - Chips under the Stacks heading: All · Not stacked · Out of date · Not exported, each with its count.
     Empty ones are dimmed. Picking one hides the other stacks, and Select All and <kbd>Cmd</kbd>+<kbd>A</kbd>
     select only the stacks shown.

@@ -13,6 +13,7 @@ use crate::result_thumbnails::ResultThumbnails;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::SelectedStacks;
 use crate::selection::{Selection, index_after_removal};
+use crate::stack_filter::StackFilter;
 use crate::thumbnails::Thumbnails;
 
 /// What is known so far about the files in the opened folder.
@@ -35,6 +36,8 @@ pub struct OpenedFolder {
     pub thumbnails: Thumbnails,
     /// The thumbnails of its stacks' results.
     pub result_thumbnails: ResultThumbnails,
+    /// Which stacks the library shows. Back to All for each folder opened.
+    pub stack_filter: StackFilter,
     /// The embedded preview of the selected file.
     pub preview: FramePreview,
 }
@@ -62,6 +65,7 @@ impl OpenedFolder {
             selected_stacks: SelectedStacks::default(),
             thumbnails: Thumbnails::new(),
             result_thumbnails,
+            stack_filter: StackFilter::default(),
             preview: FramePreview::new(),
         })
     }

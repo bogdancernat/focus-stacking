@@ -2,27 +2,24 @@
 
 use eframe::egui;
 use egui::ScrollArea;
-use egui_phosphor::regular as icons;
-use stack_core::{Frame, UnreadableFile};
 
-use crate::display_text::{display_name, error_message, stack_title};
+use crate::display_text::stack_title;
 use crate::exported_files::ExportedFiles;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::{SelectedStacks, StackClick};
 use crate::selection::Selection;
+use crate::stack_filter::StackFilter;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
 use crate::ui::entry_thumbnails::EntryThumbnails;
-use crate::ui::headings;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{ROW_GAP, RowSelection};
+use crate::ui::other_groups;
 use crate::ui::result_badge::ResultBadge;
-use crate::ui::single_row;
+use crate::ui::stack_filter_chips;
 use crate::ui::stack_rename::StackRename;
 use crate::ui::stack_row::{self, StackActivity, StackRow};
 use crate::ui::stacks_heading;
-use crate::ui::theme;
-use crate::ui::widgets;
 
 /// What the library marks on its entries.
 pub struct LibraryMarks<'a> {
@@ -40,6 +37,8 @@ pub struct LibraryMarks<'a> {
     pub names: &'a StackNames,
     /// The file each stack was last exported to.
     pub exported: &'a ExportedFiles,
+    /// Which stacks show.
+    pub filter: StackFilter,
 }
 
 /// Shows the stacks, single images and unreadable files.
@@ -53,17 +52,17 @@ pub fn show(
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let stack = stacks_group(ui, folder, thumbnails, marks);
-        let single = singles_group(ui, &folder.groups.singles, thumbnails, marks.shown);
+        let single = other_groups::singles(ui, &folder.groups.singles, thumbnails, marks.shown);
         if !folder.unreadable.is_empty() {
-            unreadable_group(ui, &folder.unreadable);
+            other_groups::unreadable(ui, &folder.unreadable);
         }
         stack.or(single)
     });
     scroll.inner
 }
 
-/// Shows the stacks. Returns the action the user picked on one, by click, context
-/// menu or renaming it.
+/// Shows the stacks the filter keeps, under chips to change it. Returns the action
+/// the user picked on one, by click, context menu or renaming it, or on the chips.
 fn stacks_group(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
@@ -71,14 +70,19 @@ fn stacks_group(
     marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     let stacks = &folder.groups.stacks;
-    let select_all = stacks_heading::show(ui, stacks.len(), marks.selected_stacks);
+    let shown = marks.filter.kept(marks.badges);
+    let select_all = stacks_heading::show(ui, stacks.len(), &shown, marks.selected_stacks);
     if stacks.is_empty() {
-        ui.weak("No focus-bracketed frames in this folder.");
+        ui.weak(StackFilter::All.empty_text());
         return None;
     }
+    let filtered = stack_filter_chips::show(ui, marks.filter, marks.badges);
+    if shown.is_empty() {
+        ui.weak(marks.filter.empty_text());
+    }
     let rename = StackRename::current(ui.ctx());
-    let mut action = None;
-    for index in 0..stacks.len() {
+    let mut action = filtered.map(LibraryAction::FilterStacks);
+    for index in shown {
         let renaming = rename.clone().filter(|rename| rename.stack == index);
         if let Some(picked) = stack_entry(ui, folder, index, thumbnails, marks, renaming) {
             action = Some(picked);
@@ -154,45 +158,5 @@ fn stack_click(modifiers: egui::Modifiers) -> StackClick {
         StackClick::Range
     } else {
         StackClick::Only
-    }
-}
-
-/// Shows the single images, if there are any: without them, neither the group nor
-/// its heading shows. Returns the action the user picked on one, by click or
-/// context menu.
-fn singles_group(
-    ui: &mut egui::Ui,
-    singles: &[Frame],
-    thumbnails: &EntryThumbnails<'_>,
-    shown: Option<Selection>,
-) -> Option<LibraryAction> {
-    if singles.is_empty() {
-        return None;
-    }
-    headings::group(ui, "Single images", singles.len());
-    let mut action = None;
-    for (index, frame) in singles.iter().enumerate() {
-        let selection = match shown {
-            Some(Selection::Single(shown)) if shown == index => RowSelection::Shown,
-            _ => RowSelection::NotSelected,
-        };
-        let response = single_row::show(ui, frame, thumbnails.frames, selection);
-        if response.clicked() {
-            action = Some(LibraryAction::SelectSingle(index));
-        }
-        if let Some(picked) = single_row::context_menu(&response, index) {
-            action = Some(picked);
-        }
-    }
-    action
-}
-
-fn unreadable_group(ui: &mut egui::Ui, files: &[UnreadableFile]) {
-    headings::group(ui, "Unreadable files", files.len());
-    let error = theme::palette(ui.ctx()).error;
-    for file in files {
-        let name = display_name(&file.path);
-        ui.label(widgets::icon_and_text(icons::FILE_X, &name, error))
-            .on_hover_text(error_message(&file.error));
     }
 }

@@ -75,3 +75,10 @@ impl SelectedStacks {
         Self(kept.collect())
     }
 }
+
+impl FromIterator<usize> for SelectedStacks {
+    /// The stacks at the given indices.
+    fn from_iter<I: IntoIterator<Item = usize>>(stacks: I) -> Self {
+        Self(stacks.into_iter().collect())
+    }
+}

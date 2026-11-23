@@ -23,18 +23,19 @@ impl OpenedFolder {
         self.show_stack(index, egui_ctx);
     }
 
-    /// Selects every stack. The shown stack stays shown; with none shown, the first is.
-    pub fn select_all_stacks(&mut self, egui_ctx: &egui::Context) {
-        let count = self
-            .scanned()
-            .map_or(0, |scanned| scanned.groups.stacks.len());
-        let Some(last) = count.checked_sub(1) else {
+    /// Selects the stacks at `stacks`, such as every stack the library shows. The
+    /// shown stack stays shown if it is one of them; else the first of them is shown.
+    pub fn select_stacks(&mut self, stacks: &[usize], egui_ctx: &egui::Context) {
+        let Some(&first) = stacks.first() else {
             return;
         };
-        if self.shown_stack().is_none() {
-            self.select_stack(0, egui_ctx);
+        if self
+            .shown_stack()
+            .is_none_or(|shown| !stacks.contains(&shown))
+        {
+            self.select_stack(first, egui_ctx);
         }
-        self.selected_stacks = SelectedStacks::range(0, last);
+        self.selected_stacks = stacks.iter().copied().collect();
     }
 
     /// Shows the frame at `frame` of the shown stack.

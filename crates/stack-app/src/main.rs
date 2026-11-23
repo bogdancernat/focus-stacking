@@ -29,6 +29,7 @@ mod scanned_folder;
 mod selected_stacks;
 mod selection;
 mod shown_result;
+mod stack_filter;
 mod stack_names;
 mod stack_queue;
 mod stack_request;

@@ -11,6 +11,7 @@ use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::selected_stacks::StackClick;
+use crate::stack_filter::StackFilter;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
 use crate::ui::entry_thumbnails::EntryThumbnails;
@@ -72,8 +73,10 @@ pub enum LibraryAction {
     DeleteSingle(usize),
     /// Name the stack at this index; a blank name takes its name away.
     RenameStack(usize, String),
-    /// Select every stack in the shown folder.
+    /// Select every stack the library shows through its filter.
     SelectAllStacks,
+    /// Show only the stacks this filter keeps.
+    FilterStacks(StackFilter),
 }
 
 /// Shows the panel. Returns what the user asked for in it, if anything.
@@ -151,6 +154,7 @@ fn folder_contents(
                 stacking: library.stacking,
                 names: library.names,
                 exported: library.exported,
+                filter: folder.stack_filter,
             };
             let thumbnails = EntryThumbnails {
                 frames: &folder.thumbnails,
