@@ -9,6 +9,7 @@ use stack_core::ResultCache;
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::FramePreview;
+use crate::result_thumbnails::ResultThumbnails;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::SelectedStacks;
 use crate::selection::{Selection, index_after_removal};
@@ -32,6 +33,8 @@ pub struct OpenedFolder {
     /// is shown, and nothing while a single image is.
     pub selected_stacks: SelectedStacks,
     pub thumbnails: Thumbnails,
+    /// The thumbnails of its stacks' results.
+    pub result_thumbnails: ResultThumbnails,
     /// The embedded preview of the selected file.
     pub preview: FramePreview,
 }
@@ -46,6 +49,7 @@ impl OpenedFolder {
     ) -> anyhow::Result<Self> {
         tracing::info!("Opening folder {}", path.display());
 
+        let result_thumbnails = ResultThumbnails::new(cache.clone());
         let folder = path.clone();
         let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
             ScannedFolder::scan(&folder, &cache, job)
@@ -57,6 +61,7 @@ impl OpenedFolder {
             selection: None,
             selected_stacks: SelectedStacks::default(),
             thumbnails: Thumbnails::new(),
+            result_thumbnails,
             preview: FramePreview::new(),
         })
     }
@@ -67,6 +72,7 @@ impl OpenedFolder {
     /// folder has no usable contents.
     pub fn poll(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
         self.thumbnails.poll(egui_ctx);
+        self.result_thumbnails.poll(egui_ctx);
         self.preview.poll(egui_ctx);
 
         let FolderContents::Scanning(job) = &mut self.contents else {

@@ -543,7 +543,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - No visible change.
   - ✔ Check: stack a stack: a `.png` appears next to its result in `~/Library/Caches/Focus Stacker/results`.
     Remove Result: both go.
-- [ ] **11.10 Results in the library** (S)
+- [x] **11.10 Results in the library** (S)
   - A stacked stack's library entry shows its result's thumbnail instead of its first frame, loaded in the
     background like the frames' thumbnails. Without one, it shows the first frame, as today.
   - ✔ Check: stacked stacks show their sharp result, unstacked ones their first frame.

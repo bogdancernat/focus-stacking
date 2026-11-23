@@ -23,6 +23,7 @@ mod output_settings;
 mod preview_source;
 mod result_display;
 mod result_freshness;
+mod result_thumbnails;
 mod scanned_folder;
 mod selected_stacks;
 mod selection;

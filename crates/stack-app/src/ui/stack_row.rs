@@ -8,7 +8,7 @@ use stack_core::{FocusStack, ShotNumber};
 use crate::display_text::format_clock_time;
 use crate::exported_files::ExportedFile;
 use crate::stack_result::StackResult;
-use crate::thumbnails::Thumbnails;
+use crate::thumbnails::Thumbnail;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, Leading, RowResponse, RowSelection};
 use crate::ui::result_badge::{self, ResultBadge};
@@ -34,29 +34,24 @@ pub struct StackRow<'a> {
     pub stack: &'a FocusStack,
     /// How many of its frames are left in for stacking.
     pub included: usize,
+    /// Its result's thumbnail, or its first frame's, or `None` while neither is loaded.
+    pub thumbnail: Option<&'a Thumbnail>,
     /// The mark on its thumbnail, once it has a result.
     pub badge: Option<ResultBadge>,
     pub activity: StackActivity,
 }
 
-/// One stack: its first frame's thumbnail, marked once the stack has a result, its
+/// One stack: its result's or first frame's thumbnail, marked once it has a result, its
 /// title, and how many frames it has and when it was shot. Hovering the mark says
 /// what it means.
-pub fn show(
-    ui: &mut egui::Ui,
-    row: &StackRow<'_>,
-    thumbnails: &Thumbnails,
-    selection: RowSelection,
-) -> RowResponse {
+pub fn show(ui: &mut egui::Ui, row: &StackRow<'_>, selection: RowSelection) -> RowResponse {
     let stack = row.stack;
-    let first_frame = stack.frames.first();
-    let thumbnail = first_frame.and_then(|frame| thumbnails.get(&frame.path));
     let subtitle = subtitle(row);
     let text = TwoLineText {
         title: row.title,
         subtitle: &subtitle,
     };
-    let leading = Leading::Thumbnail(thumbnail);
+    let leading = Leading::Thumbnail(row.thumbnail);
     let mut entry = library_row::show(ui, selection, leading, &text, |ui| {
         if row.activity == StackActivity::Stacking {
             let accent = theme::palette(ui.ctx()).accent;

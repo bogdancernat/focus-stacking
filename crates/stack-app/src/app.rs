@@ -9,6 +9,7 @@ mod exporting;
 mod folder;
 mod folder_library;
 mod frames;
+mod library_thumbnails;
 mod messages;
 mod naming;
 mod output;
@@ -170,6 +171,7 @@ impl eframe::App for StackerApp {
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
         self.follow_selected_result(ui.ctx());
+        self.follow_result_thumbnails(ui.ctx());
         self.poll_export();
         self.switch_view_on_keys(ui);
 

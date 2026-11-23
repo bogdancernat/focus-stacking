@@ -25,7 +25,8 @@ pub enum Thumbnail {
     Loading,
     /// Uploaded to the GPU and ready to draw.
     Ready(TextureHandle),
-    /// The embedded preview could not be read; the reason was logged.
+    /// There is nothing to show: the image could not be read, and the reason was
+    /// logged, or there is none.
     Failed,
 }
 

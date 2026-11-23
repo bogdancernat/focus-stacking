@@ -7,6 +7,7 @@ mod about_icon;
 pub mod action_row;
 mod canvas;
 pub mod drop_overlay;
+mod entry_thumbnails;
 pub mod filmstrip;
 mod folder_list;
 mod fonts;

@@ -12,7 +12,7 @@ use crate::selected_stacks::{SelectedStacks, StackClick};
 use crate::selection::Selection;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
-use crate::thumbnails::Thumbnails;
+use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::headings;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{ROW_GAP, RowSelection};
@@ -47,7 +47,7 @@ pub struct LibraryMarks<'a> {
 pub fn show(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
-    thumbnails: &Thumbnails,
+    thumbnails: &EntryThumbnails<'_>,
     marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -67,7 +67,7 @@ pub fn show(
 fn stacks_group(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
-    thumbnails: &Thumbnails,
+    thumbnails: &EntryThumbnails<'_>,
     marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     let stacks = &folder.groups.stacks;
@@ -93,7 +93,7 @@ fn stack_entry(
     ui: &mut egui::Ui,
     folder: &ScannedFolder,
     index: usize,
-    thumbnails: &Thumbnails,
+    thumbnails: &EntryThumbnails<'_>,
     marks: &LibraryMarks<'_>,
     renaming: Option<StackRename>,
 ) -> Option<LibraryAction> {
@@ -118,10 +118,11 @@ fn stack_entry(
         title: if renaming.is_some() { "" } else { &title },
         stack,
         included,
+        thumbnail: thumbnails.of_stack(stack, key),
         badge: marks.badges.get(index).copied().flatten(),
         activity,
     };
-    let entry = stack_row::show(ui, &row, thumbnails, stack_selection(marks, index));
+    let entry = stack_row::show(ui, &row, stack_selection(marks, index));
     let renamed = renaming
         .and_then(|rename| rename.show(ui, entry.title))
         .map(|name| LibraryAction::RenameStack(index, name));
@@ -162,7 +163,7 @@ fn stack_click(modifiers: egui::Modifiers) -> StackClick {
 fn singles_group(
     ui: &mut egui::Ui,
     singles: &[Frame],
-    thumbnails: &Thumbnails,
+    thumbnails: &EntryThumbnails<'_>,
     shown: Option<Selection>,
 ) -> Option<LibraryAction> {
     if singles.is_empty() {
@@ -175,7 +176,7 @@ fn singles_group(
             Some(Selection::Single(shown)) if shown == index => RowSelection::Shown,
             _ => RowSelection::NotSelected,
         };
-        let response = single_row::show(ui, frame, thumbnails, selection);
+        let response = single_row::show(ui, frame, thumbnails.frames, selection);
         if response.clicked() {
             action = Some(LibraryAction::SelectSingle(index));
         }

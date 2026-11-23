@@ -12,6 +12,7 @@ use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::selected_stacks::StackClick;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
+use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::folder_list;
 use crate::ui::glass::Glass;
 use crate::ui::library_empty;
@@ -139,7 +140,11 @@ fn folder_contents(
                 names: library.names,
                 exported: library.exported,
             };
-            library_groups::show(ui, scanned, &folder.thumbnails, &marks)
+            let thumbnails = EntryThumbnails {
+                frames: &folder.thumbnails,
+                results: &folder.result_thumbnails,
+            };
+            library_groups::show(ui, scanned, &thumbnails, &marks)
         }
     }
 }

@@ -109,6 +109,7 @@ impl StackerApp {
             stored,
         });
         self.mark_export_stale(stack);
+        self.forget_result_thumbnail(stack);
         if self.selected_stack() == Some(stack) {
             self.results.show(stack, previews, egui_ctx);
         }
