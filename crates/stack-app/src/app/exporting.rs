@@ -1,6 +1,8 @@
 //! Exporting the selected stacks' results from the app: one into a file the user
 //! names, or several into a folder the user picks.
 
+use std::path::Path;
+
 use eframe::egui;
 use egui_phosphor::regular as icons;
 
@@ -9,6 +11,7 @@ use crate::display_text::display_name;
 use crate::excluded_frames;
 use crate::export::{Export, ExportItem, ExportTarget, ExportTo, SavedFile};
 use crate::export_name::export_file_name;
+use crate::finder::FinderItem;
 use crate::output_folder;
 use crate::ui::action_row::{Availability, Offer, RowAction};
 
@@ -82,7 +85,11 @@ impl StackerApp {
         match result {
             Ok(saved) => {
                 self.record_exports(&saved);
-                self.show_notice(saved_notice(&saved));
+                let paths: Vec<&Path> = saved.iter().map(|file| file.path.as_path()).collect();
+                match FinderItem::of_saved(&paths) {
+                    Some(item) => self.show_finder_notice(saved_notice(&saved), item),
+                    None => self.show_notice(saved_notice(&saved)),
+                }
             }
             Err(error) => self.show_error(&error),
         }

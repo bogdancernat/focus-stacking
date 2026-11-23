@@ -1,10 +1,12 @@
-//! Errors and notices for the toast, and the GPU's name for the toolbar.
+//! Errors and notices for the toast, what the user does in it, and the GPU's name for
+//! the toolbar.
 
 use stack_core::GpuContext;
 
 use super::StackerApp;
+use crate::finder::FinderItem;
 use crate::notice::Notice;
-use crate::ui::toast::Messages;
+use crate::ui::toast::{Messages, ToastAction};
 
 impl StackerApp {
     /// The GPU's name, shown on hover over the toolbar's bug icon.
@@ -33,5 +35,32 @@ impl StackerApp {
     pub(super) fn show_notice(&mut self, notice: String) {
         tracing::info!("{notice}");
         self.notice = Some(Notice::new(notice));
+    }
+
+    /// Shows `notice` in the toast with a Show in Finder button for `item`, and logs it.
+    pub(super) fn show_finder_notice(&mut self, notice: String, item: FinderItem) {
+        tracing::info!("{notice}");
+        self.notice = Some(Notice::new(notice).with_finder(item));
+    }
+
+    pub(super) fn handle_toast_action(&mut self, action: ToastAction) {
+        match action {
+            ToastAction::DismissError => self.last_error = None,
+            ToastAction::KeepNotice => {
+                if let Some(notice) = &mut self.notice {
+                    notice.keep_showing();
+                }
+            }
+            ToastAction::ShowInFinder => {
+                let shown = self
+                    .notice
+                    .as_ref()
+                    .and_then(Notice::finder)
+                    .map(FinderItem::show);
+                if let Some(Err(error)) = shown {
+                    self.show_error(&error);
+                }
+            }
+        }
     }
 }

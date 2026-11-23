@@ -504,7 +504,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
   - Unit test: text round trip, bad lines skipped, a restack marks the export stale.
   - No visible change.
   - ✔ Check: export a stack, quit, relaunch. The log says 1 export was restored.
-- [ ] **11.3 Show in Finder** (S)
+- [x] **11.3 Show in Finder** (S)
   - The Saved notice gets a "Show in Finder" button: the file for one export, the folder for several.
     It runs `open -R`, so no new crate. The notice stays while hovered, so the button can be reached.
   - A stack's right-click menu offers "Show in Finder" while its exported file exists.

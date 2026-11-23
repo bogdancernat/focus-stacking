@@ -34,7 +34,6 @@ use crate::stacking_gpu;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::inspector::{Inspector, InspectorAction};
-use crate::ui::toast::ToastAction;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::{ViewChoice, ViewMode};
 use crate::viewer_look::ViewerLook;
@@ -151,8 +150,8 @@ impl StackerApp {
         if let Some(look) = viewer.look {
             self.look = look;
         }
-        if let Some(ToastAction::DismissError) = toast_action {
-            self.last_error = None;
+        if let Some(action) = toast_action {
+            self.handle_toast_action(action);
         }
         if let Some(action) = filmstrip_action {
             self.handle_filmstrip_action(action, ui.ctx());

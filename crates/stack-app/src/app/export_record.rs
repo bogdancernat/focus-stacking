@@ -1,7 +1,11 @@
-//! Keeping the record of exported files in step with exports and results.
+//! The record of exported files: keeping it in step with exports and results, and
+//! showing its files in the Finder.
+
+use anyhow::anyhow;
 
 use super::StackerApp;
 use crate::export::SavedFile;
+use crate::finder::FinderItem;
 
 impl StackerApp {
     /// Records the files an export wrote, each as holding its stack's current result.
@@ -19,6 +23,20 @@ impl StackerApp {
                 file.path.display()
             );
             self.exported_files.record(key, file.path.clone());
+        }
+    }
+
+    /// Shows the file the stack at `stack` was last exported to in the Finder.
+    pub(super) fn show_export_in_finder(&mut self, stack: usize) {
+        let exported = self
+            .stack_key(stack)
+            .and_then(|key| self.exported_files.get(key));
+        let shown = match exported {
+            Some(file) => FinderItem::File(file.path.clone()).show(),
+            None => Err(anyhow!("Stack {} has not been exported", stack + 1)),
+        };
+        if let Err(error) = shown {
+            self.show_error(&error);
         }
     }
 

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use eframe::egui;
 use stack_core::Progress;
 
+use crate::exported_files::ExportedFiles;
 use crate::library_folders::LibraryFolders;
 use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::selected_stacks::StackClick;
@@ -34,6 +35,8 @@ pub struct Library<'a> {
     pub stacking: Option<usize>,
     /// The names the user gave stacks.
     pub names: &'a StackNames,
+    /// The file each stack was last exported to.
+    pub exported: &'a ExportedFiles,
 }
 
 /// Something the user asked for in the library panel.
@@ -52,6 +55,8 @@ pub enum LibraryAction {
     SelectSingle(usize),
     /// Delete the result of the stack at this index, from memory and the cache.
     RemoveResult(usize),
+    /// Show the file the stack at this index was last exported to in the Finder.
+    ShowInFinder(usize),
     /// Move the files of the stack at this index to the Trash, once the user confirms.
     DeleteStack(usize),
     /// Move the single image at this index to the Trash, once the user confirms.
@@ -128,6 +133,7 @@ fn folder_contents(
                 results: library.results,
                 stacking: library.stacking,
                 names: library.names,
+                exported: library.exported,
             };
             library_groups::show(ui, scanned, &folder.thumbnails, &marks)
         }

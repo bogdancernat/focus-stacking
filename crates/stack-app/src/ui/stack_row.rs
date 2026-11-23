@@ -6,6 +6,7 @@ use egui_phosphor::regular as icons;
 use stack_core::{FocusStack, ShotNumber};
 
 use crate::display_text::format_clock_time;
+use crate::exported_files::ExportedFile;
 use crate::stack_result::StackResult;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
@@ -95,13 +96,15 @@ fn missing_start_badge(ui: &mut egui::Ui, first_shot: ShotNumber) {
         .on_hover_text(hint);
 }
 
-/// The right-click menu of the stack at `index`, titled `title`, offering to remove
-/// its `result` if it has one. Returns the action picked from it, if any.
+/// The right-click menu of the stack at `index`, titled `title`, offering to show its
+/// `exported` file while it exists, and to remove its `result` if it has one. Returns
+/// the action picked from it, if any.
 pub fn context_menu(
     response: &egui::Response,
     index: usize,
     title: &str,
     result: Option<&StackResult>,
+    exported: Option<&ExportedFile>,
 ) -> Option<LibraryAction> {
     let mut picked = None;
     widgets::context_menu(response, |ui| {
@@ -114,6 +117,18 @@ pub fn context_menu(
         {
             StackRename::start(ui.ctx(), index, title);
             ui.close();
+        }
+        // Looked for only while the menu is open, not on every frame.
+        if exported.is_some_and(|file| file.path.is_file()) {
+            let label = widgets::icon_and_text(icons::FOLDER_OPEN, "Show in Finder", text);
+            if ui
+                .button(label)
+                .on_hover_text("Select the exported TIFF in a Finder window.")
+                .clicked()
+            {
+                picked = Some(LibraryAction::ShowInFinder(index));
+                ui.close();
+            }
         }
         if result.is_some() {
             let label = widgets::icon_and_text(icons::ERASER, "Remove Result", text);

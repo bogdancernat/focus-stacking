@@ -88,6 +88,12 @@ impl ExportedFiles {
         lines.join("\n")
     }
 
+    /// The file the stack with `key` was last exported to, if any. It may have been
+    /// moved or deleted since.
+    pub fn get(&self, key: CacheKey) -> Option<&ExportedFile> {
+        self.0.get(&key)
+    }
+
     /// How many stacks have an exported file on record.
     pub fn len(&self) -> usize {
         self.0.len()

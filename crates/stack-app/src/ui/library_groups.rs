@@ -6,6 +6,7 @@ use egui_phosphor::regular as icons;
 use stack_core::{Frame, UnreadableFile};
 
 use crate::display_text::{display_name, error_message, stack_title};
+use crate::exported_files::ExportedFiles;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::{SelectedStacks, StackClick};
 use crate::selection::Selection;
@@ -34,6 +35,8 @@ pub struct LibraryMarks<'a> {
     pub stacking: Option<usize>,
     /// The names the user gave stacks.
     pub names: &'a StackNames,
+    /// The file each stack was last exported to.
+    pub exported: &'a ExportedFiles,
 }
 
 /// Shows the stacks, single images and unreadable files.
@@ -92,7 +95,9 @@ fn stack_entry(
     renaming: Option<StackRename>,
 ) -> Option<LibraryAction> {
     let stack = folder.groups.stacks.get(index)?;
-    let name = folder.key(index).and_then(|key| marks.names.get(key));
+    let key = folder.key(index);
+    let name = key.and_then(|key| marks.names.get(key));
+    let exported = key.and_then(|key| marks.exported.get(key));
     let title = stack_title(index + 1, name);
     let result = marks.results.get(index);
     let included = folder
@@ -124,7 +129,7 @@ fn stack_entry(
         let click = stack_click(ui.input(|input| input.modifiers));
         LibraryAction::SelectStack(index, click)
     });
-    let menu = stack_row::context_menu(&entry.response, index, &title, result);
+    let menu = stack_row::context_menu(&entry.response, index, &title, result, exported);
     menu.or(renamed).or(clicked)
 }
 

@@ -1,7 +1,9 @@
 //! A short message about something that just happened, such as a finished stack.
-//! It shows for a few seconds, then fades out on its own.
+//! It shows for a few seconds, then fades out on its own, unless the pointer is on it.
 
 use std::time::{Duration, Instant};
+
+use crate::finder::FinderItem;
 
 /// How long a notice shows before it starts to fade: long enough to read a sentence.
 const STAY: Duration = Duration::from_secs(5);
@@ -13,6 +15,8 @@ const FADE: Duration = Duration::from_millis(400);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Notice {
     text: String,
+    /// What its Show in Finder button shows, if it has one.
+    finder: Option<FinderItem>,
     shown_at: Instant,
 }
 
@@ -32,12 +36,32 @@ impl Notice {
     pub fn new(text: String) -> Self {
         Self {
             text,
+            finder: None,
             shown_at: Instant::now(),
+        }
+    }
+
+    /// The notice with a Show in Finder button that shows `item`.
+    pub fn with_finder(self, item: FinderItem) -> Self {
+        Self {
+            finder: Some(item),
+            ..self
         }
     }
 
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// What the notice's Show in Finder button shows, if it has one.
+    pub fn finder(&self) -> Option<&FinderItem> {
+        self.finder.as_ref()
+    }
+
+    /// Starts the notice's stay over, e.g. while the pointer is on it, so its button
+    /// can be reached before it fades.
+    pub fn keep_showing(&mut self) {
+        self.shown_at = Instant::now();
     }
 
     /// How the notice looks now, given how long ago it was shown.
