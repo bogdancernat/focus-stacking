@@ -301,7 +301,7 @@ M7 makes a whole card dump stack in one click, with flat memory and Lightroom-re
     Excluding them and restacking gives a matching result, faster.
 - [ ] **7.8 Card-dump subfolders** (S)
   - The folder scan goes into subfolders (e.g. `DCIM/100OLYMP`, `101OLYMP`), up to a depth limit (a named constant, about 4).
-  - It skips hidden folders and `.app` bundles.
+  - It skips hidden folders, `.app` bundles and `Stacked` folders, which hold exports.
   - Grouping already sorts by capture time, so a stack split across two camera folders stays one stack.
   - `stack-cli list` gets this too, through the shared scan.
   - The number of subfolders scanned is logged.
@@ -462,6 +462,135 @@ The order avoids a gap: saving many results works (10.5) before Stack All stops 
   - `PLAN.md`'s layout table follows.
   - ✔ Check: Cmd+A, then Stack Selected (2) stacks both, with "Stack 1 of 2" in the progress line, and writes no
     files. Export Selected (2)… then saves them.
+
+## M11 — Where results go, and a library that shows them
+
+Today a stacked result lives only in the app's cache (`~/Library/Caches`), which drops the oldest results past
+10 GB, yet its library badge looks done. Export asks every time: one stack's dialog starts next to the RAW files,
+several stacks' in `Stacked/`. Once a file is saved, the app forgets it. The library shows each stack's first frame,
+focused nearest and mostly blurry, and the folder list and the stacks share one panel with two scroll areas.
+
+M11 gives results one home, and makes the library show where each stack stands:
+
+- **One default place:** `<folder>/Stacked/`, for one stack or many.
+- **<kbd>Cmd</kbd>+<kbd>E</kbd> saves at once** when the inspector names a destination. No dialog.
+- **The app remembers each export**, so the library and the inspector can tell stacked from saved,
+  and Show in Finder works.
+- **The library shows results**, not first frames, and can filter and grid them for a whole card dump.
+
+```
+Library badge         ↻  out of date: settings or frames changed (warning color)
+(highest first)       ✓  exported, and the file matches the result (filled)
+                      ✓  stacked, only in the app's cache (hollow)
+
+Inspector › Output    Save to  [Stacked folder | Custom | Ask]
+                               ~/Photos/2026-11-20/Stacked
+                      [ ] Save after stacking
+                      16-bit TIFF · sRGB · Lossless
+```
+
+11.1–11.8 make saving one step. 11.9–11.15 rework the library on top of what they record.
+
+- [ ] **11.1 One default place for exports** (S)
+  - Exporting one stack opens the save dialog in `<folder>/Stacked/`, as exporting several does.
+    The folder is made for the dialog and removed again if left empty, through the same code (`output_folder.rs`).
+  - ✔ Check: Export… on one stack opens the dialog in `Stacked/`. Cancel it: no empty `Stacked/` is left behind.
+- [ ] **11.2 Remember exports** (S)
+  - An `ExportedFiles` record, by stack key like `StackNames`: the file each stack was last exported to, and whether
+    its result changed since (restacked or removed). Kept in the app's storage between runs.
+  - Export adds to it. Storing a new result for a stack marks its export stale.
+  - A file deleted in Finder counts as not exported. The record is checked when shown, never polled.
+  - Logged: each export recorded, and the count restored at start.
+  - Unit test: text round trip, bad lines skipped, a restack marks the export stale.
+  - No visible change.
+  - ✔ Check: export a stack, quit, relaunch. The log says 1 export was restored.
+- [ ] **11.3 Show in Finder** (S)
+  - The Saved notice gets a "Show in Finder" button: the file for one export, the folder for several.
+    It runs `open -R`, so no new crate. The notice stays while hovered, so the button can be reached.
+  - A stack's right-click menu offers "Show in Finder" while its exported file exists.
+  - ✔ Check: export, then click Show in Finder on the notice: Finder opens with the TIFF selected.
+    After a restart, the stack's context menu does the same.
+- [ ] **11.4 Result badges** (S)
+  - The library's result badge has three states, highest first:
+    - out of date (settings or frames changed): a refresh icon in the warning color,
+    - exported, and the file matches the result: today's filled check,
+    - stacked, but only in the cache: a hollow check.
+  - Hovering the badge says what it means. The hollow one adds: "Only in the app's cache, which drops the
+    oldest results when full. Export to keep it."
+  - ✔ Check: stack a stack: hollow. Export it: filled. Change the smoothing: the warning icon.
+    Change it back and restack: hollow again, as the TIFF on disk is older.
+- [ ] **11.5 Export status in the inspector** (S)
+  - The selected stack's details get a "Saved" row: the exported file's name with a Show in Finder link,
+    "Not exported" in the warning color while the result is only in the cache, or "Older than the result"
+    once restacked since.
+  - With several stacks selected, the summary counts exports too: "3 stacks · 60 frames · 3 stacked · 1 exported".
+  - The "Inspector" title row goes, so the details start at the top.
+  - ✔ Check: the row follows each step of 11.4's check. Cmd+A shows the exported count.
+- [ ] **11.6 Destination in the Output section** (S)
+  - Output gets "Save to" as a segmented control: Stacked folder (default) · Custom · Ask.
+    Custom shows its path and a Choose… button. The choice is kept between runs.
+  - Format, color and compression shrink to one line: "16-bit TIFF · sRGB · Lossless".
+  - Export still opens its dialog, now starting in the chosen place.
+  - ✔ Check: pick Custom, choose a folder, restart: it is still chosen, and Export…'s dialog opens there.
+- [ ] **11.7 Export without a dialog** (S)
+  - With Stacked folder or Custom chosen, Export and Export Selected save at once, and their labels lose the "…".
+  - Re-exporting a stack replaces its own earlier file there (as 11.2 recorded it). Any other file of that name is
+    kept, and the new one gets a number, as today.
+  - A custom folder that is missing (an ejected drive) gives an error naming it, not a dialog.
+  - ✔ Check: Cmd+E on a stacked stack writes `Stacked/<name>.tif` with no dialog. Restack, Cmd+E again: the same
+    file is updated, with no "(2)". Choosing Ask brings the dialog back.
+- [ ] **11.8 Save after stacking** (S)
+  - A "Save after stacking" switch in Output, off by default and kept between runs. When on, each stack that
+    finishes, alone or in a batch, is exported to the destination as 11.7 does. A cancelled stack saves nothing.
+  - Disabled while Save to is Ask, with a tooltip saying why.
+  - ✔ Check: switch it on, then Cmd+A and Stack Selected (2). Both TIFFs land in `Stacked/`, and both badges are filled.
+- [ ] **11.9 Result thumbnails in the cache** (M)
+  - When a result is stored, a 256-px thumbnail is stored beside it as a small PNG, in the camera look like the
+    filmstrip's Result tile. It is made on the stack's worker thread.
+  - `ResultCache` gets `store_thumbnail` and `thumbnail`. Eviction and Remove Result delete the thumbnail with its result.
+  - Results from before this have none until shown once. Showing a result makes its previews anyway,
+    so its thumbnail is stored then.
+  - No visible change.
+  - ✔ Check: stack a stack: a `.png` appears next to its result in `~/Library/Caches/Focus Stacker/results`.
+    Remove Result: both go.
+- [ ] **11.10 Results in the library** (S)
+  - A stacked stack's library entry shows its result's thumbnail instead of its first frame, loaded in the
+    background like the frames' thumbnails. Without one, it shows the first frame, as today.
+  - ✔ Check: stacked stacks show their sharp result, unstacked ones their first frame.
+    Remove Result: back to the first frame.
+- [ ] **11.11 Folder summaries** (S)
+  - A folder entry's subtitle reads "12 stacks · 8 stacked · 3 exported" instead of its parent path, which stays
+    in the tooltip. Counted when the folder was last shown, and kept between runs.
+  - A folder never shown keeps its path. A missing one keeps "Not found…".
+  - ✔ Check: show both folders once and restart: both show counts without being opened.
+    Stack one more stack: its folder's count goes up.
+- [ ] **11.12 Folder switcher** (M)
+  - Once a folder is shown, the folder list folds into one row: the folder's name and summary, with a chevron.
+    Clicking it unfolds the list over the stacks. Picking a folder, or clicking outside, folds it again.
+  - The stacks then scroll in the whole panel, its only scroll area.
+  - With no folder shown, the list is unfolded, as today.
+  - `PLAN.md`'s layout table follows.
+  - ✔ Check: with 3 folders, the stacks start right under one folder row. Unfold, pick another folder:
+    it shows, and the list folds.
+- [ ] **11.13 Filters** (S)
+  - Chips under the Stacks heading: All · Not stacked · Out of date · Not exported, each with its count.
+    Empty ones are dimmed. Picking one hides the other stacks, and Select All and <kbd>Cmd</kbd>+<kbd>A</kbd>
+    select only the stacks shown.
+  - The filter lasts for the session, and goes back to All when the folder changes.
+  - Unit test: which stacks each filter keeps, on a few synthetic stack states.
+  - ✔ Check: with 1 of 2 stacks stacked, Not stacked shows 1. Cmd+A, Stack: its count drops to 0.
+- [ ] **11.14 Grid view** (M)
+  - <kbd>G</kbd> and a toolbar button switch the viewer to a grid of the shown folder's stacks: big thumbnails
+    (result or first frame), title, frame count and badge, following the filter. The filmstrip hides.
+  - Clicks select as in the library, with Cmd and Shift too, and the library list follows.
+    Double-click opens that stack in the viewer. <kbd>G</kbd> again goes back.
+  - `PLAN.md`'s layout and shortcut tables follow.
+  - ✔ Check: G on a folder with stacks shows the grid. Cmd-click two, Stack Selected (2) from the inspector works.
+    Double-click one: it opens in the viewer.
+- [ ] **11.15 Grid keys and tile size** (S)
+  - Arrow keys move the shown stack through the grid in reading order, and <kbd>Return</kbd> opens it.
+  - A slider in the toolbar sets the tile size, kept between runs.
+  - ✔ Check: the arrows walk the grid and wrap at row ends. The tile size survives a restart.
 
 ---
 
