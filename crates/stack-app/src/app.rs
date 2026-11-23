@@ -12,6 +12,7 @@ mod frames;
 mod messages;
 mod naming;
 mod persistence;
+mod result_badges;
 mod stack_offer;
 mod stacking;
 mod viewing;

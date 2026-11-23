@@ -11,7 +11,7 @@ use crate::stack_result::StackResult;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, Leading, RowResponse, RowSelection};
-use crate::ui::result_badge;
+use crate::ui::result_badge::{self, ResultBadge};
 use crate::ui::stack_rename::StackRename;
 use crate::ui::theme;
 use crate::ui::two_line_text::TwoLineText;
@@ -34,12 +34,14 @@ pub struct StackRow<'a> {
     pub stack: &'a FocusStack,
     /// How many of its frames are left in for stacking.
     pub included: usize,
-    pub result: Option<&'a StackResult>,
+    /// The mark on its thumbnail, once it has a result.
+    pub badge: Option<ResultBadge>,
     pub activity: StackActivity,
 }
 
 /// One stack: its first frame's thumbnail, marked once the stack has a result, its
-/// title, and how many frames it has and when it was shot.
+/// title, and how many frames it has and when it was shot. Hovering the mark says
+/// what it means.
 pub fn show(
     ui: &mut egui::Ui,
     row: &StackRow<'_>,
@@ -55,7 +57,7 @@ pub fn show(
         subtitle: &subtitle,
     };
     let leading = Leading::Thumbnail(thumbnail);
-    let entry = library_row::show(ui, selection, leading, &text, |ui| {
+    let mut entry = library_row::show(ui, selection, leading, &text, |ui| {
         if row.activity == StackActivity::Stacking {
             let accent = theme::palette(ui.ctx()).accent;
             ui.add(Spinner::new().size(SPINNER_SIZE).color(accent))
@@ -65,8 +67,11 @@ pub fn show(
             missing_start_badge(ui, first_shot);
         }
     });
-    if row.result.is_some() {
-        result_badge::paint(ui.painter(), entry.leading);
+    if let Some(badge) = row.badge {
+        let badge_rect = result_badge::paint(ui.painter(), entry.leading, badge);
+        if ui.rect_contains_pointer(badge_rect) {
+            entry.response = entry.response.on_hover_text(badge.hint());
+        }
     }
     entry
 }

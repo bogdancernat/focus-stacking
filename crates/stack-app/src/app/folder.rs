@@ -39,6 +39,7 @@ impl StackerApp {
             folders: &self.library_folders,
             folder: self.folder.as_ref(),
             results: &self.results,
+            badges: self.result_badges(),
             stacking: self.stack_run.as_ref().map(|run| run.stack),
             names: &self.stack_names,
             exported: &self.exported_files,

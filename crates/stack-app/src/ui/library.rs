@@ -17,6 +17,7 @@ use crate::ui::glass::Glass;
 use crate::ui::library_empty;
 use crate::ui::library_groups::{self, LibraryMarks};
 use crate::ui::library_header::{self, ADD_FOLDER_SHORTCUT};
+use crate::ui::result_badge::ResultBadge;
 use crate::ui::side_grip::Side;
 use crate::ui::stacks_heading::SELECT_ALL_SHORTCUT;
 
@@ -29,8 +30,10 @@ pub struct Library<'a> {
     pub folders: &'a LibraryFolders,
     /// The library folder shown, if any.
     pub folder: Option<&'a OpenedFolder>,
-    /// The finished stacks, marked with a check.
+    /// The finished stacks.
     pub results: &'a StackResults,
+    /// Each stack's result badge, by index.
+    pub badges: Vec<Option<ResultBadge>>,
     /// The stack being stacked, if any, marked with a spinner.
     pub stacking: Option<usize>,
     /// The names the user gave stacks.
@@ -131,6 +134,7 @@ fn folder_contents(
                 shown: folder.selection,
                 selected_stacks: &folder.selected_stacks,
                 results: library.results,
+                badges: &library.badges,
                 stacking: library.stacking,
                 names: library.names,
                 exported: library.exported,

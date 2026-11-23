@@ -510,7 +510,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
   - A stack's right-click menu offers "Show in Finder" while its exported file exists.
   - ✔ Check: export, then click Show in Finder on the notice: Finder opens with the TIFF selected.
     After a restart, the stack's context menu does the same.
-- [ ] **11.4 Result badges** (S)
+- [x] **11.4 Result badges** (S)
   - The library's result badge has three states, highest first:
     - out of date (settings or frames changed): a refresh icon in the warning color,
     - exported, and the file matches the result: today's filled check,

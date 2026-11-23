@@ -16,6 +16,7 @@ use crate::thumbnails::Thumbnails;
 use crate::ui::headings;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{ROW_GAP, RowSelection};
+use crate::ui::result_badge::ResultBadge;
 use crate::ui::single_row;
 use crate::ui::stack_rename::StackRename;
 use crate::ui::stack_row::{self, StackActivity, StackRow};
@@ -29,8 +30,10 @@ pub struct LibraryMarks<'a> {
     pub shown: Option<Selection>,
     /// The selected stacks, lit in the list.
     pub selected_stacks: &'a SelectedStacks,
-    /// The finished stacks, marked with a check.
+    /// The finished stacks, whose menus offer to remove their result.
     pub results: &'a StackResults,
+    /// Each stack's result badge, by index.
+    pub badges: &'a [Option<ResultBadge>],
     /// The stack being stacked, if any, marked with a spinner.
     pub stacking: Option<usize>,
     /// The names the user gave stacks.
@@ -115,7 +118,7 @@ fn stack_entry(
         title: if renaming.is_some() { "" } else { &title },
         stack,
         included,
-        result,
+        badge: marks.badges.get(index).copied().flatten(),
         activity,
     };
     let entry = stack_row::show(ui, &row, thumbnails, stack_selection(marks, index));
