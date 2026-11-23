@@ -582,6 +582,63 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - A slider in the toolbar sets the tile size, kept between runs.
   - ✔ Check: the arrows walk the grid and wrap at row ends. The tile size survives a restart.
 
+## M12 — Focaccia
+
+"Focus Stacker" says what the app does, and nothing more. M12 renames it **Focaccia**: a bread of layers baked
+into one, with "focus" hidden in its name. The rebrand stays light:
+
+- **Name and bundle:** `Focaccia.app`, bundle id `com.rewindbytes.focaccia`. Crate and binary names stay
+  (`stack-core`, `stack-app`, `stack-cli`).
+- **Icon:** Phosphor's `BREAD` glyph, drawn like today's icon: the lower layers blurred, the top one sharp.
+- **Accent:** crust gold instead of indigo.
+- **Flavor text only:** puns go in secondary text (empty states, progress, About). Buttons, menus, settings and
+  notices stay plain: Stack, Export, Align, Saved.
+
+```
+Library, empty      Nothing in the oven yet
+                    Add a folder of ORF files to start.     [Add Folder…]
+Progress line       Stack 3 of 7 · Baking 12/20
+About               Focaccia v0.1 · baked in Rust
+```
+
+12.1 ships the rename and the move of saved settings together, so no launch starts from scratch.
+
+- [ ] **12.1 Rename to Focaccia** (S)
+  - `APP_NAME`, the packager's `product-name` and `identifier`, xtask's `APP_BUNDLE`, the titles of `README.md`,
+    `CLAUDE.md` and `PLAN.md`, and doc comments that name the app.
+  - On start, before eframe opens its storage, the old folders move to the new names once, when the new one
+    doesn't exist yet:
+    - eframe's storage (`eframe::storage_dir`, today `~/Library/Application Support/Focus-Stacker`):
+      library folders, stack names, exports, look and appearance,
+    - the result cache, `~/Library/Caches/Focus Stacker`.
+
+    A failed move is logged and the app starts fresh. It never blocks the start.
+  - Logged: each folder moved.
+  - ✔ Check: `cargo install-app`, then open Focaccia from Spotlight. The window title and About say Focaccia,
+    the library shows the same folders, and stacked stacks keep their results. The log says both folders moved.
+    Then trash `/Applications/Focus Stacker.app`.
+- [ ] **12.2 Bread icon** (S)
+  - `render_icon.swift` draws Phosphor's `BREAD` glyph instead of `STACK`: three slices offset like today's
+    layers, the lower two blurred and the top one sharp, in crust gold on a warm parchment body.
+  - Regenerate `AppIcon.icns` and `app-icon.png` with the steps in the script's header.
+  - ✔ Check: `cargo install-app`. Finder, the Dock and the About box show the bread.
+    At 16 px (Finder's list view) it still reads as a loaf.
+- [ ] **12.3 Golden accent** (S)
+  - The accent goes from indigo to crust gold in both themes: a deeper, browner gold in light, as the indigo is
+    deepened today. `text_on_accent` turns dark where white text on gold is too faint.
+  - The warning color (out-of-date badge, "Not exported") is amber today. It moves toward orange-red, so the two
+    stay apart at a glance.
+  - Contrast, checked by hand in both themes: text on the accent at least 4.5:1, the accent on panels at least 3:1.
+  - ✔ Check: in both themes the Stack button, selected rows, progress bar and sliders are gold, and their text
+    reads easily. An out-of-date badge next to a selected row is clearly a different color.
+- [ ] **12.4 Flavor text** (S)
+  - Empty library: "Nothing in the oven yet", with a line under it naming ORF folders.
+  - Progress line: Aligning shows as "Proofing", Stacking as "Baking". Other stages, the logs and `stack-cli`
+    keep the plain names.
+  - About: "Focaccia v0.1 · baked in Rust".
+  - ✔ Check: remove every library folder: the empty state reads as above. Stack a stack: the progress line says
+    Proofing, then Baking. About shows the new line.
+
 ---
 
 ## Notes
