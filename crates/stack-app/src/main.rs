@@ -39,6 +39,7 @@ mod stacked;
 mod stacking_gpu;
 mod texture_with_thumbnail;
 mod thumbnails;
+mod tile_size;
 mod ui;
 mod view_mode;
 mod viewer_look;

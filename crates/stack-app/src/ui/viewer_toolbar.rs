@@ -5,10 +5,11 @@
 //! The result and the depth map are picked in the filmstrip, after the frames.
 
 use eframe::egui;
-use egui::{Align, Key, Layout, Modifiers, Rect, RichText, Sense, UiBuilder, Vec2};
+use egui::{Align, Key, Layout, Modifiers, Rect, RichText, Sense, Slider, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
 
 use crate::frame_preview::RawDecode;
+use crate::tile_size::TileSize;
 use crate::ui::about_icon;
 use crate::ui::glass::Glass;
 use crate::ui::look_toggle::{self, LookToggle};
@@ -16,7 +17,7 @@ use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
 use crate::ui::widgets;
-use crate::view_mode::{ViewMode, ViewerLayout};
+use crate::view_mode::{ViewChoice, ViewMode, ViewerLayout};
 use crate::viewer_look::ViewerLook;
 
 /// A zoom the toolbar sets in one step.
@@ -38,14 +39,19 @@ pub struct ToolbarPicks {
     pub zoom: Option<ZoomPreset>,
     pub look: Option<ViewerLook>,
     pub layout: Option<ViewerLayout>,
+    pub tile_size: Option<TileSize>,
 }
 
-/// Shows the toolbar for the viewer in `layout` and mode `shown`, with the look toggle
-/// when the shown image has a `look` to act on. The zoom buttons show only with an image.
+/// Width of the grid's tile size slider, in points.
+const TILE_SLIDER_WIDTH: f32 = 96.0;
+
+/// Shows the toolbar for the viewer in `choice`'s layout and mode `shown`, with the
+/// look toggle when the shown image has a `look` to act on. The zoom buttons show with
+/// an image, the tile size slider with the grid.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
-    layout: ViewerLayout,
+    choice: ViewChoice,
     shown: ViewMode,
     raw_decode: Option<&RawDecode>,
     look: Option<&LookToggle>,
@@ -57,13 +63,12 @@ pub fn show(
         let size = Vec2::new(ui.available_width(), segmented::HEIGHT);
         let (row, _) = ui.allocate_exact_size(size, Sense::hover());
         let left = Layout::left_to_right(Align::Center);
-        let (layout, zoom) = in_row(ui, row, left, |ui| {
-            let picked = layout_button(ui, layout);
-            let zoom = match layout {
-                ViewerLayout::Image => zoom_buttons(ui),
-                ViewerLayout::Grid => None,
-            };
-            (picked, zoom)
+        let (layout, zoom, tile_size) = in_row(ui, row, left, |ui| {
+            let picked = layout_button(ui, choice.layout);
+            match choice.layout {
+                ViewerLayout::Image => (picked, zoom_buttons(ui), None),
+                ViewerLayout::Grid => (picked, None, tile_size_slider(ui, choice.tile_size)),
+            }
         });
         let right = Layout::right_to_left(Align::Center);
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
@@ -77,7 +82,12 @@ pub fn show(
             }
             picked
         });
-        ToolbarPicks { zoom, look, layout }
+        ToolbarPicks {
+            zoom,
+            look,
+            layout,
+            tile_size,
+        }
     })
 }
 
@@ -133,6 +143,15 @@ fn layout_button(ui: &mut egui::Ui, layout: ViewerLayout) -> Option<ViewerLayout
     let typing = ui.ctx().text_edit_focused();
     let pressed = !typing && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::G));
     (clicked || pressed).then(|| layout.toggled())
+}
+
+/// A slider for the grid's tile size, at `size`. Returns the size picked with it.
+fn tile_size_slider(ui: &mut egui::Ui, size: TileSize) -> Option<TileSize> {
+    ui.spacing_mut().slider_width = TILE_SLIDER_WIDTH;
+    let mut width = size.width();
+    let slider = Slider::new(&mut width, TileSize::RANGE).show_value(false);
+    let changed = ui.add(slider).on_hover_text("Tile size").changed();
+    changed.then(|| TileSize::new(width))
 }
 
 fn zoom_buttons(ui: &mut egui::Ui) -> Option<ZoomPreset> {

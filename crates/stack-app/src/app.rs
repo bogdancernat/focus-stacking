@@ -38,6 +38,7 @@ use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
 use crate::stack_run::StackRun;
 use crate::stacking_gpu;
+use crate::tile_size::TileSize;
 use crate::ui;
 use crate::ui::glass::Glass;
 use crate::ui::viewport::Viewport;
@@ -85,6 +86,8 @@ pub struct StackerApp {
     look: ViewerLook,
     /// Whether the viewer shows one image or the shown folder's stacks side by side.
     layout: ViewerLayout,
+    /// How big the grid draws its tiles, remembered between runs.
+    tile_size: TileSize,
     /// The viewer's zoom and pan, shared by frames and results so they can be compared.
     viewport: Viewport,
 }
@@ -116,6 +119,7 @@ impl StackerApp {
             view: ViewMode::default(),
             look: ViewerLook::default(),
             layout: ViewerLayout::default(),
+            tile_size: TileSize::default(),
             viewport: Viewport::default(),
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);

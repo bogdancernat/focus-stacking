@@ -577,7 +577,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - `PLAN.md`'s layout and shortcut tables follow.
   - ✔ Check: G on a folder with stacks shows the grid. Cmd-click two, Stack Selected (2) from the inspector works.
     Double-click one: it opens in the viewer.
-- [ ] **11.15 Grid keys and tile size** (S)
+- [x] **11.15 Grid keys and tile size** (S)
   - Arrow keys move the shown stack through the grid in reading order, and <kbd>Return</kbd> opens it.
   - A slider in the toolbar sets the tile size, kept between runs.
   - ✔ Check: the arrows walk the grid and wrap at row ends. The tile size survives a restart.

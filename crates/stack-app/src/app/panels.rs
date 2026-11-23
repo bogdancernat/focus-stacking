@@ -43,6 +43,7 @@ impl StackerApp {
                 mode: self.view,
                 look: self.look,
                 layout: self.layout,
+                tile_size: self.tile_size,
             },
             result,
             &mut viewport,
@@ -56,6 +57,9 @@ impl StackerApp {
         }
         if let Some(layout) = viewer.layout {
             self.layout = layout;
+        }
+        if let Some(tile_size) = viewer.tile_size {
+            self.tile_size = tile_size;
         }
         if let Some(action) = toast_action {
             self.handle_toast_action(action);

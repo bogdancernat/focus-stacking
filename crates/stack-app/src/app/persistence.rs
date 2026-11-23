@@ -12,6 +12,7 @@ use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::output_settings::OutputSettings;
 use crate::stack_names::StackNames;
+use crate::tile_size::TileSize;
 use crate::viewer_look::ViewerLook;
 
 /// Storage key of the folder that was open when the app last closed.
@@ -29,6 +30,8 @@ const STACK_NAMES_KEY: &str = "stack_names";
 const EXPORTED_FILES_KEY: &str = "exported_files";
 /// Storage key of where Export saves TIFFs.
 const OUTPUT_SETTINGS_KEY: &str = "output_settings";
+/// Storage key of how big the viewer's grid draws its tiles.
+const TILE_SIZE_KEY: &str = "grid_tile_size";
 /// Storage key of the viewer's look: the camera's, or as exported.
 const VIEWER_LOOK_KEY: &str = "viewer_look";
 
@@ -55,6 +58,9 @@ impl StackerApp {
         }
         if let Some(text) = storage.get_string(VIEWER_LOOK_KEY) {
             self.look = ViewerLook::from_text(&text);
+        }
+        if let Some(text) = storage.get_string(TILE_SIZE_KEY) {
+            self.tile_size = TileSize::from_text(&text);
         }
         if let Some(text) = storage.get_string(LIBRARY_FOLDERS_KEY) {
             self.library_folders = LibraryFolders::from_text(&text);
@@ -90,6 +96,7 @@ impl StackerApp {
         storage.set_string(LIBRARY_FOLDERS_KEY, self.library_folders.to_text());
         storage.set_string(FOLDER_SUMMARIES_KEY, self.folder_summaries.to_text());
         storage.set_string(VIEWER_LOOK_KEY, self.look.to_text().to_owned());
+        storage.set_string(TILE_SIZE_KEY, self.tile_size.to_text());
         // A path that isn't valid UTF-8 comes back altered and is then not reopened.
         let shown = self
             .folder

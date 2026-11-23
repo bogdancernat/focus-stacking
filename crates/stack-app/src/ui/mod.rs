@@ -14,6 +14,7 @@ mod folder_switcher;
 mod fonts;
 mod frame_thumbnail;
 pub mod glass;
+mod grid_keys;
 mod headings;
 mod info_card;
 pub mod inspector;

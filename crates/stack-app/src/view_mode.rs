@@ -2,14 +2,17 @@
 //! the shown folder's stacks side by side.
 
 use crate::stack_result::ResultView;
+use crate::tile_size::TileSize;
 use crate::viewer_look::ViewerLook;
 
 /// What the viewer is asked to show, and in which look.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewChoice {
     pub mode: ViewMode,
     pub look: ViewerLook,
     pub layout: ViewerLayout,
+    /// How big the grid draws its tiles.
+    pub tile_size: TileSize,
 }
 
 /// Whether the viewer shows one image or the shown folder's stacks side by side,

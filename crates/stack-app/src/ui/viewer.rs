@@ -15,6 +15,7 @@ use crate::frame_preview::PreviewState;
 use crate::opened_folder::OpenedFolder;
 use crate::stack_result::ResultView;
 use crate::thumbnails::Thumbnail;
+use crate::tile_size::TileSize;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
@@ -36,6 +37,8 @@ pub struct ViewerResponse {
     pub look: Option<ViewerLook>,
     /// The layout the user switched to, with the toolbar's button or its key.
     pub layout: Option<ViewerLayout>,
+    /// The grid's tile size the user picked with the toolbar's slider.
+    pub tile_size: Option<TileSize>,
     /// What the user asked for on a stack in the grid.
     pub grid_action: Option<LibraryAction>,
 }
@@ -59,14 +62,14 @@ pub fn show(
             let area = ui.max_rect();
             let shown = choice.mode.shown_with(result);
             if choice.layout == ViewerLayout::Grid {
-                let picks =
-                    viewer_toolbar::show(ui, glass, choice.layout, shown, None, None, gpu_name);
+                let picks = viewer_toolbar::show(ui, glass, choice, shown, None, None, gpu_name);
                 return ViewerResponse {
                     image: None,
                     area,
                     look: None,
                     layout: picks.layout,
-                    grid_action: stack_grid::show(ui, library),
+                    tile_size: picks.tile_size,
+                    grid_action: stack_grid::show(ui, library, choice.tile_size),
                 };
             }
             let folder = library.folder;
@@ -78,7 +81,7 @@ pub fn show(
             let picks = viewer_toolbar::show(
                 ui,
                 glass,
-                choice.layout,
+                choice,
                 shown,
                 raw_decode,
                 toggle.as_ref(),
@@ -113,6 +116,7 @@ pub fn show(
                 area,
                 look: picks.look,
                 layout: picks.layout,
+                tile_size: None,
                 grid_action: None,
             }
         })
