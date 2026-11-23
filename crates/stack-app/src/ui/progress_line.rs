@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use egui::{Rect, Sense, Vec2};
-use stack_core::Progress;
+use stack_core::{Progress, Stage};
 
 use crate::stack_queue::QueuePosition;
 use crate::ui::theme;
@@ -11,17 +11,29 @@ use crate::ui::theme;
 /// Thickness of the line: thin, so it reads as a quiet indicator, not a control.
 pub const LINE_HEIGHT: f32 = 4.0;
 
-/// What a stack's run is doing, such as "Stacking 12/20", after its place in the
-/// batch, if any, such as "Stack 3 of 7 · Stacking 12/20".
+/// What a stack's run is doing, such as "Baking 12/20", after its place in the
+/// batch, if any, such as "Stack 3 of 7 · Baking 12/20".
 pub fn label(progress: Option<Progress>, queue: Option<QueuePosition>) -> String {
     let stage = match progress {
-        Some(progress) => progress.to_string(),
+        Some(progress) => stage_label(progress),
         None => "Starting…".to_owned(),
     };
     match queue {
         Some(queue) => format!("{queue} · {stage}"),
         None => stage,
     }
+}
+
+/// The stage and its count, with aligning and stacking named after the bakery's
+/// steps: frames proof, then bake into one. The logs and `stack-cli` keep the plain
+/// names, which say exactly what runs.
+fn stage_label(progress: Progress) -> String {
+    let stage = match progress.stage {
+        Stage::Aligning => "Proofing".to_owned(),
+        Stage::Stacking => "Baking".to_owned(),
+        other => other.to_string(),
+    };
+    format!("{stage} {}/{}", progress.completed, progress.total)
 }
 
 /// How far along the run is, from 0 to 1.

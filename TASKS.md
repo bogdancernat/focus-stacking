@@ -632,8 +632,8 @@ About               Focaccia v0.1 · baked in Rust
   - Contrast, checked by hand in both themes: text on the accent at least 4.5:1, the accent on panels at least 3:1.
   - ✔ Check: in both themes the Stack button, selected rows, progress bar and sliders are gold, and their text
     reads easily. An out-of-date badge next to a selected row is clearly a different color.
-- [ ] **12.4 Flavor text** (S)
-  - Empty library: "Nothing in the oven yet", with a line under it naming ORF folders.
+- [x] **12.4 Flavor text** (S)
+  - Empty library: "Nothing in the oven yet" under Phosphor's oven icon, with the line under it naming ORF folders.
   - Progress line: Aligning shows as "Proofing", Stacking as "Baking". Other stages, the logs and `stack-cli`
     keep the plain names.
   - About: "Focaccia v0.1 · baked in Rust".

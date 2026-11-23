@@ -18,7 +18,11 @@ pub fn show(ui: &mut egui::Ui, gpu_name: &str) {
 /// The version and the GPU, one per line.
 fn about(ui: &mut egui::Ui, gpu_name: &str) {
     let text_color = theme::palette(ui.ctx()).text;
-    let version = format!("{} v{}", stack_core::APP_NAME, stack_core::VERSION);
+    let version = format!(
+        "{} v{} · baked in Rust",
+        stack_core::APP_NAME,
+        stack_core::VERSION
+    );
     let lines = [
         (icons::INFO, version.as_str()),
         (icons::GRAPHICS_CARD, gpu_name),
