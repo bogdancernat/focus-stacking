@@ -7,7 +7,8 @@ use crate::result_freshness::Freshness;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::SelectedStacks;
 use crate::selection::Selection;
-use crate::ui::selection_details::{Details, ResultState};
+use crate::ui::result_rows::{ResultState, SavedState};
+use crate::ui::selection_details::Details;
 
 impl StackerApp {
     /// The details of the selected stack or single image, if one is selected, or a
@@ -46,21 +47,26 @@ impl StackerApp {
     }
 
     /// A summary of the `selected` stacks of `scanned`: how many, their frames, and how
-    /// many have a result.
+    /// many have a result and an exported file holding it.
     fn stacks_summary(&self, selected: &SelectedStacks, scanned: &ScannedFolder) -> Details {
         let frame_count = selected
             .iter()
             .filter_map(|stack| scanned.groups.stacks.get(stack))
             .map(|stack| stack.frames.len())
             .sum();
-        let stacked_count = selected
+        let stacked: Vec<usize> = selected
             .iter()
             .filter(|&stack| self.results.get(stack).is_some())
+            .collect();
+        let exported_count = stacked
+            .iter()
+            .filter(|&&stack| matches!(self.saved_state(stack), SavedState::Exported(_)))
             .count();
         Details::Stacks {
             stack_count: selected.len(),
             frame_count,
-            stacked_count,
+            stacked_count: stacked.len(),
+            exported_count,
         }
     }
 
@@ -80,6 +86,7 @@ impl StackerApp {
                 stacked_count: result.stacked_frames.len(),
                 // Only a folder that isn't scanned gives no answer, and then nothing changed.
                 freshness: self.result_freshness(stack).unwrap_or(Freshness::UpToDate),
+                saved: self.saved_state(stack),
             },
             None => ResultState::NotStacked,
         }

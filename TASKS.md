@@ -519,7 +519,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
     oldest results when full. Export to keep it."
   - ✔ Check: stack a stack: hollow. Export it: filled. Change the smoothing: the warning icon.
     Change it back and restack: hollow again, as the TIFF on disk is older.
-- [ ] **11.5 Export status in the inspector** (S)
+- [x] **11.5 Export status in the inspector** (S)
   - The selected stack's details get a "Saved" row: the exported file's name with a Show in Finder link,
     "Not exported" in the warning color while the result is only in the cache, or "Older than the result"
     once restacked since.

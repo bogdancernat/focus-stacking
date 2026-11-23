@@ -114,6 +114,11 @@ impl StackerApp {
             InspectorAction::Cancel => self.cancel_stacking(),
             InspectorAction::Export => self.start_export(egui_ctx),
             InspectorAction::ExcludeUnusedFrames => self.exclude_unused_frames(),
+            InspectorAction::ShowInFinder => {
+                if let Some(stack) = self.selected_stack() {
+                    self.show_export_in_finder(stack);
+                }
+            }
         }
     }
 

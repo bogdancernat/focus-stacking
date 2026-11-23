@@ -52,6 +52,16 @@ pub fn error_message(error: &(dyn Error + 'static)) -> String {
     messages.join(": ")
 }
 
+/// "20", or "18 of 20" when only `count` of a stack's `total` frames are meant, e.g.
+/// the ones left in for stacking.
+pub fn frames_text(count: usize, total: usize) -> String {
+    if count == total {
+        total.to_string()
+    } else {
+        format!("{count} of {total}")
+    }
+}
+
 /// Formats a shutter speed the way cameras show it: `1/250 s`, or `0.6 s` and `2.0 s`.
 pub fn format_exposure(exposure: Duration) -> String {
     let seconds = exposure.as_secs_f64();

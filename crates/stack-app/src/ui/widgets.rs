@@ -61,14 +61,26 @@ pub fn trash_menu_button(ui: &mut egui::Ui) -> bool {
 /// A dimmed label on the left with its value on the right, on a line of fixed height.
 /// A value too long for the line is cut short, with the full text on hover.
 pub fn labeled_value(ui: &mut egui::Ui, label: &str, value: impl Into<WidgetText>) {
+    labeled_row(ui, label, |ui| {
+        ui.add(Label::new(value).truncate());
+    });
+}
+
+/// A dimmed label on the left, and what `add_value` adds laid out right to left from
+/// the line's right end, on a line of fixed height. Returns what `add_value` returns.
+pub fn labeled_row<R>(
+    ui: &mut egui::Ui,
+    label: &str,
+    add_value: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
     let size = Vec2::new(ui.available_width(), VALUE_ROW_HEIGHT);
     let text_weak = theme::palette(ui.ctx()).text_weak;
     ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
         ui.label(RichText::new(label).color(text_weak));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(Label::new(value).truncate());
-        });
-    });
+        ui.with_layout(Layout::right_to_left(Align::Center), add_value)
+            .inner
+    })
+    .inner
 }
 
 /// The one prominent action of a panel: full width, filled with the accent color.

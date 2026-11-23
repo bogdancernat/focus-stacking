@@ -1,17 +1,14 @@
 //! The top of the inspector: a card naming the selected stack or image, then how it
-//! was shot and, for a stack, its result.
+//! was shot and, for a stack, its result (see `result_rows`).
 
 use eframe::egui;
-use egui::{RichText, WidgetText};
 use egui_phosphor::regular as icons;
-use stack_core::{Alignment, CaptureInfo, ImageSize, StackSettings};
+use stack_core::CaptureInfo;
 
-use crate::display_text::{format_aperture, format_capture_time, format_exposure};
-use crate::result_freshness::Freshness;
+use crate::display_text::{format_aperture, format_capture_time, format_exposure, frames_text};
 use crate::ui::headings;
 use crate::ui::info_card;
-use crate::ui::stack_settings;
-use crate::ui::theme::{self, Palette};
+use crate::ui::result_rows::{self, ResultRowsAction, ResultState};
 use crate::ui::two_line_text::TwoLineText;
 use crate::ui::widgets;
 
@@ -36,28 +33,14 @@ pub enum Details {
         frame_count: usize,
         /// How many of them have a result.
         stacked_count: usize,
+        /// How many of them have a result saved in a file that still holds it.
+        exported_count: usize,
     },
 }
 
-/// How far the selected stack has got towards a result.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ResultState {
-    /// Has no result, neither from this session nor in the cache.
-    NotStacked,
-    /// Being stacked right now. The Stack button shows how far it has got.
-    Stacking,
-    /// Stacked from `stacked_count` frames into an image of `size`, with `settings`.
-    Stacked {
-        size: ImageSize,
-        settings: StackSettings,
-        stacked_count: usize,
-        /// Whether stacking now would use the same settings and frames.
-        freshness: Freshness,
-    },
-}
-
-/// Shows the card, then one labeled value per line.
-pub fn show(ui: &mut egui::Ui, details: &Details) {
+/// Shows the card, then one labeled value per line. Returns what the user asked for,
+/// if anything.
+pub fn show(ui: &mut egui::Ui, details: &Details) -> Option<ResultRowsAction> {
     match details {
         Details::Stack {
             title,
@@ -71,25 +54,30 @@ pub fn show(ui: &mut egui::Ui, details: &Details) {
             widgets::labeled_value(ui, "Frames", frames_text(*included_count, *frame_count));
             capture_rows(ui, info);
             headings::section(ui, "Result");
-            result_rows(ui, result, *frame_count);
+            result_rows::show(ui, result, *frame_count)
         }
         Details::Single { name, info } => {
             card(ui, icons::IMAGE, name, info);
             headings::section(ui, "Details");
             capture_rows(ui, info);
+            None
         }
         Details::Stacks {
             stack_count,
             frame_count,
             stacked_count,
+            exported_count,
         } => {
             let title = format!("{stack_count} stacks selected");
-            let subtitle = format!("{frame_count} frames · {stacked_count} stacked");
+            let subtitle = format!(
+                "{frame_count} frames · {stacked_count} stacked · {exported_count} exported"
+            );
             let text = TwoLineText {
                 title: &title,
                 subtitle: &subtitle,
             };
             info_card::show(ui, icons::STACK, &text);
+            None
         }
     }
 }
@@ -126,54 +114,4 @@ fn capture_rows(ui: &mut egui::Ui, info: &CaptureInfo) {
     if let Some(iso) = info.iso {
         widgets::labeled_value(ui, "ISO", iso.to_string());
     }
-}
-
-/// "20", or "18 of 20" when some of a stack's `total` frames are left out.
-fn frames_text(count: usize, total: usize) -> String {
-    if count == total {
-        total.to_string()
-    } else {
-        format!("{count} of {total}")
-    }
-}
-
-/// The result's size, and the settings and frames it was made with, which may differ
-/// from the current ones. The stack has `frame_count` frames.
-fn result_rows(ui: &mut egui::Ui, result: &ResultState, frame_count: usize) {
-    let palette = theme::palette(ui.ctx());
-    match result {
-        ResultState::NotStacked => {
-            widgets::labeled_value(ui, "Status", weak(palette, "Not stacked yet"));
-        }
-        ResultState::Stacking => widgets::labeled_value(ui, "Status", weak(palette, "Stacking…")),
-        ResultState::Stacked {
-            size,
-            settings,
-            stacked_count,
-            freshness,
-        } => {
-            if let Some(change) = freshness.change() {
-                let status = RichText::new(format!("Out of date: {change}")).color(palette.warning);
-                widgets::labeled_value(ui, "Status", status);
-            }
-            let size = size.to_string();
-            let check = widgets::icon_and_text(icons::CHECK_CIRCLE, &size, palette.accent);
-            widgets::labeled_value(ui, "Size", check);
-            widgets::labeled_value(ui, "Stacked", frames_text(*stacked_count, frame_count));
-            let smoothing = stack_settings::smoothing_label(settings.smoothing);
-            widgets::labeled_value(ui, "Smoothing", smoothing);
-            widgets::labeled_value(ui, "Aligned", alignment_text(settings.alignment));
-        }
-    }
-}
-
-fn alignment_text(alignment: Alignment) -> &'static str {
-    match alignment {
-        Alignment::Auto => "Yes",
-        Alignment::Off => "No",
-    }
-}
-
-fn weak(palette: &Palette, text: &str) -> WidgetText {
-    RichText::new(text).color(palette.text_weak).into()
 }

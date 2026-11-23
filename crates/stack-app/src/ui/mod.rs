@@ -24,6 +24,7 @@ mod look_toggle;
 mod pinned_footer;
 mod progress_line;
 pub mod result_badge;
+pub mod result_rows;
 mod result_tiles;
 mod segmented;
 pub mod selection_details;

@@ -10,6 +10,7 @@ use crate::ui::action_row::{self, ActionRow, RowAction};
 use crate::ui::glass::Glass;
 use crate::ui::headings;
 use crate::ui::pinned_footer;
+use crate::ui::result_rows::ResultRowsAction;
 use crate::ui::selection_details::{self, Details};
 use crate::ui::side_grip::Side;
 use crate::ui::stack_controls::{self, RunningStack};
@@ -45,6 +46,8 @@ pub enum InspectorAction {
     Export,
     /// Leave out the selected stack's frames that its result barely used.
     ExcludeUnusedFrames,
+    /// Show the file the selected stack was exported to in the Finder.
+    ShowInFinder,
 }
 
 /// Shows the panel, editing `settings` in place, and returns what the user asked
@@ -56,7 +59,6 @@ pub fn show(
     inspector: &Inspector,
 ) -> Option<InspectorAction> {
     glass.side_panel(ui, Side::Right, "inspector", |ui| {
-        headings::title_row(ui, "Inspector", |_| ());
         // The footer goes first, so the scrolling sections fill the space left above it.
         let height = match inspector.footer {
             Footer::Running(_) => stack_controls::HEIGHT,
@@ -89,18 +91,21 @@ fn sections(
     settings: &mut StackSettings,
     inspector: &Inspector,
 ) -> Option<InspectorAction> {
-    match &inspector.details {
-        Some(details) => selection_details::show(ui, details),
+    let details_action = match &inspector.details {
+        Some(details) => selection_details::show(ui, details).map(|action| match action {
+            ResultRowsAction::ShowInFinder => InspectorAction::ShowInFinder,
+        }),
         None => {
             ui.weak("Select a stack or an image to see its details.");
+            None
         }
-    }
+    };
     let exclude_unused = exclude_unused_button(ui, inspector.unused_frames);
     // The settings of a running stack are fixed.
     let editable = !matches!(inspector.footer, Footer::Running(_));
     ui.add_enabled_ui(editable, |ui| stack_settings::show(ui, settings));
     output_settings(ui);
-    exclude_unused
+    details_action.or(exclude_unused)
 }
 
 /// A button that leaves out the `count` frames the result barely used, if there are any.

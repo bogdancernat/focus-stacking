@@ -1,9 +1,11 @@
-//! What each stack's result badge in the library says.
+//! What each stack's result badge in the library says, and whether its result is
+//! saved in a file.
 
 use super::StackerApp;
 use crate::exported_files::ExportState;
 use crate::result_freshness::Freshness;
 use crate::ui::result_badge::ResultBadge;
+use crate::ui::result_rows::SavedState;
 
 impl StackerApp {
     /// The result badge of every stack in the shown folder, by index: `None` for a
@@ -26,18 +28,27 @@ impl StackerApp {
         if freshness != Freshness::UpToDate {
             return Some(ResultBadge::OutOfDate);
         }
+        let badge = match self.saved_state(stack) {
+            SavedState::Exported(_) => ResultBadge::Exported,
+            SavedState::NotExported | SavedState::Older(_) => ResultBadge::Cached,
+        };
+        Some(badge)
+    }
+
+    /// Whether the result of the stack at `stack` is saved in a file, as the record of
+    /// exports says and the file is still there.
+    pub(super) fn saved_state(&self, stack: usize) -> SavedState {
         let exported = self
             .stack_key(stack)
             .and_then(|key| self.exported_files.get(key));
-        // Looked for on every repaint of the library: one quick file lookup per
-        // exported stack, which keeps a file deleted in the Finder from counting.
-        let is_on_disk =
-            exported.is_some_and(|file| file.state == ExportState::Current && file.path.is_file());
-        let badge = if is_on_disk {
-            ResultBadge::Exported
-        } else {
-            ResultBadge::Cached
+        // Looked for on every repaint: one quick file lookup per exported stack, which
+        // keeps a file deleted in the Finder from counting.
+        let Some(file) = exported.filter(|file| file.path.is_file()) else {
+            return SavedState::NotExported;
         };
-        Some(badge)
+        match file.state {
+            ExportState::Current => SavedState::Exported(file.path.clone()),
+            ExportState::Stale => SavedState::Older(file.path.clone()),
+        }
     }
 }
