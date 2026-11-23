@@ -1,14 +1,36 @@
-//! The inspector footer: a running stack's progress, or the selection's actions with
-//! the next likely step leading.
+//! The inspector's actions: what its footer shows, a running stack's progress or the
+//! selection's actions with the next likely step leading, and what its buttons do.
+
+use eframe::egui;
 
 use super::StackerApp;
 use crate::result_freshness::{Freshness, StackInputs};
 use crate::stack_queue::StackQueue;
 use crate::ui::action_row::ActionRow;
-use crate::ui::inspector::Footer;
+use crate::ui::inspector::{Footer, InspectorAction};
 use crate::ui::stack_controls::RunningStack;
 
 impl StackerApp {
+    /// Does what the user asked for in the inspector.
+    pub(super) fn handle_inspector_action(
+        &mut self,
+        action: InspectorAction,
+        egui_ctx: &egui::Context,
+    ) {
+        match action {
+            InspectorAction::Stack => self.start_stacking(egui_ctx),
+            InspectorAction::Cancel => self.cancel_stacking(),
+            InspectorAction::Export => self.start_export(egui_ctx),
+            InspectorAction::ExcludeUnusedFrames => self.exclude_unused_frames(),
+            InspectorAction::ChooseOutputFolder => self.choose_output_folder(),
+            InspectorAction::ShowInFinder => {
+                if let Some(stack) = self.selected_stack() {
+                    self.show_export_in_finder(stack);
+                }
+            }
+        }
+    }
+
     /// What the inspector's footer shows: the running stack, or the selection's actions.
     pub(super) fn inspector_footer(&self) -> Footer {
         if let Some(run) = &self.stack_run {

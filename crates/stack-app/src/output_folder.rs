@@ -1,5 +1,5 @@
-//! Asking where to save exported TIFFs, starting in the opened folder's `Stacked`
-//! folder, for one TIFF or several.
+//! Asking where to save exported TIFFs, for one TIFF or several, starting in the
+//! opened folder's `Stacked` folder or in a folder the user chose.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,10 +7,19 @@ use std::path::{Path, PathBuf};
 /// Name of the folder, inside the opened one, that the TIFFs are saved in by default.
 const DEFAULT_OUTPUT_FOLDER: &str = "Stacked";
 
-/// Asks for a file to save one TIFF in, starting in `<folder>/Stacked` with
-/// `file_name` filled in. Returns `None` if the user cancels.
-pub fn pick_file(folder: &Path, file_name: &str) -> Option<PathBuf> {
-    let default = DefaultFolder::prepare(folder);
+/// Where a save dialog starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DialogStart<'a> {
+    /// In the `Stacked` folder inside this folder, made for the dialog if needed.
+    StackedIn(&'a Path),
+    /// In this folder, e.g. one the user chose for every export.
+    Folder(&'a Path),
+}
+
+/// Asks for a file to save one TIFF in, starting at `start` with `file_name` filled
+/// in. Returns `None` if the user cancels.
+pub fn pick_file(start: DialogStart<'_>, file_name: &str) -> Option<PathBuf> {
+    let default = DefaultFolder::prepare(start);
     // The native dialog is modal, so blocking this frame until it closes is fine.
     let picked = rfd::FileDialog::new()
         .set_title("Export 16-bit TIFF")
@@ -22,10 +31,10 @@ pub fn pick_file(folder: &Path, file_name: &str) -> Option<PathBuf> {
     picked
 }
 
-/// Asks for a folder to save several TIFFs in, starting in `<folder>/Stacked`.
-/// Returns `None` if the user cancels.
-pub fn pick_folder(folder: &Path) -> Option<PathBuf> {
-    let default = DefaultFolder::prepare(folder);
+/// Asks for a folder to save several TIFFs in, starting at `start`. Returns `None` if
+/// the user cancels.
+pub fn pick_folder(start: DialogStart<'_>) -> Option<PathBuf> {
+    let default = DefaultFolder::prepare(start);
     // The native dialog is modal, so blocking this frame until it closes is fine.
     let picked = rfd::FileDialog::new()
         .set_title("Save the Stacked TIFFs In")
@@ -35,11 +44,12 @@ pub fn pick_folder(folder: &Path) -> Option<PathBuf> {
     picked
 }
 
-/// The `Stacked` folder a save dialog starts in, made for the dialog if needed.
+/// The folder a save dialog starts in, made for the dialog if it is a `Stacked`
+/// folder that isn't there yet.
 struct DefaultFolder {
     path: PathBuf,
-    /// Where the dialog starts: `path`, or the opened folder if `path` can't be made,
-    /// e.g. on a read-only card.
+    /// Where the dialog starts: `path`, or the opened folder if a `Stacked` folder
+    /// can't be made, e.g. on a read-only card.
     start: PathBuf,
     /// Whether `path` was made for the dialog, so it goes again if left unused.
     origin: Origin,
@@ -53,8 +63,18 @@ enum Origin {
 }
 
 impl DefaultFolder {
-    /// Makes `<folder>/Stacked` unless it is there already.
-    fn prepare(folder: &Path) -> Self {
+    /// Makes the `Stacked` folder `start` names unless it is there already.
+    fn prepare(start: DialogStart<'_>) -> Self {
+        let folder = match start {
+            DialogStart::StackedIn(folder) => folder,
+            DialogStart::Folder(folder) => {
+                return Self {
+                    path: folder.to_owned(),
+                    start: folder.to_owned(),
+                    origin: Origin::Existing,
+                };
+            }
+        };
         let path = folder.join(DEFAULT_OUTPUT_FOLDER);
         let origin = if !path.exists() && fs::create_dir(&path).is_ok() {
             Origin::MadeForDialog

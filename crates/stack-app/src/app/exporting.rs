@@ -108,7 +108,8 @@ impl StackerApp {
         let folder = self.folder.as_ref()?;
         let frames = folder.scanned()?.groups.stacks.get(stack)?;
         let file_name = export_file_name(frames, self.stack_name(stack));
-        let path = output_folder::pick_file(&folder.path, &file_name)?;
+        let start = self.output.dialog_start(&folder.path);
+        let path = output_folder::pick_file(start, &file_name)?;
         let item = self.export_item(stack, ExportTarget::File(path))?;
         Some(vec![item])
     }
@@ -118,7 +119,7 @@ impl StackerApp {
     fn items_in_picked_folder(&self, stacks: &[usize]) -> Option<Vec<ExportItem>> {
         let folder = self.folder.as_ref()?;
         let scanned = folder.scanned()?;
-        let output = output_folder::pick_folder(&folder.path)?;
+        let output = output_folder::pick_folder(self.output.dialog_start(&folder.path))?;
         let items = stacks.iter().filter_map(|&stack| {
             let frames = scanned.groups.stacks.get(stack)?;
             let to = ExportTo {

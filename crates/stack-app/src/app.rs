@@ -11,6 +11,7 @@ mod folder_library;
 mod frames;
 mod messages;
 mod naming;
+mod output;
 mod persistence;
 mod result_badges;
 mod stack_offer;
@@ -27,6 +28,7 @@ use crate::exported_files::ExportedFiles;
 use crate::library_folders::LibraryFolders;
 use crate::notice::Notice;
 use crate::opened_folder::OpenedFolder;
+use crate::output_settings::OutputSettings;
 use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
@@ -34,7 +36,7 @@ use crate::stack_run::StackRun;
 use crate::stacking_gpu;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
-use crate::ui::inspector::{Inspector, InspectorAction};
+use crate::ui::inspector::Inspector;
 use crate::ui::viewport::Viewport;
 use crate::view_mode::{ViewChoice, ViewMode};
 use crate::viewer_look::ViewerLook;
@@ -56,6 +58,8 @@ pub struct StackerApp {
     folder: Option<OpenedFolder>,
     /// The settings in the inspector, used for the next stack.
     settings: StackSettings,
+    /// Where Export saves TIFFs, as the inspector's Output section sets it.
+    output: OutputSettings,
     /// The stack being stacked, if any.
     stack_run: Option<StackRun>,
     /// The selected stacks still to stack, while several are stacked one after another.
@@ -93,6 +97,7 @@ impl StackerApp {
             library_folders: LibraryFolders::default(),
             folder: None,
             settings: StackSettings::default(),
+            output: OutputSettings::default(),
             stack_run: None,
             queue: None,
             results: StackResults::default(),
@@ -108,20 +113,6 @@ impl StackerApp {
         app
     }
 
-    fn handle_inspector_action(&mut self, action: InspectorAction, egui_ctx: &egui::Context) {
-        match action {
-            InspectorAction::Stack => self.start_stacking(egui_ctx),
-            InspectorAction::Cancel => self.cancel_stacking(),
-            InspectorAction::Export => self.start_export(egui_ctx),
-            InspectorAction::ExcludeUnusedFrames => self.exclude_unused_frames(),
-            InspectorAction::ShowInFinder => {
-                if let Some(stack) = self.selected_stack() {
-                    self.show_export_in_finder(stack);
-                }
-            }
-        }
-    }
-
     /// Shows the panels as glass and the viewer between them, and handles what the user
     /// did in them. Returns the image the viewer placed on the canvas.
     fn show_panels(&mut self, ui: &mut egui::Ui, glass: &mut Glass) -> Option<PlacedImage> {
@@ -132,7 +123,8 @@ impl StackerApp {
             details: self.selection_details(),
             unused_frames: self.unused_included_frames().len(),
         };
-        let inspector_action = ui::inspector::show(ui, glass, &mut self.settings, &inspector);
+        let inspector_action =
+            ui::inspector::show(ui, glass, &mut self.settings, &mut self.output, &inspector);
         let strip = self.filmstrip();
         let filmstrip_action = ui::filmstrip::show(ui, glass, strip.as_ref());
         // A copy, because the result view borrows the whole app.

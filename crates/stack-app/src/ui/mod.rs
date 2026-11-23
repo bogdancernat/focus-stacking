@@ -21,6 +21,7 @@ mod library_groups;
 mod library_header;
 mod library_row;
 mod look_toggle;
+mod output_section;
 mod pinned_footer;
 mod progress_line;
 pub mod result_badge;

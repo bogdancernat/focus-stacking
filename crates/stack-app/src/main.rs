@@ -19,6 +19,7 @@ mod look_previews;
 mod notice;
 mod opened_folder;
 mod output_folder;
+mod output_settings;
 mod preview_source;
 mod result_display;
 mod result_freshness;

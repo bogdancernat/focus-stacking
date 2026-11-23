@@ -6,9 +6,10 @@ use egui::{Button, RichText, ScrollArea, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::StackSettings;
 
+use crate::output_settings::OutputSettings;
 use crate::ui::action_row::{self, ActionRow, RowAction};
 use crate::ui::glass::Glass;
-use crate::ui::headings;
+use crate::ui::output_section::{self, OutputAction};
 use crate::ui::pinned_footer;
 use crate::ui::result_rows::ResultRowsAction;
 use crate::ui::selection_details::{self, Details};
@@ -48,6 +49,8 @@ pub enum InspectorAction {
     ExcludeUnusedFrames,
     /// Show the file the selected stack was exported to in the Finder.
     ShowInFinder,
+    /// Pick the folder that Save To's Custom saves in.
+    ChooseOutputFolder,
 }
 
 /// Shows the panel, editing `settings` in place, and returns what the user asked
@@ -56,6 +59,7 @@ pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     settings: &mut StackSettings,
+    output: &mut OutputSettings,
     inspector: &Inspector,
 ) -> Option<InspectorAction> {
     glass.side_panel(ui, Side::Right, "inspector", |ui| {
@@ -69,7 +73,7 @@ pub fn show(
         });
         let scroll = ScrollArea::vertical()
             .auto_shrink(false)
-            .show(ui, |ui| sections(ui, settings, inspector));
+            .show(ui, |ui| sections(ui, settings, output, inspector));
         footer.or(scroll.inner)
     })
 }
@@ -89,6 +93,7 @@ fn footer(ui: &mut egui::Ui, footer: &Footer) -> Option<InspectorAction> {
 fn sections(
     ui: &mut egui::Ui,
     settings: &mut StackSettings,
+    output: &mut OutputSettings,
     inspector: &Inspector,
 ) -> Option<InspectorAction> {
     let details_action = match &inspector.details {
@@ -104,8 +109,10 @@ fn sections(
     // The settings of a running stack are fixed.
     let editable = !matches!(inspector.footer, Footer::Running(_));
     ui.add_enabled_ui(editable, |ui| stack_settings::show(ui, settings));
-    output_settings(ui);
-    details_action.or(exclude_unused)
+    let output_action = output_section::show(ui, output).map(|action| match action {
+        OutputAction::ChooseFolder => InspectorAction::ChooseOutputFolder,
+    });
+    details_action.or(exclude_unused).or(output_action)
 }
 
 /// A button that leaves out the `count` frames the result barely used, if there are any.
@@ -122,13 +129,6 @@ fn exclude_unused_button(ui: &mut egui::Ui, count: usize) -> Option<InspectorAct
         .on_hover_text(hint)
         .clicked()
         .then_some(InspectorAction::ExcludeUnusedFrames)
-}
-
-fn output_settings(ui: &mut egui::Ui) {
-    headings::section(ui, "Output");
-    widgets::labeled_value(ui, "Format", "16-bit TIFF");
-    widgets::labeled_value(ui, "Color", "sRGB");
-    widgets::labeled_value(ui, "Compression", "Lossless");
 }
 
 /// A full-width gray button with an icon, for the inspector's lesser actions.

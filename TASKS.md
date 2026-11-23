@@ -526,7 +526,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
   - With several stacks selected, the summary counts exports too: "3 stacks · 60 frames · 3 stacked · 1 exported".
   - The "Inspector" title row goes, so the details start at the top.
   - ✔ Check: the row follows each step of 11.4's check. Cmd+A shows the exported count.
-- [ ] **11.6 Destination in the Output section** (S)
+- [x] **11.6 Destination in the Output section** (S)
   - Output gets "Save to" as a segmented control: Stacked folder (default) · Custom · Ask.
     Custom shows its path and a Choose… button. The choice is kept between runs.
   - Format, color and compression shrink to one line: "16-bit TIFF · sRGB · Lossless".
