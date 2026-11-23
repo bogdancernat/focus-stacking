@@ -1,4 +1,6 @@
-# Short commands for starting the app. See README.md, "Run".
+# Short commands for running and installing the app. See README.md.
 [alias]
 dev = "run -p stack-app"
 release = "run --release -p stack-app"
+# Builds the release app bundle and installs it into /Applications (crates/xtask).
+install-app = "run --quiet -p xtask -- install-app"

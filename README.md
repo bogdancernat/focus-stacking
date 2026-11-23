@@ -26,10 +26,11 @@ cargo release                                # fastest, for large stacks
 One command builds the app and installs it into Applications. Run it again after each change:
 
 ```sh
-scripts/install-app.sh
+cargo install-app
 ```
 
-It installs `cargo-packager` the first time if it is missing. The manual steps it runs:
+It works from any folder in the repository, and installs `cargo-packager` the first time
+if it is missing. It's an alias for the `install-app` task in `crates/xtask`, which runs these steps:
 
 1. Install [`cargo-packager`](https://github.com/crabnebula-dev/cargo-packager), once:
 
@@ -69,6 +70,19 @@ The icon is drawn from Phosphor's `STACK` glyph by `crates/stack-app/assets/icon
 To change it, edit that script and follow the steps in its header comment. They regenerate
 `AppIcon.icns` (used by the app bundle) and `app-icon.png` (the Dock icon while the app runs).
 
+## Install the command-line tool
+
+`stack-cli` runs engine steps without the GUI. One command builds it in release mode and
+installs it into `~/.cargo/bin`. Run it again after each change:
+
+```sh
+scripts/install-cli.sh
+```
+
+It runs `cargo install --path crates/stack-cli --locked`. Afterwards `stack-cli --help`
+works from any folder, as long as `~/.cargo/bin` is on your `PATH` (rustup adds it).
+To remove it, run `cargo uninstall stack-cli`.
+
 ## Develop
 
 ```sh
@@ -81,6 +95,7 @@ cargo test
 |---|---|
 | `crates/stack-core` | The engine: decoding, grouping, alignment, GPU stacking, export. No GUI code. |
 | `crates/stack-app` | The desktop GUI (eframe / egui on wgpu + Metal). |
+| `crates/xtask` | Project tasks behind cargo aliases, such as `cargo install-app`. |
 | `test-images/` | Your own ORF test files. Git-ignored. |
 | `PLAN.md` | MVP plan, milestones and design decisions. |
 | `CLAUDE.md` | Coding and testing rules for this project. |
