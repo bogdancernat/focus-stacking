@@ -2,7 +2,7 @@
 //!
 //! The canvas fills the whole window, and a zoomed image can be panned under the panels.
 //! egui cannot blur what is already drawn, but the only thing under a panel is the image
-//! on the canvas, whose fine grid, if any, would blur away to the canvas's own tone. So
+//! on the canvas, whose fine grid would blur away to the canvas's own tone. So
 //! each panel paints the plain canvas and the image's blurred copy, lined up with the
 //! image, under a translucent tint: the same look as blurring the screen behind it.
 //!

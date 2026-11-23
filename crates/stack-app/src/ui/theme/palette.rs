@@ -11,8 +11,8 @@ use super::light::LIGHT;
 pub struct Palette {
     /// Behind the image in the viewer: the surface the image stands out from.
     pub canvas: Color32,
-    /// Lines ruled on the canvas, making it graph paper. `None` leaves it plain.
-    pub canvas_grid: Option<GridLines>,
+    /// Lines ruled on the canvas, making it graph paper.
+    pub canvas_grid: GridLines,
     /// Faint backgrounds, a step between the canvas and the panels.
     pub toolbar: Color32,
     /// Menus and windows, and what the glass panels look like over the bare canvas.

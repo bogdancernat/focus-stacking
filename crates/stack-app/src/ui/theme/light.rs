@@ -17,10 +17,10 @@ pub const LIGHT: Palette = {
     Palette {
         // A step below the white glass, so the panels stand off the sheet.
         canvas: Color32::from_gray(238),
-        canvas_grid: Some(GridLines {
+        canvas_grid: GridLines {
             fine: Color32::from_gray(226),
             major: Color32::from_gray(208),
-        }),
+        },
         toolbar: Color32::from_gray(232),
         panel: Color32::from_gray(248),
         separator: Color32::from_gray(218),

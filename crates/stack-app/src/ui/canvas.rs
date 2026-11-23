@@ -1,4 +1,4 @@
-//! The canvas behind the image: a plain fill, ruled as graph paper in the light theme.
+//! The canvas behind the image: a fill ruled as graph paper.
 //!
 //! The grid starts at the window's top-left corner and stays put while the image pans
 //! and zooms over it, like a print laid on a cutting mat.
@@ -30,9 +30,7 @@ impl Weight {
 /// The canvas filling `window`, in `palette`'s colors.
 pub fn shapes(window: Rect, palette: &Palette, pixels_per_point: f32) -> Vec<Shape> {
     let mut shapes = vec![Shape::rect_filled(window, 0, palette.canvas)];
-    if let Some(lines) = palette.canvas_grid {
-        grid(&mut shapes, window, lines, pixels_per_point);
-    }
+    grid(&mut shapes, window, palette.canvas_grid, pixels_per_point);
     shapes
 }
 

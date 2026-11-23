@@ -1,8 +1,9 @@
-//! The dark theme: neutral grays with one indigo accent, standard for photo editors.
+//! The dark theme: neutral grays with one indigo accent, standard for photo editors,
+//! over a dark sheet of graph paper.
 
 use eframe::egui::{Color32, Shadow};
 
-use super::palette::Palette;
+use super::palette::{GridLines, Palette};
 
 /// Indigo of [`DARK`]'s accent, also used for its selection washes.
 const INDIGO: [u8; 3] = [116, 104, 240];
@@ -17,7 +18,12 @@ pub const DARK: Palette = {
     Palette {
         // The darkest surface, so the image stands out.
         canvas: Color32::from_gray(22),
-        canvas_grid: None,
+        // Lighter than the canvas by about the lightness steps of the light theme's
+        // lines, a little less, so the grid stays behind the image.
+        canvas_grid: GridLines {
+            fine: Color32::from_gray(28),
+            major: Color32::from_gray(38),
+        },
         toolbar: Color32::from_gray(30),
         panel: Color32::from_gray(36),
         separator: Color32::from_gray(18),
