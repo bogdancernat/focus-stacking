@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use image::{ImageBuffer, Rgba, imageops};
+use image::{DynamicImage, ImageBuffer, Rgba, imageops};
 use rayon::iter::{IndexedParallelIterator, ParallelIterator};
 use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
@@ -37,6 +37,17 @@ impl PreviewImage {
             });
         }
         Ok(Self { size, pixels })
+    }
+
+    /// Takes over an image decoded from a file, such as a JPEG or a PNG, converted to
+    /// RGBA if it isn't already.
+    pub(crate) fn from_decoded(decoded: DynamicImage) -> Self {
+        let rgba = decoded.into_rgba8();
+        let size = ImageSize::new(rgba.width(), rgba.height());
+        Self {
+            size,
+            pixels: rgba.into_raw(),
+        }
     }
 
     /// Converts a linear image to 8-bit sRGB for display, rendered with `look` and then

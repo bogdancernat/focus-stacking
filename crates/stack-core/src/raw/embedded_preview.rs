@@ -7,7 +7,7 @@ use std::path::Path;
 use image::ImageFormat;
 
 use super::orf_metadata::{self, OrfMetadataError};
-use crate::raster::{ImageSize, Orientation, PreviewImage};
+use crate::raster::{Orientation, PreviewImage};
 use crate::tiff_tags::{IfdEntry, TiffError, TiffReader};
 
 /// `PreviewImageStart` in the maker note's `CameraSettings` IFD: where the JPEG
@@ -102,9 +102,5 @@ fn read_first_u32<R: Read + Seek>(
 fn decode_jpeg(jpeg: &[u8]) -> Result<PreviewImage, PreviewError> {
     let decoded = image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg)
         .map_err(PreviewError::Decode)?;
-    let rgba = decoded.into_rgba8();
-    let size = ImageSize::new(rgba.width(), rgba.height());
-    let preview = PreviewImage::from_pixels(size, rgba.into_raw())
-        .expect("an RgbaImage always holds width × height × 4 bytes");
-    Ok(preview)
+    Ok(PreviewImage::from_decoded(decoded))
 }

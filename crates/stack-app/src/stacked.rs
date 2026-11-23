@@ -25,8 +25,8 @@ pub struct Stacked {
 }
 
 impl Stacked {
-    /// Saves `output`, the result of `request`, to `cache` and frees its memory, or
-    /// keeps it in memory if it can't be cached.
+    /// Saves `output`, the result of `request`, to `cache` with its thumbnail and frees
+    /// its memory, or keeps it in memory if it can't be cached.
     pub fn keep(
         output: StackOutput,
         previews: ResultPreviews,
@@ -46,7 +46,10 @@ impl Stacked {
                 .map(|()| key)
         });
         let (stored, cache_error) = match cached {
-            Ok(key) => (StoredResult::Cached(key), None),
+            Ok(key) => {
+                previews.store_thumbnail(cache, key);
+                (StoredResult::Cached(key), None)
+            }
             Err(error) => {
                 let error = anyhow::Error::new(error)
                     .context("cannot save the result to the cache, so it stays in memory");

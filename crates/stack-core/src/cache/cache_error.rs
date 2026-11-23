@@ -33,6 +33,12 @@ pub enum CacheError {
     /// The result couldn't be deleted, e.g. because of the folder's permissions.
     #[error("cannot delete the cached result")]
     Remove(#[source] io::Error),
+    /// A result's thumbnail couldn't be written, e.g. because the disk is full.
+    #[error("cannot write the cached thumbnail")]
+    WriteThumbnail(#[source] image::ImageError),
+    /// A result's thumbnail isn't a PNG that can be read, e.g. after a crash.
+    #[error("the cached thumbnail is damaged")]
+    DamagedThumbnail(#[source] image::ImageError),
     /// The file isn't a cached result in a layout this version knows.
     #[error("the cached result is in an unknown format")]
     UnknownFormat,

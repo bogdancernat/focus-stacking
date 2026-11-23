@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{DepthMap, FrameShares, LinearImage, ResultCache};
+use stack_core::{CacheKey, DepthMap, FrameShares, LinearImage, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::camera_look;
@@ -50,6 +50,15 @@ impl ResultPreviews {
                 depth_preview.upright(orientation),
             )),
             shares: FrameShares::of(depth),
+        }
+    }
+
+    /// Stores the image's thumbnail beside its result in `cache`, under `key`, for the
+    /// library. A failure is only logged: the library then shows the first frame.
+    pub fn store_thumbnail(&self, cache: &ResultCache, key: CacheKey) {
+        if let Err(error) = cache.store_thumbnail(key, &self.image.thumbnail) {
+            let error = anyhow::Error::new(error);
+            tracing::warn!("Cannot cache the thumbnail of result {key}: {error:#}");
         }
     }
 }
@@ -101,6 +110,11 @@ impl ResultLoad {
             let previews = stored.read(&cache, |image, depth| {
                 ResultPreviews::of(image, depth, max_edge, &display)
             })?;
+            // Results stacked before thumbnails were kept get one here, and a damaged
+            // one is mended.
+            if let StoredResult::Cached(key) = stored {
+                previews.store_thumbnail(&cache, key);
+            }
             let number = stack + 1;
             tracing::debug!(
                 "Loaded the result of Stack {number} in {:.0?}",

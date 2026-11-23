@@ -534,7 +534,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
   - Ask was removed once 11.7 was dropped: without it, Ask did what Stacked folder does.
 - ~~**11.7 Export without a dialog** (S)~~ Dropped: Export always asks, starting in the place Save to names.
 - ~~**11.8 Save after stacking** (S)~~ Dropped with 11.7: saving is always an explicit Export.
-- [ ] **11.9 Result thumbnails in the cache** (M)
+- [x] **11.9 Result thumbnails in the cache** (M)
   - When a result is stored, a 256-px thumbnail is stored beside it as a small PNG, in the camera look like the
     filmstrip's Result tile. It is made on the stack's worker thread.
   - `ResultCache` gets `store_thumbnail` and `thumbnail`. Eviction and Remove Result delete the thumbnail with its result.

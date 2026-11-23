@@ -6,6 +6,7 @@ mod cached_result;
 mod eviction;
 mod result_cache;
 mod result_header;
+mod result_thumbnail;
 
 pub use cache_error::CacheError;
 pub use cache_key::CacheKey;

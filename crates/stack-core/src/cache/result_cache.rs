@@ -12,6 +12,7 @@ use super::cache_key::CacheKey;
 use super::cached_result::{self, CachedResult};
 use super::eviction;
 use super::result_header::ResultHeader;
+use super::result_thumbnail;
 use crate::byte_size::ByteSize;
 use crate::stack::{StackOutput, StackSettings};
 
@@ -25,7 +26,8 @@ pub(super) const PARTIAL_EXTENSION: &str = "partial";
 /// A folder of finished stacks, one file per [`CacheKey`], kept under a size limit.
 ///
 /// A 20 MP result takes about 160 MB. Past the limit, the least recently stored or
-/// read results are deleted first.
+/// read results are deleted first. Each result can have a small thumbnail beside it,
+/// which goes with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultCache {
     folder: PathBuf,
@@ -133,13 +135,17 @@ impl ResultCache {
         Ok(result)
     }
 
-    /// Deletes the result stored under `key`. Does nothing if there is none.
+    /// Deletes the result stored under `key`, and its thumbnail. Does nothing if there
+    /// is none.
     ///
     /// # Errors
     ///
-    /// Returns an error if the file exists but can't be deleted.
+    /// Returns an error if a file exists but can't be deleted.
     pub fn remove(&self, key: CacheKey) -> Result<(), CacheError> {
-        match fs::remove_file(self.path_of(key)) {
+        let path = self.path_of(key);
+        // The thumbnail goes first, so a failure never leaves it without its result.
+        result_thumbnail::remove_beside(&path).map_err(CacheError::Remove)?;
+        match fs::remove_file(&path) {
             Ok(()) => {
                 tracing::info!("Removed the cached result {key}");
                 Ok(())
@@ -149,7 +155,7 @@ impl ResultCache {
         }
     }
 
-    fn path_of(&self, key: CacheKey) -> PathBuf {
+    pub(super) fn path_of(&self, key: CacheKey) -> PathBuf {
         self.folder.join(format!("{key}.{EXTENSION}"))
     }
 }
