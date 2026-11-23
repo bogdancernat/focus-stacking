@@ -473,7 +473,7 @@ focused nearest and mostly blurry, and the folder list and the stacks share one 
 M11 gives results one home, and makes the library show where each stack stands:
 
 - **One default place:** `<folder>/Stacked/`, for one stack or many.
-- **<kbd>Cmd</kbd>+<kbd>E</kbd> saves at once** when the inspector names a destination. No dialog.
+- **The inspector names where exports go**, and Export's dialog starts there.
 - **The app remembers each export**, so the library and the inspector can tell stacked from saved,
   and Show in Finder works.
 - **The library shows results**, not first frames, and can filter and grid them for a whole card dump.
@@ -483,13 +483,12 @@ Library badge         ↻  out of date: settings or frames changed (warning colo
 (highest first)       ✓  exported, and the file matches the result (filled)
                       ✓  stacked, only in the app's cache (hollow)
 
-Inspector › Output    Save to  [Stacked folder | Custom | Ask]
-                               ~/Photos/2026-11-20/Stacked
-                      [ ] Save after stacking
-                      16-bit TIFF · sRGB · Lossless
+Inspector › Output    Save to  [Stacked folder | Custom]
+                      Folder   ~/Photos/Stacks   [Choose…]
+                      Format   16-bit TIFF · sRGB · Lossless
 ```
 
-11.1–11.8 make saving one step. 11.9–11.15 rework the library on top of what they record.
+11.1–11.6 make saving clear. 11.9–11.15 rework the library on top of what they record.
 
 - [x] **11.1 One default place for exports** (S)
   - Exporting one stack opens the save dialog in `<folder>/Stacked/`, as exporting several does.
@@ -532,18 +531,9 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
   - Format, color and compression shrink to one line: "16-bit TIFF · sRGB · Lossless".
   - Export still opens its dialog, now starting in the chosen place.
   - ✔ Check: pick Custom, choose a folder, restart: it is still chosen, and Export…'s dialog opens there.
-- [ ] **11.7 Export without a dialog** (S)
-  - With Stacked folder or Custom chosen, Export and Export Selected save at once, and their labels lose the "…".
-  - Re-exporting a stack replaces its own earlier file there (as 11.2 recorded it). Any other file of that name is
-    kept, and the new one gets a number, as today.
-  - A custom folder that is missing (an ejected drive) gives an error naming it, not a dialog.
-  - ✔ Check: Cmd+E on a stacked stack writes `Stacked/<name>.tif` with no dialog. Restack, Cmd+E again: the same
-    file is updated, with no "(2)". Choosing Ask brings the dialog back.
-- [ ] **11.8 Save after stacking** (S)
-  - A "Save after stacking" switch in Output, off by default and kept between runs. When on, each stack that
-    finishes, alone or in a batch, is exported to the destination as 11.7 does. A cancelled stack saves nothing.
-  - Disabled while Save to is Ask, with a tooltip saying why.
-  - ✔ Check: switch it on, then Cmd+A and Stack Selected (2). Both TIFFs land in `Stacked/`, and both badges are filled.
+  - Ask was removed once 11.7 was dropped: without it, Ask did what Stacked folder does.
+- ~~**11.7 Export without a dialog** (S)~~ Dropped: Export always asks, starting in the place Save to names.
+- ~~**11.8 Save after stacking** (S)~~ Dropped with 11.7: saving is always an explicit Export.
 - [ ] **11.9 Result thumbnails in the cache** (M)
   - When a result is stored, a 256-px thumbnail is stored beside it as a small PNG, in the camera look like the
     filmstrip's Result tile. It is made on the stack's worker thread.

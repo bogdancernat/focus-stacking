@@ -1,4 +1,5 @@
-//! The inspector's Output section: where exported TIFFs are saved, and what they are.
+//! The inspector's Output section: where Export's dialog starts, and what exported
+//! TIFFs are.
 
 use eframe::egui;
 use egui::{Button, Label, RichText, Sense, Vec2};
@@ -11,18 +12,17 @@ use crate::ui::theme;
 use crate::ui::widgets;
 
 /// The Save To choices, in order, each with its label and tooltip.
-const SAVE_TO_CHOICES: [(SaveTo, &str, &str); 3] = [
+const SAVE_TO_CHOICES: [(SaveTo, &str, &str); 2] = [
     (
         SaveTo::StackedFolder,
         "Stacked folder",
-        "Save in a Stacked folder next to each stack's RAW files.",
+        "Export's dialog starts in a Stacked folder next to the stack's RAW files.",
     ),
     (
         SaveTo::Custom,
         "Custom",
-        "Save every stack's TIFF in one folder you choose.",
+        "Export's dialog starts in one folder you choose, for every stack.",
     ),
-    (SaveTo::Ask, "Ask", "Ask where to save each time."),
 ];
 
 /// What exported files are, on one line.

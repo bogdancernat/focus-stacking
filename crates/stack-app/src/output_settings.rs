@@ -1,4 +1,4 @@
-//! Where exported TIFFs are saved, as the inspector's Output section sets it,
+//! Where Export's dialog starts, as the inspector's Output section sets it,
 //! remembered between runs.
 
 use std::path::{Path, PathBuf};
@@ -11,10 +11,7 @@ const STACKED_FOLDER_TEXT: &str = "stacked";
 /// Stored text of [`SaveTo::Custom`].
 const CUSTOM_TEXT: &str = "custom";
 
-/// Stored text of [`SaveTo::Ask`].
-const ASK_TEXT: &str = "ask";
-
-/// Where Export saves TIFFs.
+/// Where Export's dialog starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SaveTo {
     /// The `Stacked` folder inside the folder of the stack's frames.
@@ -22,8 +19,6 @@ pub enum SaveTo {
     StackedFolder,
     /// The folder the user chose, for every stack.
     Custom,
-    /// A dialog asks each time.
-    Ask,
 }
 
 /// The Output section's settings.
@@ -44,7 +39,6 @@ impl OutputSettings {
         let mut lines = text.lines();
         let save_to = match lines.next() {
             Some(CUSTOM_TEXT) => SaveTo::Custom,
-            Some(ASK_TEXT) => SaveTo::Ask,
             _ => SaveTo::StackedFolder,
         };
         let custom_folder = lines
@@ -62,12 +56,11 @@ impl OutputSettings {
     }
 
     /// The settings as text, for the app's storage. A folder whose path isn't valid
-    /// UTF-8 comes back altered, and Export then reports it as missing.
+    /// UTF-8 comes back altered, and the dialog then starts where macOS picks.
     pub fn to_text(&self) -> String {
         let save_to = match self.save_to {
             SaveTo::StackedFolder => STACKED_FOLDER_TEXT,
             SaveTo::Custom => CUSTOM_TEXT,
-            SaveTo::Ask => ASK_TEXT,
         };
         let folder = self
             .custom_folder
