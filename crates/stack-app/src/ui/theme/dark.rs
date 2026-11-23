@@ -5,8 +5,8 @@ use eframe::egui::{Color32, Shadow};
 
 use super::palette::{GridLines, Palette};
 
-/// Crust gold of [`DARK`]'s accent, also used for its selection washes. The app icon's
-/// crust is drawn in about the same gold (`assets/icon/render_icon.swift`).
+/// Crust gold of [`DARK`]'s accent, also used for its selection washes. It sits within
+/// the golds of the focaccia in the app icon (`assets/icon/render_icon.swift`).
 const CRUST_GOLD: [u8; 3] = [226, 164, 66];
 
 // Grays have equal red, green and blue, so they add no color cast that would

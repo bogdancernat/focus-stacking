@@ -618,9 +618,11 @@ About               Focaccia v0.1 · baked in Rust
     the library shows the same folders, and stacked stacks keep their results. The log says both folders moved.
     Then trash `/Applications/Focus Stacker.app`.
 - [x] **12.2 Bread icon** (S)
-  - `render_icon.swift` draws the front slice of Phosphor's `BREAD` glyph instead of `STACK`: three slices one
-    behind the other, the back two blurred and the front one sharp, with a gold crust and cream crumb on a warm
-    dark body. A parchment body was tried first, and the crumb washed out against it.
+  - `render_icon.swift` draws a round focaccia seen from above, cut into the six blades of a camera aperture
+    around a dark lens with an amber glint. Dimples, loose rosemary and salt on the blades, a rim browned to
+    the gold accent, on a warm dark body. Drawn with CoreGraphics alone, so it no longer needs Phosphor's font.
+  - Tried before it: three toast slices from Phosphor's `BREAD` glyph, then a dimpled slab and a macro shot of
+    a rosemary sprig. The aperture won: bread and camera in one shape, and the clearest one at 32 px.
   - Regenerate `AppIcon.icns` and `app-icon.png` with the steps in the script's header.
   - ✔ Check: `cargo install-app`. Finder, the Dock and the About box show the bread.
     At 16 px (Finder's list view) it still reads as a loaf.

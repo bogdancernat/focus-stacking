@@ -66,7 +66,8 @@ RUST_LOG=debug "/Applications/Focaccia.app/Contents/MacOS/stack-app"
 
 ### App icon
 
-The icon is drawn from Phosphor's `BREAD` glyph by `crates/stack-app/assets/icon/render_icon.swift`.
+The icon, a round focaccia cut into the blades of a camera aperture, is drawn by
+`crates/stack-app/assets/icon/render_icon.swift`.
 To change it, edit that script and follow the steps in its header comment. They regenerate
 `AppIcon.icns` (used by the app bundle) and `app-icon.png` (the Dock icon while the app runs).
 
