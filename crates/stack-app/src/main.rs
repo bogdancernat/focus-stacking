@@ -12,6 +12,7 @@ mod export_name;
 mod exported_files;
 mod finder;
 mod folder_summaries;
+mod former_name;
 mod found_result;
 mod frame_contributions;
 mod frame_preview;
@@ -55,6 +56,7 @@ use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetupCreateNew};
 fn main() -> eframe::Result {
     init_logging();
     tracing::info!("{} v{} starting", stack_core::APP_NAME, stack_core::VERSION);
+    former_name::move_saved_folders();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

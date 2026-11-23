@@ -1,4 +1,4 @@
-# Focus Stacker
+# Focaccia
 
 A GPU-accelerated focus stacking app in Rust for macOS on Apple Silicon. The first target camera is the Olympus E-M1 Mark III (`.ORF`).
 Full plan, milestones and decisions: `PLAN.md`. Read the relevant section before starting a milestone.

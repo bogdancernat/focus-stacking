@@ -1,4 +1,4 @@
-# Focus Stacking App — MVP Plan
+# Focaccia — MVP Plan
 
 A GPU-accelerated desktop app, written in Rust, for focus stacking RAW files.
 First target: **macOS on Apple Silicon (M1 Max and newer)** and the **Olympus / OM System E-M1 Mark III** (`.ORF`).

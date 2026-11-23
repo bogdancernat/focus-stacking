@@ -603,7 +603,7 @@ About               Focaccia v0.1 · baked in Rust
 
 12.1 ships the rename and the move of saved settings together, so no launch starts from scratch.
 
-- [ ] **12.1 Rename to Focaccia** (S)
+- [x] **12.1 Rename to Focaccia** (S)
   - `APP_NAME`, the packager's `product-name` and `identifier`, xtask's `APP_BUNDLE`, the titles of `README.md`,
     `CLAUDE.md` and `PLAN.md`, and doc comments that name the app.
   - On start, before eframe opens its storage, the old folders move to the new names once, when the new one

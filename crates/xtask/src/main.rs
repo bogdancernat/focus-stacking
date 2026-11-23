@@ -6,7 +6,7 @@ mod install_app;
 
 use clap::{Parser, Subcommand};
 
-/// Runs project tasks for Focus Stacker.
+/// Runs project tasks for Focaccia.
 #[derive(Debug, Parser)]
 #[command(name = "xtask", about)]
 struct Cli {

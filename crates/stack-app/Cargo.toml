@@ -21,11 +21,11 @@ trash.workspace = true
 workspace = true
 
 # `cargo packager --release` (run from the workspace root) builds the app and wraps it
-# in `target/release/Focus Stacker.app`. Unsigned: fine on this Mac, while other Macs
+# in `target/release/Focaccia.app`. Unsigned: fine on this Mac, while other Macs
 # need a Developer ID signature and notarization (post-MVP, see PLAN.md).
 [package.metadata.packager]
-product-name = "Focus Stacker"
-identifier = "com.rewindbytes.focus-stacker"
+product-name = "Focaccia"
+identifier = "com.rewindbytes.focaccia"
 category = "Photography"
 before-packaging-command = "cargo build --release -p stack-app"
 formats = ["app"]

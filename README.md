@@ -1,4 +1,4 @@
-# Focus Stacker
+# Focaccia
 
 A GPU-accelerated focus stacking app for macOS on Apple Silicon, written in Rust.
 It stacks RAW focus brackets from the Olympus / OM System E-M1 Mark III (`.ORF`).
@@ -41,13 +41,13 @@ if it is missing. It's an alias for the `install-app` task in `crates/xtask`, wh
 2. From the repository root, build the release app bundle:
 
    ```sh
-   cargo packager --release                     # builds target/release/Focus Stacker.app
+   cargo packager --release                     # builds target/release/Focaccia.app
    ```
 
 3. Copy it into Applications. This overwrites an older copy:
 
    ```sh
-   ditto "target/release/Focus Stacker.app" "/Applications/Focus Stacker.app"
+   ditto "target/release/Focaccia.app" "/Applications/Focaccia.app"
    ```
 
 4. Start it from Launchpad, Spotlight or Finder like any other app. To keep it in the Dock,
@@ -56,12 +56,12 @@ if it is missing. It's an alias for the `install-app` task in `crates/xtask`, wh
 Repeat steps 2 and 3 after each change. The app is unsigned, so it only runs on the Mac that built it.
 
 If Finder still shows an old icon after an update, macOS has cached it. Run
-`touch "/Applications/Focus Stacker.app"`, or log out and back in.
+`touch "/Applications/Focaccia.app"`, or log out and back in.
 
 Logs go to stderr, which macOS discards when the app starts from Finder. To see them, start the binary directly:
 
 ```sh
-RUST_LOG=debug "/Applications/Focus Stacker.app/Contents/MacOS/stack-app"
+RUST_LOG=debug "/Applications/Focaccia.app/Contents/MacOS/stack-app"
 ```
 
 ### App icon

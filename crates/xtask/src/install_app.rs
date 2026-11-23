@@ -1,4 +1,4 @@
-//! Builds "Focus Stacker.app" in release mode and installs it into /Applications.
+//! Builds "Focaccia.app" in release mode and installs it into /Applications.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, bail};
 
 /// Bundle name, from `product-name` in `crates/stack-app/Cargo.toml`.
-const APP_BUNDLE: &str = "Focus Stacker.app";
+const APP_BUNDLE: &str = "Focaccia.app";
 
 /// Where `cargo packager --release` writes the bundle, relative to the workspace root.
 const PACKAGER_OUTPUT_DIR: &str = "target/release";

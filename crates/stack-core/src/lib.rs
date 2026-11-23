@@ -44,7 +44,7 @@ pub use tiff_tags::{FieldType, TiffError};
 pub use tone_match::{ToneCurves, ToneTarget};
 
 /// Human-readable application name, shared by the GUI and the CLI.
-pub const APP_NAME: &str = "Focus Stacker";
+pub const APP_NAME: &str = "Focaccia";
 
 /// Version of the engine, taken from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

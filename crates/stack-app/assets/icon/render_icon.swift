@@ -1,4 +1,4 @@
-// Renders the Focus Stacker app icon from Phosphor's STACK glyph, the icon the app
+// Renders the Focaccia app icon from Phosphor's STACK glyph, the icon the app
 // uses for a focus stack. The lower layers are drawn out of focus and the top one
 // sharp, in the app's accent blue, like a stacked result.
 //

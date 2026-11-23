@@ -12,7 +12,7 @@ use crate::align::Alignment;
 use crate::raster::ImageSize;
 use crate::stack::{FocusSettings, Smoothing, StackSettings};
 
-/// Marks a file as a cached Focus Stacker result.
+/// Marks a file as a cached Focaccia result.
 const MAGIC: [u8; 8] = *b"FSRESULT";
 
 /// Version of the file layout. Bump it when the layout changes, or when results are
