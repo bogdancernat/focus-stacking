@@ -99,13 +99,8 @@ impl StackerApp {
     fn item_in_picked_file(&self, stack: usize) -> Option<Vec<ExportItem>> {
         let folder = self.folder.as_ref()?;
         let frames = folder.scanned()?.groups.stacks.get(stack)?;
-        let dialog = rfd::FileDialog::new()
-            .set_title("Export 16-bit TIFF")
-            .set_file_name(export_file_name(frames, self.stack_name(stack)))
-            .set_directory(&folder.path)
-            .add_filter("16-bit TIFF", &["tif", "tiff"]);
-        // The native dialog is modal, so blocking this frame until it closes is fine.
-        let path = dialog.save_file()?;
+        let file_name = export_file_name(frames, self.stack_name(stack));
+        let path = output_folder::pick_file(&folder.path, &file_name)?;
         let item = self.export_item(stack, ExportTarget::File(path))?;
         Some(vec![item])
     }
@@ -115,7 +110,7 @@ impl StackerApp {
     fn items_in_picked_folder(&self, stacks: &[usize]) -> Option<Vec<ExportItem>> {
         let folder = self.folder.as_ref()?;
         let scanned = folder.scanned()?;
-        let output = output_folder::pick(&folder.path)?;
+        let output = output_folder::pick_folder(&folder.path)?;
         let items = stacks.iter().filter_map(|&stack| {
             let frames = scanned.groups.stacks.get(stack)?;
             let to = ExportTo {

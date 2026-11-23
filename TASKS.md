@@ -491,7 +491,7 @@ Inspector › Output    Save to  [Stacked folder | Custom | Ask]
 
 11.1–11.8 make saving one step. 11.9–11.15 rework the library on top of what they record.
 
-- [ ] **11.1 One default place for exports** (S)
+- [x] **11.1 One default place for exports** (S)
   - Exporting one stack opens the save dialog in `<folder>/Stacked/`, as exporting several does.
     The folder is made for the dialog and removed again if left empty, through the same code (`output_folder.rs`).
   - ✔ Check: Export… on one stack opens the dialog in `Stacked/`. Cancel it: no empty `Stacked/` is left behind.
