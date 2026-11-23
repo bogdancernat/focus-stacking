@@ -7,7 +7,7 @@ use crate::result_freshness::Freshness;
 use crate::scanned_folder::ScannedFolder;
 use crate::selected_stacks::SelectedStacks;
 use crate::selection::Selection;
-use crate::ui::result_rows::{ResultState, SavedState};
+use crate::ui::result_rows::ResultState;
 use crate::ui::selection_details::Details;
 
 impl StackerApp {
@@ -60,7 +60,7 @@ impl StackerApp {
             .collect();
         let exported_count = stacked
             .iter()
-            .filter(|&&stack| matches!(self.saved_state(stack), SavedState::Exported(_)))
+            .filter(|&&stack| self.is_exported(stack))
             .count();
         Details::Stacks {
             stack_count: selected.len(),

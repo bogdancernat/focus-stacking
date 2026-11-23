@@ -11,6 +11,7 @@ mod export;
 mod export_name;
 mod exported_files;
 mod finder;
+mod folder_summaries;
 mod found_result;
 mod frame_contributions;
 mod frame_preview;

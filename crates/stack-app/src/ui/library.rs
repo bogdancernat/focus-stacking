@@ -7,6 +7,7 @@ use eframe::egui;
 use stack_core::Progress;
 
 use crate::exported_files::ExportedFiles;
+use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::opened_folder::{FolderContents, OpenedFolder};
 use crate::selected_stacks::StackClick;
@@ -29,6 +30,8 @@ const HINT_GAP: f32 = 16.0;
 pub struct Library<'a> {
     /// The folders in the library.
     pub folders: &'a LibraryFolders,
+    /// What each folder held when last shown.
+    pub summaries: &'a FolderSummaries,
     /// The library folder shown, if any.
     pub folder: Option<&'a OpenedFolder>,
     /// The finished stacks.
@@ -102,7 +105,7 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
 /// Returns what the user asked for in them, if anything.
 fn library_contents(ui: &mut egui::Ui, library: &Library<'_>) -> Option<LibraryAction> {
     let shown = library.folder.map(|folder| folder.path.as_path());
-    let folder_action = folder_list::show(ui, library.folders, shown);
+    let folder_action = folder_list::show(ui, library.folders, library.summaries, shown);
     let picked = match library.folder {
         Some(folder) => folder_contents(ui, folder, library),
         None => {

@@ -8,6 +8,7 @@ mod export_record;
 mod exporting;
 mod folder;
 mod folder_library;
+mod folder_summary;
 mod frames;
 mod library_thumbnails;
 mod messages;
@@ -26,6 +27,7 @@ use stack_core::{GpuContext, ResultCache, StackSettings};
 use crate::cache_folder;
 use crate::export::Export;
 use crate::exported_files::ExportedFiles;
+use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::notice::Notice;
 use crate::opened_folder::OpenedFolder;
@@ -55,6 +57,8 @@ pub struct StackerApp {
     notice: Option<Notice>,
     /// The folders in the library, remembered between runs.
     library_folders: LibraryFolders,
+    /// What each library folder held when last shown, remembered between runs.
+    folder_summaries: FolderSummaries,
     /// The library folder shown, once the user has picked one.
     folder: Option<OpenedFolder>,
     /// The settings in the inspector, used for the next stack.
@@ -96,6 +100,7 @@ impl StackerApp {
             last_error: None,
             notice: None,
             library_folders: LibraryFolders::default(),
+            folder_summaries: FolderSummaries::default(),
             folder: None,
             settings: StackSettings::default(),
             output: OutputSettings::default(),

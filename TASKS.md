@@ -548,7 +548,7 @@ Inspector › Output    Save to  [Stacked folder | Custom]
     background like the frames' thumbnails. Without one, it shows the first frame, as today.
   - ✔ Check: stacked stacks show their sharp result, unstacked ones their first frame.
     Remove Result: back to the first frame.
-- [ ] **11.11 Folder summaries** (S)
+- [x] **11.11 Folder summaries** (S)
   - A folder entry's subtitle reads "12 stacks · 8 stacked · 3 exported" instead of its parent path, which stays
     in the tooltip. Counted when the folder was last shown, and kept between runs.
   - A folder never shown keeps its path. A missing one keeps "Not found…".

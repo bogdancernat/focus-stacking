@@ -7,6 +7,7 @@ use egui::ScrollArea;
 use egui_phosphor::regular as icons;
 
 use crate::display_text::{display_name, display_path};
+use crate::folder_summaries::{FolderSummaries, FolderSummary};
 use crate::library_folders::{LibraryFolder, LibraryFolders, Presence};
 use crate::ui::headings;
 use crate::ui::library::LibraryAction;
@@ -19,11 +20,13 @@ use crate::ui::widgets;
 /// most of the panel.
 const VISIBLE_FOLDERS: f32 = 5.0;
 
-/// Shows the folders, lighting the one at `shown`. Returns what the user asked for
-/// on one, by click or context menu.
+/// Shows the folders, each with what it held when last shown in `summaries`, lighting
+/// the one at `shown`. Returns what the user asked for on one, by click or context
+/// menu.
 pub fn show(
     ui: &mut egui::Ui,
     folders: &LibraryFolders,
+    summaries: &FolderSummaries,
     shown: Option<&Path>,
 ) -> Option<LibraryAction> {
     headings::group(ui, "Library", folders.len());
@@ -36,7 +39,8 @@ pub fn show(
             ui.spacing_mut().item_spacing.y = ROW_GAP;
             let mut action = None;
             for folder in folders.iter() {
-                if let Some(picked) = folder_entry(ui, folder, shown) {
+                let summary = summaries.get(&folder.path);
+                if let Some(picked) = folder_entry(ui, folder, summary, shown) {
                     action = Some(picked);
                 }
             }
@@ -45,11 +49,12 @@ pub fn show(
         .inner
 }
 
-/// One folder: its name over where it is, or that it can't be found. Hovering it
-/// shows its full path.
+/// One folder: its name over its `summary`, or where it is if it was never shown, or
+/// that it can't be found. Hovering it shows its full path.
 fn folder_entry(
     ui: &mut egui::Ui,
     folder: &LibraryFolder,
+    summary: Option<FolderSummary>,
     shown: Option<&Path>,
 ) -> Option<LibraryAction> {
     let is_shown = shown == Some(folder.path.as_path());
@@ -64,9 +69,10 @@ fn folder_entry(
         ),
     };
     let name = display_name(&folder.path);
-    let subtitle = match folder.presence {
-        Presence::Found => folder.path.parent().map(display_path).unwrap_or_default(),
-        Presence::Missing => "Not found. Is its card or drive connected?".to_owned(),
+    let subtitle = match (folder.presence, summary) {
+        (Presence::Found, Some(summary)) => summary.to_string(),
+        (Presence::Found, None) => folder.path.parent().map(display_path).unwrap_or_default(),
+        (Presence::Missing, _) => "Not found. Is its card or drive connected?".to_owned(),
     };
     let text = TwoLineText {
         title: &name,

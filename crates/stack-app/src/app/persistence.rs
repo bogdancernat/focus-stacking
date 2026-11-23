@@ -8,6 +8,7 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::exported_files::ExportedFiles;
+use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::output_settings::OutputSettings;
 use crate::stack_names::StackNames;
@@ -18,6 +19,9 @@ const LAST_FOLDER_KEY: &str = "last_folder";
 
 /// Storage key of the library's folders.
 const LIBRARY_FOLDERS_KEY: &str = "library_folders";
+
+/// Storage key of what each library folder held when last shown.
+const FOLDER_SUMMARIES_KEY: &str = "folder_summaries";
 
 /// Storage key of the names the user gave stacks.
 const STACK_NAMES_KEY: &str = "stack_names";
@@ -55,6 +59,9 @@ impl StackerApp {
         if let Some(text) = storage.get_string(LIBRARY_FOLDERS_KEY) {
             self.library_folders = LibraryFolders::from_text(&text);
         }
+        if let Some(text) = storage.get_string(FOLDER_SUMMARIES_KEY) {
+            self.folder_summaries = FolderSummaries::from_text(&text);
+        }
         // Empty when no folder was shown.
         let last_folder = storage
             .get_string(LAST_FOLDER_KEY)
@@ -81,6 +88,7 @@ impl StackerApp {
         storage.set_string(EXPORTED_FILES_KEY, self.exported_files.to_text());
         storage.set_string(OUTPUT_SETTINGS_KEY, self.output.to_text());
         storage.set_string(LIBRARY_FOLDERS_KEY, self.library_folders.to_text());
+        storage.set_string(FOLDER_SUMMARIES_KEY, self.folder_summaries.to_text());
         storage.set_string(VIEWER_LOOK_KEY, self.look.to_text().to_owned());
         // A path that isn't valid UTF-8 comes back altered and is then not reopened.
         let shown = self

@@ -92,6 +92,7 @@ impl StackerApp {
     /// files stay where they are.
     pub(super) fn remove_library_folder(&mut self, path: &Path) {
         self.library_folders.remove(path);
+        self.folder_summaries.remove(path);
         if self
             .folder
             .as_ref()

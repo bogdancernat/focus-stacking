@@ -35,6 +35,11 @@ impl StackerApp {
         Some(badge)
     }
 
+    /// Whether a file on disk holds the current result of the stack at `stack`.
+    pub(super) fn is_exported(&self, stack: usize) -> bool {
+        matches!(self.saved_state(stack), SavedState::Exported(_))
+    }
+
     /// Whether the result of the stack at `stack` is saved in a file, as the record of
     /// exports says and the file is still there.
     pub(super) fn saved_state(&self, stack: usize) -> SavedState {

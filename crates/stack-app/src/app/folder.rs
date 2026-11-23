@@ -31,12 +31,14 @@ impl StackerApp {
         }
         // A finished scan shows the first stack, which may have a result in the cache.
         self.start_view_if_stack_changed(shown_before);
+        self.record_folder_summary();
     }
 
     /// What the library panel shows.
     pub(super) fn library(&self) -> Library<'_> {
         Library {
             folders: &self.library_folders,
+            summaries: &self.folder_summaries,
             folder: self.folder.as_ref(),
             results: &self.results,
             badges: self.result_badges(),
