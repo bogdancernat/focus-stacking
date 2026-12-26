@@ -1,0 +1,85 @@
+//! The entries selected in one of the library's lists, its stacks or its single images:
+//! one by default, more with Cmd- and Shift-clicks.
+
+use std::collections::BTreeSet;
+
+use crate::selection::index_after_removal;
+
+/// How a click on a library entry changes which entries of its list are selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryClick {
+    /// A plain click: select only this entry.
+    Only,
+    /// <kbd>Cmd</kbd>-click: add this entry to the selection, or take it out.
+    Toggle,
+    /// <kbd>Shift</kbd>-click: select every entry from the shown one to this one.
+    Range,
+}
+
+/// The selected entries of one list, by index. When there are several, actions act on
+/// all of them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SelectedEntries(BTreeSet<usize>);
+
+impl SelectedEntries {
+    /// Just the entry at `index`.
+    pub fn only(index: usize) -> Self {
+        Self(BTreeSet::from([index]))
+    }
+
+    /// Every entry from `from` to `to`, both included, in either order.
+    pub fn range(from: usize, to: usize) -> Self {
+        Self((from.min(to)..=from.max(to)).collect())
+    }
+
+    /// Whether the entry at `index` is selected.
+    pub fn contains(&self, index: usize) -> bool {
+        self.0.contains(&index)
+    }
+
+    /// How many entries are selected.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether more than one entry is selected, so actions act on them all.
+    pub fn is_several(&self) -> bool {
+        self.0.len() > 1
+    }
+
+    /// The selected entries, in library order.
+    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0.iter().copied()
+    }
+
+    /// Adds the entry at `index`.
+    pub fn insert(&mut self, index: usize) {
+        self.0.insert(index);
+    }
+
+    /// Takes out the entry at `index`.
+    pub fn remove(&mut self, index: usize) {
+        self.0.remove(&index);
+    }
+
+    /// The selected entry nearest to `index`, looking down the list first.
+    pub fn nearest(&self, index: usize) -> Option<usize> {
+        let below = self.0.range(index..).next();
+        below.or_else(|| self.0.range(..index).next_back()).copied()
+    }
+
+    /// This selection once the entry at `removed` is gone: entries after it move up by one.
+    pub fn after_removal(&self, removed: usize) -> Self {
+        let kept = self
+            .iter()
+            .filter_map(|index| index_after_removal(index, removed));
+        Self(kept.collect())
+    }
+}
+
+impl FromIterator<usize> for SelectedEntries {
+    /// The entries at the given indices.
+    fn from_iter<I: IntoIterator<Item = usize>>(entries: I) -> Self {
+        Self(entries.into_iter().collect())
+    }
+}

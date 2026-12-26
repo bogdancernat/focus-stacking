@@ -1,25 +1,26 @@
-//! Selecting stacks, frames and single images in the opened folder.
+//! Selecting stacks and frames in the opened folder.
 
 use eframe::egui;
 use stack_core::FocusStack;
 
 use super::{FolderContents, OpenedFolder};
-use crate::selected_stacks::{SelectedStacks, StackClick};
+use crate::selected_entries::{EntryClick, SelectedEntries};
 use crate::selection::Selection;
 
 impl OpenedFolder {
     /// Changes the selected stacks as a click on the stack at `index` asks.
-    pub fn click_stack(&mut self, index: usize, click: StackClick, egui_ctx: &egui::Context) {
+    pub fn click_stack(&mut self, index: usize, click: EntryClick, egui_ctx: &egui::Context) {
         match click {
-            StackClick::Only => self.select_stack(index, egui_ctx),
-            StackClick::Toggle => self.toggle_stack(index, egui_ctx),
-            StackClick::Range => self.select_stack_range(index, egui_ctx),
+            EntryClick::Only => self.select_stack(index, egui_ctx),
+            EntryClick::Toggle => self.toggle_stack(index, egui_ctx),
+            EntryClick::Range => self.select_stack_range(index, egui_ctx),
         }
     }
 
     /// Selects only the stack at `index`, showing its first frame.
     pub fn select_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
-        self.selected_stacks = SelectedStacks::only(index);
+        self.selected_singles = SelectedEntries::default();
+        self.selected_stacks = SelectedEntries::only(index);
         self.show_stack(index, egui_ctx);
     }
 
@@ -44,12 +45,6 @@ impl OpenedFolder {
             return;
         };
         self.select(Selection::StackFrame { stack, frame }, egui_ctx);
-    }
-
-    /// Selects the single image at `index` and shows it.
-    pub fn select_single(&mut self, index: usize, egui_ctx: &egui::Context) {
-        self.selected_stacks = SelectedStacks::default();
-        self.select(Selection::Single(index), egui_ctx);
     }
 
     /// The shown stack and the index of its frame in the viewer, if a stack is shown.
@@ -91,7 +86,7 @@ impl OpenedFolder {
             self.select_stack(index, egui_ctx);
             return;
         };
-        self.selected_stacks = SelectedStacks::range(shown, index);
+        self.selected_stacks = SelectedEntries::range(shown, index);
     }
 
     /// Shows the stack at `index` in the viewer and filmstrip, from its first frame,

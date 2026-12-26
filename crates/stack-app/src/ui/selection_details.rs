@@ -26,6 +26,12 @@ pub enum Details {
     },
     /// A single image.
     Single { name: String, info: CaptureInfo },
+    /// Several single images selected in the library.
+    Singles {
+        count: usize,
+        /// When the first of them was taken.
+        since: Option<String>,
+    },
     /// Several stacks selected in the library, which the inspector's actions act on.
     Stacks {
         stack_count: usize,
@@ -60,6 +66,18 @@ pub fn show(ui: &mut egui::Ui, details: &Details) -> Option<ResultRowsAction> {
             card(ui, icons::IMAGE, name, info);
             headings::section(ui, "Details");
             capture_rows(ui, info);
+            None
+        }
+        Details::Singles { count, since } => {
+            let title = format!("{count} images selected");
+            let subtitle = since
+                .as_ref()
+                .map_or_else(String::new, |since| format!("From {since}"));
+            let text = TwoLineText {
+                title: &title,
+                subtitle: &subtitle,
+            };
+            info_card::show(ui, icons::IMAGES, &text);
             None
         }
         Details::Stacks {

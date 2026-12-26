@@ -186,7 +186,7 @@ pub fn context_menu(
             }
             ui.separator();
         }
-        if widgets::trash_menu_button(ui) {
+        if widgets::trash_menu_button(ui, widgets::MOVE_TO_TRASH) {
             picked = Some(LibraryAction::DeleteStack(index));
         }
     });

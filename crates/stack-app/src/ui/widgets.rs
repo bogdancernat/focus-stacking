@@ -46,11 +46,14 @@ pub fn icon_and_text_sized(glyph: &str, text: &str, color: Color32, text_size: f
     job
 }
 
-/// The "Move to Trash…" entry of a context menu, in red since it removes files.
+/// What a [`trash_menu_button`] for one library entry says.
+pub const MOVE_TO_TRASH: &str = "Move to Trash…";
+
+/// The entry of a context menu that moves files to the Trash, reading `label`, in red since it removes files.
 /// Closes the menu when clicked. Returns whether it was clicked.
-pub fn trash_menu_button(ui: &mut egui::Ui) -> bool {
+pub fn trash_menu_button(ui: &mut egui::Ui, label: &str) -> bool {
     let error = theme::palette(ui.ctx()).error;
-    let label = icon_and_text(icons::TRASH, "Move to Trash…", error);
+    let label = icon_and_text(icons::TRASH, label, error);
     let clicked = ui.button(label).clicked();
     if clicked {
         ui.close();

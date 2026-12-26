@@ -34,6 +34,7 @@ pub enum Thumbnail {
 ///
 /// Dropping it skips the loads that have not started yet.
 pub struct Thumbnails {
+    max_edge: u32,
     thumbnails: HashMap<PathBuf, Thumbnail>,
     sender: Sender<LoadedThumbnail>,
     receiver: Receiver<LoadedThumbnail>,
@@ -41,9 +42,11 @@ pub struct Thumbnails {
 }
 
 impl Thumbnails {
-    pub fn new() -> Self {
+    /// Thumbnails at most `max_edge` pixels on their longest edge.
+    pub fn new(max_edge: u32) -> Self {
         let (sender, receiver) = mpsc::channel();
         Self {
+            max_edge,
             thumbnails: HashMap::new(),
             sender,
             receiver,
@@ -76,6 +79,11 @@ impl Thumbnails {
         }
     }
 
+    /// Lets go of every thumbnail but those of the files `is_needed` picks.
+    pub fn keep_only(&mut self, is_needed: impl Fn(&Path) -> bool) {
+        self.thumbnails.retain(|path, _| is_needed(path));
+    }
+
     /// Uploads the thumbnails that finished loading. Call once per frame.
     pub fn poll(&mut self, egui_ctx: &egui::Context) {
         for loaded in self.receiver.try_iter() {
@@ -100,12 +108,13 @@ impl Thumbnails {
     fn spawn_load(&self, path: PathBuf, egui_ctx: egui::Context) {
         let sender = self.sender.clone();
         let cancel = self.cancel.clone();
+        let max_edge = self.max_edge;
         rayon::spawn(move || {
             if cancel.is_cancelled() {
                 return;
             }
             let result = stack_core::read_embedded_preview(&path)
-                .map(|preview| preview.into_thumbnail(THUMBNAIL_EDGE));
+                .map(|preview| preview.into_thumbnail(max_edge));
             // A send error means the folder was closed meanwhile, so nobody needs it.
             let _ = sender.send(LoadedThumbnail { path, result });
             egui_ctx.request_repaint();

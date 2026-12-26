@@ -10,7 +10,7 @@ use crate::exported_files::ExportedFiles;
 use crate::folder_summaries::FolderSummaries;
 use crate::library_folders::LibraryFolders;
 use crate::opened_folder::{FolderContents, OpenedFolder};
-use crate::selected_stacks::StackClick;
+use crate::selected_entries::{EntryClick, SelectedEntries};
 use crate::stack_filter::StackFilter;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
@@ -55,6 +55,7 @@ impl Library<'_> {
         LibraryMarks {
             shown: folder.selection,
             selected_stacks: &folder.selected_stacks,
+            selected_singles: &folder.selected_singles,
             results: self.results,
             badges: &self.badges,
             stacking: self.stacking,
@@ -77,21 +78,24 @@ pub enum LibraryAction {
     RemoveFolder(PathBuf),
     /// Change the selected stacks as a click on the stack at this index asks. The
     /// shown stack's frames fill the filmstrip and its first frame the viewer.
-    SelectStack(usize, StackClick),
-    /// Show the single image at this index in the viewer.
-    SelectSingle(usize),
+    SelectStack(usize, EntryClick),
+    /// Change the selected single images as a click on the one at this index asks. The
+    /// viewer shows one, or scatters several.
+    SelectSingle(usize, EntryClick),
     /// Delete the result of the stack at this index, from memory and the cache.
     RemoveResult(usize),
     /// Show the file the stack at this index was last exported to in the Finder.
     ShowInFinder(usize),
     /// Move the files of the stack at this index to the Trash, once the user confirms.
     DeleteStack(usize),
-    /// Move the single image at this index to the Trash, once the user confirms.
-    DeleteSingle(usize),
+    /// Move the single images at these indices to the Trash, once the user confirms.
+    DeleteSingles(SelectedEntries),
     /// Name the stack at this index; a blank name takes its name away.
     RenameStack(usize, String),
     /// Select only the stack at this index and show it in the viewer, leaving the grid.
     OpenStack(usize),
+    /// Select every entry of the kind that is shown: stacks, or single images.
+    SelectAll,
     /// Select every stack the library shows through its filter.
     SelectAllStacks,
     /// Show only the stacks this filter keeps.
@@ -119,7 +123,7 @@ pub fn show(ui: &mut egui::Ui, glass: &mut Glass, library: &Library<'_>) -> Opti
     if add_pressed {
         Some(LibraryAction::AddFolder)
     } else if select_all_pressed {
-        Some(LibraryAction::SelectAllStacks)
+        Some(LibraryAction::SelectAll)
     } else {
         panel_action
     }

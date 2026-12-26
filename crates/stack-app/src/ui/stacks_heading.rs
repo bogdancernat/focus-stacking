@@ -4,7 +4,7 @@
 use eframe::egui;
 use egui::{Key, KeyboardShortcut, Modifiers};
 
-use crate::selected_stacks::SelectedStacks;
+use crate::selected_entries::SelectedEntries;
 use crate::ui::headings;
 use crate::ui::library::LibraryAction;
 
@@ -19,7 +19,7 @@ pub fn show(
     ui: &mut egui::Ui,
     count: usize,
     shown: &[usize],
-    selected: &SelectedStacks,
+    selected: &SelectedEntries,
 ) -> Option<LibraryAction> {
     let all_selected = shown.iter().all(|&stack| selected.contains(stack));
     if shown.len() < 2 || all_selected {

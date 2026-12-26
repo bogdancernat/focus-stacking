@@ -2,6 +2,7 @@
 //!
 //! In Frame mode, shows the selected file: its embedded JPEG, then its decoded RAW.
 //! In Result mode, shows the selected stack's result. Scroll zooms, dragging pans.
+//! Several selected single images are scattered like prints on a table.
 //! In the grid layout, shows the shown folder's stacks side by side instead.
 //!
 //! The viewer only places the image. [`Glass`] paints it on the canvas behind the
@@ -17,6 +18,7 @@ use crate::retouch_view::{Peek, RetouchView};
 use crate::tile_size::TileSize;
 use crate::ui::brush_canvas::{BrushState, CanvasGesture};
 use crate::ui::glass::{Glass, PlacedImage};
+use crate::ui::image_pile;
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
 use crate::ui::retouch_bar::{self, RetouchAction};
@@ -89,11 +91,15 @@ pub fn show(
                 };
             }
             let folder = library.folder;
-            let raw_decode = folder.and_then(|folder| folder.preview.raw_decode());
-            let toggle = look_toggle::support(shown, result, folder).map(|support| LookToggle {
-                look: choice.look,
-                support,
-            });
+            let pile = folder.filter(|folder| folder.selected_singles.is_several());
+            // A pile shows no single file that the toolbar could tell about.
+            let shown_file = folder.filter(|_| pile.is_none());
+            let raw_decode = shown_file.and_then(|folder| folder.preview.raw_decode());
+            let toggle =
+                look_toggle::support(shown, result, shown_file).map(|support| LookToggle {
+                    look: choice.look,
+                    support,
+                });
             let picks = viewer_toolbar::show(
                 ui,
                 glass,
@@ -122,6 +128,10 @@ pub fn show(
                 gesture: None,
             };
             let image = match (shown, result, folder) {
+                (_, _, Some(folder)) if pile.is_some() => {
+                    image_pile::show(ui, folder);
+                    None
+                }
                 (ViewMode::Result, Some(result), _)
                 | (ViewMode::Depth, Some(result @ ResultView::Loading), _) => {
                     viewer_image::stack_result(ui, result, &mut canvas)

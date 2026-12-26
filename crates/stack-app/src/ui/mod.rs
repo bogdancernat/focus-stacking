@@ -19,6 +19,7 @@ mod frame_thumbnail;
 pub mod glass;
 mod grid_keys;
 mod headings;
+mod image_pile;
 mod info_card;
 pub mod inspector;
 pub mod library;

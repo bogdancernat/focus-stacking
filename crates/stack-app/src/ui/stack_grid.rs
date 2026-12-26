@@ -7,7 +7,7 @@ use egui_phosphor::regular as icons;
 
 use crate::opened_folder::FolderContents;
 use crate::scanned_folder::ScannedFolder;
-use crate::selected_stacks::StackClick;
+use crate::selected_entries::EntryClick;
 use crate::selection::Selection;
 use crate::tile_size::TileSize;
 use crate::ui::entry_thumbnails::EntryThumbnails;
@@ -125,14 +125,14 @@ fn key_action(
     let (Some(stack), Some(position)) = (shown_stack, position) else {
         let first = *shown.first()?;
         return (key != GridKey::Open)
-            .then_some(LibraryAction::SelectStack(first, StackClick::Only));
+            .then_some(LibraryAction::SelectStack(first, EntryClick::Only));
     };
     if key == GridKey::Open {
         return Some(LibraryAction::OpenStack(stack));
     }
     let to = key.step(position, shown.len(), columns);
     let moved_to = *shown.get(to)?;
-    (to != position).then_some(LibraryAction::SelectStack(moved_to, StackClick::Only))
+    (to != position).then_some(LibraryAction::SelectStack(moved_to, EntryClick::Only))
 }
 
 /// The tile of the stack at `index`. Returns the action the user picked on it, by
@@ -157,7 +157,7 @@ fn tile(ui: &mut egui::Ui, tiles: &Tiles<'_>, index: usize) -> Option<LibraryAct
     let clicked = if response.double_clicked() {
         Some(LibraryAction::OpenStack(index))
     } else if response.clicked() {
-        let click = library_groups::stack_click(ui.input(|input| input.modifiers));
+        let click = library_groups::entry_click(ui.input(|input| input.modifiers));
         Some(LibraryAction::SelectStack(index, click))
     } else {
         None

@@ -4,6 +4,7 @@ use eframe::egui;
 use stack_core::Frame;
 
 use crate::display_text::{display_name, format_aperture, format_clock_time, format_exposure};
+use crate::selected_entries::SelectedEntries;
 use crate::thumbnails::Thumbnails;
 use crate::ui::library::LibraryAction;
 use crate::ui::library_row::{self, Leading, RowSelection};
@@ -40,13 +41,24 @@ fn subtitle(frame: &Frame) -> String {
     parts.join(" · ")
 }
 
-/// The right-click menu of the single image at `index`. Returns the action picked
-/// from it, if any.
-pub fn context_menu(response: &egui::Response, index: usize) -> Option<LibraryAction> {
+/// The right-click menu of the single image at `index`. On one of several `selected`
+/// images it acts on them all, as in Finder. Returns the action picked from it, if any.
+pub fn context_menu(
+    response: &egui::Response,
+    index: usize,
+    selected: &SelectedEntries,
+) -> Option<LibraryAction> {
     let mut picked = None;
     widgets::context_menu(response, |ui| {
-        if widgets::trash_menu_button(ui) {
-            picked = Some(LibraryAction::DeleteSingle(index));
+        let (targets, label) = if selected.is_several() && selected.contains(index) {
+            let label = format!("Move {} Images to Trash…", selected.len());
+            (selected.clone(), label)
+        } else {
+            let label = widgets::MOVE_TO_TRASH.to_owned();
+            (SelectedEntries::only(index), label)
+        };
+        if widgets::trash_menu_button(ui, &label) {
+            picked = Some(LibraryAction::DeleteSingles(targets));
         }
     });
     picked

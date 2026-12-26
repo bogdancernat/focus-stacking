@@ -8,7 +8,7 @@ use super::{FolderContents, OpenedFolder};
 use crate::folder_watch;
 use crate::frame_preview::FramePreview;
 use crate::scanned_folder::ScannedFolder;
-use crate::selected_stacks::SelectedStacks;
+use crate::selected_entries::SelectedEntries;
 use crate::selection::Selection;
 use crate::stack_moves::StackMoves;
 
@@ -72,6 +72,7 @@ impl OpenedFolder {
 
         let outdated = earlier.files.outdated_in(&scanned.files);
         self.thumbnails.forget(&outdated);
+        self.pile_images.forget(&outdated);
         self.thumbnails
             .request(scanned.library_entry_paths(), egui_ctx);
         let shown_file = self.preview.shown().map(|(path, _)| path);
@@ -99,8 +100,17 @@ impl OpenedFolder {
                     Selection::Single(_) => None,
                 })
         };
-        let mut selected: SelectedStacks =
+        let mut selected: SelectedEntries =
             self.selected_stacks.iter().filter_map(stack_now).collect();
+        let mut selected_singles: SelectedEntries = self
+            .selected_singles
+            .iter()
+            .filter_map(|index| earlier.groups.singles.get(index))
+            .filter_map(|frame| match places.get(frame.path.as_path())? {
+                Selection::Single(index) => Some(*index),
+                Selection::StackFrame { .. } => None,
+            })
+            .collect();
         let shown_stack = self.shown_stack().and_then(stack_now);
         let shown = self
             .selection
@@ -110,19 +120,28 @@ impl OpenedFolder {
                 let stack = shown_stack.or_else(|| selected.iter().next())?;
                 Some(Selection::StackFrame { stack, frame: 0 })
             })
+            .or_else(|| selected_singles.iter().next().map(Selection::Single))
             .or_else(|| closest_entry(self.selection, scanned));
 
         let Some(shown) = shown else {
             self.selection = None;
-            self.selected_stacks = SelectedStacks::default();
+            self.selected_stacks = SelectedEntries::default();
+            self.selected_singles = SelectedEntries::default();
             self.preview = FramePreview::new();
             return;
         };
         match shown {
-            Selection::StackFrame { stack, .. } => selected.insert(stack),
-            Selection::Single(_) => selected = SelectedStacks::default(),
+            Selection::StackFrame { stack, .. } => {
+                selected.insert(stack);
+                selected_singles = SelectedEntries::default();
+            }
+            Selection::Single(index) => {
+                selected_singles.insert(index);
+                selected = SelectedEntries::default();
+            }
         }
         self.selected_stacks = selected;
+        self.selected_singles = selected_singles;
         self.show(shown, egui_ctx);
     }
 }

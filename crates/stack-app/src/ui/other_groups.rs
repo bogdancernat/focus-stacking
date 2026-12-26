@@ -9,6 +9,7 @@ use crate::selection::Selection;
 use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::headings;
 use crate::ui::library::LibraryAction;
+use crate::ui::library_groups::{self, LibraryMarks};
 use crate::ui::library_row::RowSelection;
 use crate::ui::single_row;
 use crate::ui::theme;
@@ -21,7 +22,7 @@ pub fn singles(
     ui: &mut egui::Ui,
     singles: &[Frame],
     thumbnails: &EntryThumbnails<'_>,
-    shown: Option<Selection>,
+    marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     if singles.is_empty() {
         return None;
@@ -29,15 +30,17 @@ pub fn singles(
     headings::group(ui, "Single images", singles.len());
     let mut action = None;
     for (index, frame) in singles.iter().enumerate() {
-        let selection = match shown {
+        let selection = match marks.shown {
             Some(Selection::Single(shown)) if shown == index => RowSelection::Shown,
+            _ if marks.selected_singles.contains(index) => RowSelection::Selected,
             _ => RowSelection::NotSelected,
         };
         let response = single_row::show(ui, frame, thumbnails.frames, selection);
         if response.clicked() {
-            action = Some(LibraryAction::SelectSingle(index));
+            let click = library_groups::entry_click(ui.input(|input| input.modifiers));
+            action = Some(LibraryAction::SelectSingle(index, click));
         }
-        if let Some(picked) = single_row::context_menu(&response, index) {
+        if let Some(picked) = single_row::context_menu(&response, index, marks.selected_singles) {
             action = Some(picked);
         }
     }

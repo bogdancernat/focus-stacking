@@ -5,7 +5,7 @@ use egui::ScrollArea;
 
 use crate::exported_files::ExportedFiles;
 use crate::scanned_folder::ScannedFolder;
-use crate::selected_stacks::{SelectedStacks, StackClick};
+use crate::selected_entries::{EntryClick, SelectedEntries};
 use crate::selection::Selection;
 use crate::stack_filter::StackFilter;
 use crate::stack_names::StackNames;
@@ -25,7 +25,9 @@ pub struct LibraryMarks<'a> {
     /// The entry the viewer shows.
     pub shown: Option<Selection>,
     /// The selected stacks, lit in the list.
-    pub selected_stacks: &'a SelectedStacks,
+    pub selected_stacks: &'a SelectedEntries,
+    /// The selected single images, lit in the list.
+    pub selected_singles: &'a SelectedEntries,
     /// The finished stacks, whose menus offer to remove their result.
     pub results: &'a StackResults,
     /// Each stack's result badge, by index.
@@ -51,7 +53,7 @@ pub fn show(
     let scroll = ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let stack = stacks_group(ui, folder, thumbnails, marks);
-        let single = other_groups::singles(ui, &folder.groups.singles, thumbnails, marks.shown);
+        let single = other_groups::singles(ui, &folder.groups.singles, thumbnails, marks);
         if !folder.unreadable.is_empty() {
             other_groups::unreadable(ui, &folder.unreadable);
         }
@@ -114,7 +116,7 @@ fn stack_entry(
         StackRename::start(ui.ctx(), index, &title);
     }
     let clicked = entry.response.clicked().then(|| {
-        let click = stack_click(ui.input(|input| input.modifiers));
+        let click = entry_click(ui.input(|input| input.modifiers));
         LibraryAction::SelectStack(index, click)
     });
     let menu = stack_row::context_menu(&entry.response, index, &title, result, exported);
@@ -130,13 +132,13 @@ pub fn stack_selection(marks: &LibraryMarks<'_>, index: usize) -> RowSelection {
     }
 }
 
-/// What a click with `modifiers` held does to the selected stacks, as in Finder.
-pub fn stack_click(modifiers: egui::Modifiers) -> StackClick {
+/// What a click with `modifiers` held does to the selected entries of its list, as in Finder.
+pub fn entry_click(modifiers: egui::Modifiers) -> EntryClick {
     if modifiers.command {
-        StackClick::Toggle
+        EntryClick::Toggle
     } else if modifiers.shift {
-        StackClick::Range
+        EntryClick::Range
     } else {
-        StackClick::Only
+        EntryClick::Only
     }
 }

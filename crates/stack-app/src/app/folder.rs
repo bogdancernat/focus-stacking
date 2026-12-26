@@ -7,7 +7,7 @@ use eframe::egui;
 
 use super::StackerApp;
 use crate::opened_folder::OpenedFolder;
-use crate::selected_stacks::StackClick;
+use crate::selected_entries::EntryClick;
 use crate::stack_result::{StackResult, StackResults};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::viewport::Viewport;
@@ -67,7 +67,7 @@ impl StackerApp {
             (LibraryAction::ShowFolder(path), _) => self.show_library_folder(&path, egui_ctx),
             (LibraryAction::RemoveFolder(path), _) => self.remove_library_folder(&path),
             (LibraryAction::DeleteStack(index), _) => self.delete_stack(index, egui_ctx),
-            (LibraryAction::DeleteSingle(index), _) => self.delete_single(index, egui_ctx),
+            (LibraryAction::DeleteSingles(indices), _) => self.delete_singles(&indices, egui_ctx),
             (LibraryAction::RenameStack(index, name), _) => self.rename_stack(index, &name),
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),
             (LibraryAction::ShowInFinder(index), _) => self.show_export_in_finder(index),
@@ -76,14 +76,20 @@ impl StackerApp {
                 self.start_view_if_stack_changed(shown_before);
             }
             (LibraryAction::OpenStack(index), Some(folder)) => {
-                folder.click_stack(index, StackClick::Only, egui_ctx);
+                folder.click_stack(index, EntryClick::Only, egui_ctx);
                 self.layout = ViewerLayout::Image;
                 self.start_view_if_stack_changed(shown_before);
             }
-            (LibraryAction::SelectSingle(index), Some(folder)) => {
-                folder.select_single(index, egui_ctx);
+            (LibraryAction::SelectSingle(index, click), Some(folder)) => {
+                folder.click_single(index, click, egui_ctx);
             }
-            (LibraryAction::SelectAllStacks, Some(_)) => {
+            // The grid shows only stacks, so there it always means those.
+            (LibraryAction::SelectAll, Some(folder))
+                if self.layout == ViewerLayout::Image && folder.shown_single().is_some() =>
+            {
+                folder.select_all_singles();
+            }
+            (LibraryAction::SelectAll | LibraryAction::SelectAllStacks, Some(_)) => {
                 self.select_all_shown_stacks(egui_ctx);
                 self.start_view_if_stack_changed(shown_before);
             }
