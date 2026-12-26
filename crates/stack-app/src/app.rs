@@ -18,6 +18,7 @@ mod output;
 mod painting;
 mod panels;
 mod persistence;
+mod rescanning;
 mod result_badges;
 mod retouching;
 mod stack_offer;

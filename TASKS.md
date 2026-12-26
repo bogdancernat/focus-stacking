@@ -702,6 +702,16 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - ✔ Check: turn on Focus areas, step through frames with the arrow keys and watch the teal move. Paint a spot,
     switch to Erase, and erase a little past the outline until it is gone. Paint again, then Reset all.
 
+## M14 — Follow the folder
+
+- [x] **14.1 Follow changes in the open folder** (M)
+  - RAW files added, changed or deleted in the shown folder regroup it by themselves, a few seconds after the last
+    change. The folder is listed every 2 s, so this works on cards and network drives too.
+  - Selection, left-out frames, results, retouching and running stacks stay with their stacks. A stack whose own
+    files changed loses its result, and stops if it is being stacked.
+  - An ejected card's folder stays as it was last seen.
+  - ✔ Check: with a folder open, copy a stack into it in Finder: it appears. Delete it again: it goes.
+
 ---
 
 ## Notes

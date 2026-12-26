@@ -1,5 +1,7 @@
 //! Finished stacks: where each result is kept, and the one the viewer shows.
 
+mod rescanning;
+
 use std::mem;
 use std::sync::Arc;
 

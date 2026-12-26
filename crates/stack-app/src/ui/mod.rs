@@ -43,7 +43,7 @@ mod single_row;
 pub mod stack_controls;
 mod stack_filter_chips;
 mod stack_grid;
-mod stack_rename;
+pub mod stack_rename;
 mod stack_row;
 mod stack_settings;
 mod stack_tile;

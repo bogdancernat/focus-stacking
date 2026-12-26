@@ -68,6 +68,14 @@ impl Thumbnails {
         }
     }
 
+    /// Forgets the thumbnails of `paths`, because the files changed or went. The next
+    /// request reads them again.
+    pub fn forget(&mut self, paths: &[PathBuf]) {
+        for path in paths {
+            self.thumbnails.remove(path);
+        }
+    }
+
     /// Uploads the thumbnails that finished loading. Call once per frame.
     pub fn poll(&mut self, egui_ctx: &egui::Context) {
         for loaded in self.receiver.try_iter() {

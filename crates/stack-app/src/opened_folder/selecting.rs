@@ -97,24 +97,29 @@ impl OpenedFolder {
     /// Shows the stack at `index` in the viewer and filmstrip, from its first frame,
     /// and starts loading its thumbnails. Leaves the selected stacks as they are.
     fn show_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
-        // Matched on the field, not through `scanned()`, so `thumbnails` can be borrowed too.
-        let FolderContents::Scanned(scanned) = &self.contents else {
-            return;
-        };
-        let Some(stack) = scanned.groups.stacks.get(index) else {
-            return;
-        };
-        let paths = stack.frames.iter().map(|frame| frame.path.as_path());
-        self.thumbnails.request(paths, egui_ctx);
         let first_frame = Selection::StackFrame {
             stack: index,
             frame: 0,
         };
-        self.select(first_frame, egui_ctx);
+        self.show(first_frame, egui_ctx);
+    }
+
+    /// Shows `selection` in the viewer, and starts loading the thumbnails of its stack
+    /// for the filmstrip. Leaves the selected stacks as they are.
+    pub(super) fn show(&mut self, selection: Selection, egui_ctx: &egui::Context) {
+        // Matched on the field, not through `scanned()`, so `thumbnails` can be borrowed too.
+        if let FolderContents::Scanned(scanned) = &self.contents
+            && let Selection::StackFrame { stack, .. } = selection
+            && let Some(stack) = scanned.groups.stacks.get(stack)
+        {
+            let paths = stack.frames.iter().map(|frame| frame.path.as_path());
+            self.thumbnails.request(paths, egui_ctx);
+        }
+        self.select(selection, egui_ctx);
     }
 
     /// The index of the shown stack, if a stack is shown.
-    fn shown_stack(&self) -> Option<usize> {
+    pub(super) fn shown_stack(&self) -> Option<usize> {
         match self.selection? {
             Selection::StackFrame { stack, .. } => Some(stack),
             Selection::Single(_) => None,

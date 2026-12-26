@@ -6,6 +6,8 @@ use egui::text::CCursorRange;
 use egui::text_edit::TextEditOutput;
 use egui::{Id, Key, Margin, Modifiers, Rect, TextEdit, TextStyle, UiBuilder, Vec2};
 
+use crate::stack_moves::StackMoves;
+
 /// Space between the field's text and its edge.
 const FIELD_MARGIN: Margin = Margin::symmetric(4, 2);
 
@@ -44,6 +46,23 @@ impl StackRename {
             focus: Focus::Wanted,
         };
         egui_ctx.data_mut(|data| data.insert_temp(memory_id(), rename));
+    }
+
+    /// Keeps the rename in progress, if any, with its stack through a rescan of the
+    /// folder. Ends it if that stack is gone.
+    pub fn follow_moves(egui_ctx: &egui::Context, moves: &StackMoves) {
+        let Some(mut rename) = Self::current(egui_ctx) else {
+            return;
+        };
+        egui_ctx.data_mut(|data| match moves.new_index(rename.stack) {
+            Some(stack) => {
+                rename.stack = stack;
+                data.insert_temp(memory_id(), rename);
+            }
+            None => {
+                data.remove::<Self>(memory_id());
+            }
+        });
     }
 
     /// Shows the field over `title`, the rect of the entry's title line. Returns the

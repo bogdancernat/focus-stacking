@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use super::StackerApp;
-use crate::opened_folder::{FolderContents, OpenedFolder};
+use crate::opened_folder::OpenedFolder;
 use crate::selected_stacks::StackClick;
 use crate::stack_result::{StackResult, StackResults};
 use crate::ui::library::{Library, LibraryAction};
@@ -14,10 +14,10 @@ use crate::ui::viewport::Viewport;
 use crate::view_mode::ViewerLayout;
 
 impl StackerApp {
-    /// Picks up the folder's scan, thumbnails and preview, and the results the scan
-    /// found in the cache.
+    /// Picks up the folder's scan, thumbnails and preview, changes to its files, and the
+    /// results a scan found in the cache.
     pub(super) fn poll_folder(&mut self, egui_ctx: &egui::Context) {
-        let shown_before = self.selected_stack();
+        let mut shown_before = self.selected_stack();
         let Some(folder) = &mut self.folder else {
             return;
         };
@@ -26,7 +26,12 @@ impl StackerApp {
             self.show_error(&error);
             return;
         }
-        if let FolderContents::Scanned(scanned) = &mut folder.contents {
+        if let Some(moves) = folder.poll_changes(egui_ctx) {
+            // The same stack at another index is still the one that was shown.
+            shown_before = shown_before.and_then(|stack| moves.new_index(stack));
+            self.follow_moves(&moves, egui_ctx);
+        }
+        if let Some(scanned) = self.folder.as_mut().and_then(OpenedFolder::scanned_mut) {
             for found in mem::take(&mut scanned.found_results) {
                 self.results.insert(StackResult::from(found));
             }

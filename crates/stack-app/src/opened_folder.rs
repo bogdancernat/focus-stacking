@@ -1,5 +1,6 @@
 //! The folder the user opened: its grouped RAW files, the selection, thumbnails and preview.
 
+mod rescanning;
 mod selecting;
 
 use std::path::PathBuf;
@@ -40,6 +41,11 @@ pub struct OpenedFolder {
     pub stack_filter: StackFilter,
     /// The embedded preview of the selected file.
     pub preview: FramePreview,
+    /// Where the results of its stacks are looked up when it is scanned again.
+    cache: ResultCache,
+    /// Scans the folder again once its files change. `None` until the next frame
+    /// starts it.
+    watch: Option<BackgroundJob<ScannedFolder>>,
 }
 
 impl OpenedFolder {
@@ -54,8 +60,9 @@ impl OpenedFolder {
 
         let result_thumbnails = ResultThumbnails::new(cache.clone());
         let folder = path.clone();
+        let scan_cache = cache.clone();
         let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
-            ScannedFolder::scan(&folder, &cache, job)
+            ScannedFolder::scan(&folder, &scan_cache, job)
         })?;
 
         Ok(Self {
@@ -67,6 +74,8 @@ impl OpenedFolder {
             result_thumbnails,
             stack_filter: StackFilter::default(),
             preview: FramePreview::new(),
+            cache,
+            watch: None,
         })
     }
 
@@ -143,6 +152,8 @@ impl OpenedFolder {
         }
         singles.remove(index);
         let remaining = singles.len();
+        // A rescan under way may still list the file, and would bring it back.
+        self.watch = None;
 
         let Some(Selection::Single(shown)) = self.selection else {
             return;
@@ -172,6 +183,8 @@ impl OpenedFolder {
         }
         scanned.remove_stack(index);
         let remaining = scanned.groups.stacks.len();
+        // A rescan under way may still list the files, and would bring them back.
+        self.watch = None;
         self.selected_stacks = self.selected_stacks.after_stack_removed(index);
 
         let Some(selection) = self.selection else {

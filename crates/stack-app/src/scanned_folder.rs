@@ -1,22 +1,25 @@
 //! Listing a folder's RAW files, reading their metadata and grouping them.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::Context as _;
 use stack_core::{
     CacheKey, FocusStack, Frame, FrameGroups, JobContext, ResultCache, UnreadableFile,
 };
 
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
+use crate::folder_snapshot::FolderSnapshot;
 use crate::found_result::{self, FoundResult};
 use crate::selection::Selection;
 use crate::stack_request::StackRequest;
 
 mod logging;
+mod rescanning;
 
 /// The RAW files of a folder, grouped into focus stacks by their metadata.
 pub struct ScannedFolder {
+    /// The RAW files as they were just before they were read.
+    pub files: FolderSnapshot,
     /// Focus stacks and single images.
     pub groups: FrameGroups,
     /// Files whose metadata could not be read.
@@ -38,7 +41,8 @@ impl ScannedFolder {
     /// Runs on a background job's thread.
     pub fn scan(folder: &Path, cache: &ResultCache, job: &JobContext) -> anyhow::Result<Self> {
         let started = Instant::now();
-        let raw_files = stack_core::find_raw_files(folder).context("listing RAW files")?;
+        let files = FolderSnapshot::take(folder)?;
+        let raw_files: Vec<PathBuf> = files.paths().map(Path::to_owned).collect();
         let file_count = raw_files.len();
         tracing::info!("Found {file_count} RAW files in {:.0?}", started.elapsed());
 
@@ -54,6 +58,7 @@ impl ScannedFolder {
         let found_results = found_result::find_cached_results(&keys, cache);
         let excluded = exclusions_of_results(&groups.stacks, &found_results);
         let scanned = Self {
+            files,
             groups,
             unreadable: scan.unreadable,
             found_results,
