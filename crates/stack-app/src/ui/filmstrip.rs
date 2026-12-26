@@ -7,7 +7,7 @@
 //! map shows it instead.
 
 use eframe::egui;
-use egui::{Button, Key, Modifiers, ScrollArea, Vec2};
+use egui::{Button, Key, Modifiers, ScrollArea};
 use egui_phosphor::regular as icons;
 use stack_core::FocusStack;
 
@@ -116,9 +116,7 @@ fn frame_strip(
     strip: &Strip<'_>,
     stepped_to: Option<usize>,
 ) -> Option<FilmstripAction> {
-    let height = ui.available_height();
-    let width = frame_thumbnail::thumbnail_height(height) * theme::THUMBNAIL_ASPECT;
-    let size = Vec2::new(width, height);
+    let size = frame_thumbnail::slot_size(ui.available_height());
     let max_share = strip
         .contributions
         .map_or(0.0, |contributions| contributions.max_share());
@@ -131,6 +129,8 @@ fn frame_strip(
     let mut picked = None;
     ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
+            // The room for the selection ring keeps the thumbnails apart.
+            ui.spacing_mut().item_spacing.x = 0.0;
             for (index, frame) in strip.stack.frames.iter().enumerate() {
                 let marks = FrameMarks {
                     frame_use: strip.excluded.frame_use(index),

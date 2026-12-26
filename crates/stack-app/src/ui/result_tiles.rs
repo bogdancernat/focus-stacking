@@ -130,7 +130,7 @@ fn arrow(ui: &mut egui::Ui, slot_height: f32) {
     ui.add_space(ARROW_MARGIN);
     let (rect, _) =
         ui.allocate_exact_size(Vec2::new(theme::ICON_SIZE, slot_height), Sense::hover());
-    let center_y = rect.top() + frame_thumbnail::thumbnail_height(slot_height) / 2.0;
+    let center_y = frame_thumbnail::image_rect(rect).center().y;
     let accent = theme::palette(ui.ctx()).accent;
     ui.painter().text(
         Pos2::new(rect.center().x, center_y),

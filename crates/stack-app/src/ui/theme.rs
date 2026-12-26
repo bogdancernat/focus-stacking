@@ -71,22 +71,30 @@ pub const TOOLBAR_MARGIN: Margin = Margin::same(5);
 pub const SIDE_PANEL_WIDTH: f32 = 260.0;
 /// Narrowest and widest the user can drag the side panels.
 pub const SIDE_PANEL_WIDTH_RANGE: std::ops::RangeInclusive<f32> = 200.0..=420.0;
-/// Height of the filmstrip, sized for one row of thumbnails.
-pub const FILMSTRIP_HEIGHT: f32 = 112.0;
+/// Height of the filmstrip, sized for one row of thumbnails with room for
+/// [`SELECTION_MARGIN`] around them.
+pub const FILMSTRIP_HEIGHT: f32 = 121.0;
 /// Width-to-height ratio of a thumbnail slot: the 4:3 Micro Four Thirds sensor.
 pub const THUMBNAIL_ASPECT: f32 = 4.0 / 3.0;
 /// Height of the contribution bar under a filmstrip thumbnail, in points: thin, so the
 /// thumbnail keeps nearly all of the strip's height.
 pub const CONTRIBUTION_BAR_HEIGHT: f32 = 3.0;
-/// Gap between a filmstrip thumbnail and its contribution bar, in points.
-pub const CONTRIBUTION_BAR_GAP: f32 = 3.0;
-/// Rounding of thumbnail slots.
-pub const THUMBNAIL_CORNER_RADIUS: CornerRadius = CornerRadius::same(3);
+/// Gap between the room for a filmstrip thumbnail's selection ring and its contribution
+/// bar, in points.
+pub const CONTRIBUTION_BAR_GAP: f32 = 2.0;
+/// Rounding of thumbnails and the slots they lie in.
+pub const THUMBNAIL_CORNER_RADIUS: CornerRadius = CornerRadius::same(5);
 /// Rounding of library entries' highlights and of cards: rounder than controls,
 /// echoing the glass panels' corners.
 pub const ROW_CORNER_RADIUS: CornerRadius = CornerRadius::same(6);
-/// Width of the accent outline around the filmstrip frame shown in the viewer.
-pub const SELECTION_STROKE_WIDTH: f32 = 2.0;
+/// Width of the accent ring around the filmstrip thumbnail shown in the viewer.
+pub const SELECTION_STROKE_WIDTH: f32 = 3.0;
+/// Room around each filmstrip thumbnail for the ring and a gap inside it, which keeps
+/// the ring apart from photos of its own color.
+pub const SELECTION_MARGIN: f32 = 5.0;
+/// Rounding of the ring's outer edge: [`THUMBNAIL_CORNER_RADIUS`] and
+/// [`SELECTION_MARGIN`] together, so both curves share a centre.
+pub const SELECTION_CORNER_RADIUS: CornerRadius = CornerRadius::same(10);
 /// Space around each floating panel. The panels sit in a window inset by the same
 /// amount, so neighbours and the window's edges are all two of these apart.
 pub const FLOAT_MARGIN: i8 = 6;

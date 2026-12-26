@@ -3,6 +3,7 @@
 //! Also draws any texture fitted into a rectangle, for the viewer.
 
 use eframe::egui;
+use egui::epaint::RectShape;
 use egui::{
     Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle,
     Vec2,
@@ -49,10 +50,12 @@ pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
     }
 }
 
-/// Draws `texture` as large as fits in `slot`, centered and keeping its aspect ratio.
+/// Draws `texture` as large as fits in `slot`, centered and keeping its aspect ratio,
+/// with rounded corners.
 pub fn paint_fitted(painter: &Painter, texture: &TextureHandle, slot: Rect) {
     let image_rect = fit_within(texture.size_vec2(), slot);
-    painter.image(texture.id(), image_rect, FULL_TEXTURE, Color32::WHITE);
+    let shape = RectShape::filled(image_rect, theme::THUMBNAIL_CORNER_RADIUS, Color32::WHITE);
+    painter.add(shape.with_texture(texture.id(), FULL_TEXTURE));
 }
 
 /// Draws a small dark tag reading `text` in `color` in the top-left corner of `image`.
@@ -67,13 +70,15 @@ pub fn paint_tag(painter: &Painter, image: Rect, text: &str, color: Color32) {
     painter.galley(tag.min + TAG_PADDING, galley, color);
 }
 
-/// Outlines the thumbnail in `image` in the accent color, as the one the viewer shows.
+/// Rings the thumbnail in `image` in the accent color, as the one the viewer shows.
+/// Takes [`theme::SELECTION_MARGIN`] around it.
 pub fn outline(ui: &egui::Ui, image: Rect) {
     let accent = theme::palette(ui.ctx()).accent;
     let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, accent);
-    let radius = theme::THUMBNAIL_CORNER_RADIUS;
+    let ring = image.expand(theme::SELECTION_MARGIN);
+    let radius = theme::SELECTION_CORNER_RADIUS;
     ui.painter()
-        .rect_stroke(image, radius, stroke, StrokeKind::Inside);
+        .rect_stroke(ring, radius, stroke, StrokeKind::Inside);
 }
 
 /// The largest rectangle with the aspect ratio of `image_size`, centered in `slot`.

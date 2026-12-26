@@ -2,7 +2,7 @@
 //! is left out of stacking, over a bar showing how much it added to the result.
 
 use eframe::egui;
-use egui::{Align2, FontId, Painter, Pos2, Rect, Sense, Vec2};
+use egui::{Align2, FontId, Painter, Rect, Sense, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::Frame;
 
@@ -30,16 +30,23 @@ pub struct FrameMarks {
     pub max_share: f32,
 }
 
-/// Height of the thumbnail in a slot `slot_height` points high, above its bar.
-pub fn thumbnail_height(slot_height: f32) -> f32 {
-    slot_height - theme::CONTRIBUTION_BAR_HEIGHT - theme::CONTRIBUTION_BAR_GAP
+/// Height a slot needs besides its thumbnail's: the bar, and room for the selection ring.
+const HEIGHT_AROUND_THUMBNAIL: f32 =
+    2.0 * theme::SELECTION_MARGIN + theme::CONTRIBUTION_BAR_GAP + theme::CONTRIBUTION_BAR_HEIGHT;
+
+/// The size of a slot `height` points high, as wide as its thumbnail and the selection
+/// ring around it.
+pub fn slot_size(height: f32) -> Vec2 {
+    let thumbnail_width = (height - HEIGHT_AROUND_THUMBNAIL) * theme::THUMBNAIL_ASPECT;
+    Vec2::new(thumbnail_width + 2.0 * theme::SELECTION_MARGIN, height)
 }
 
-/// The part of `slot` the thumbnail takes, above its bar.
+/// The part of `slot` the thumbnail takes, above its bar and inside the selection ring.
 pub fn image_rect(slot: Rect) -> Rect {
-    let mut image = slot;
-    image.set_height(thumbnail_height(slot.height()));
-    image
+    let top_left = slot.min + Vec2::splat(theme::SELECTION_MARGIN);
+    let width = slot.width() - 2.0 * theme::SELECTION_MARGIN;
+    let height = slot.height() - HEIGHT_AROUND_THUMBNAIL;
+    Rect::from_min_size(top_left, Vec2::new(width, height))
 }
 
 /// Allocates a clickable `size` slot and draws the frame's `thumbnail` in it, with
@@ -107,7 +114,8 @@ fn paint_excluded(painter: &Painter, image: Rect) {
 
 fn bar_rect(slot: Rect) -> Rect {
     let top = slot.bottom() - theme::CONTRIBUTION_BAR_HEIGHT;
-    Rect::from_min_max(Pos2::new(slot.left(), top), slot.right_bottom())
+    let image = image_rect(slot);
+    Rect::from_x_y_ranges(image.x_range(), top..=slot.bottom())
 }
 
 /// A bar filled in proportion to the frame's share, relative to the largest share,
