@@ -11,7 +11,7 @@ use stack_core::{
 use crate::background_job::BackgroundJob;
 use crate::brush_settings::{BrushSettings, BrushTool};
 use crate::retouch_source::{RetouchSource, SourceFrames};
-use crate::retouch_view::{Peek, RetouchView};
+use crate::retouch_view::{HistoryStep, Peek, RetouchView, StepState};
 
 /// The result as read back from the cache.
 struct LoadedResult {
@@ -71,11 +71,14 @@ impl RetouchSession {
 
     /// What the viewer shows of it, with the brush at `settings`.
     pub fn view(&self, settings: BrushSettings) -> RetouchView<'_> {
+        let canvas = self.loaded.as_ref().map(|loaded| &loaded.canvas);
         RetouchView {
             source_number: self.source_frame().map(|frame| frame + 1),
             source: self.source.texture(),
             peek: self.peek,
             settings,
+            undo: step_state(canvas.is_some_and(RetouchCanvas::can_undo)),
+            redo: step_state(canvas.is_some_and(RetouchCanvas::can_redo)),
         }
     }
 
@@ -130,6 +133,18 @@ impl RetouchSession {
         }
     }
 
+    /// Undoes or redoes one stroke. Returns the areas that changed.
+    pub fn step(&mut self, step: HistoryStep) -> Vec<ChangedArea> {
+        let Some(loaded) = &mut self.loaded else {
+            return Vec::new();
+        };
+        match step {
+            HistoryStep::Undo => loaded.canvas.undo(),
+            HistoryStep::Redo => loaded.canvas.redo(),
+        }
+        loaded.canvas.take_changes()
+    }
+
     /// The result's size as stored, and how it is turned to show upright.
     pub fn layout(&self) -> (ImageSize, Orientation) {
         (self.frames.size, self.frames.orientation)
@@ -180,5 +195,13 @@ impl RetouchSession {
         if let Some(index) = found {
             self.source.pick(index);
         }
+    }
+}
+
+fn step_state(available: bool) -> StepState {
+    if available {
+        StepState::Available
+    } else {
+        StepState::Nothing
     }
 }

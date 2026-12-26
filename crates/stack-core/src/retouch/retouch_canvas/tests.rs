@@ -110,3 +110,44 @@ fn changes_hold_what_was_painted_and_are_taken_once() {
     assert_eq!(change.image.size(), ImageSize::new(44, 72));
     assert!(canvas.take_changes().is_empty());
 }
+
+#[test]
+fn undo_and_redo_step_through_the_strokes() {
+    let mut canvas = RetouchCanvas::new(image(0.0));
+    let states: Vec<Vec<f32>> = [(0.5, 20.0), (1.0, 23.0), (0.25, 130.0)]
+        .into_iter()
+        .map(|(value, x)| {
+            let before = painted(&canvas);
+            stroke(
+                &mut canvas,
+                StrokeSource::Frame(&image(value)),
+                &[(x, 20.0)],
+            );
+            before
+        })
+        .collect();
+    let last = painted(&canvas);
+    for state in states.iter().rev() {
+        canvas.undo();
+        assert!(painted(&canvas) == *state, "undo gave another image");
+    }
+    assert!(!canvas.can_undo());
+    assert!(canvas.retouched.tiles.is_empty());
+    for state in states[1..].iter().chain([&last]) {
+        canvas.redo();
+        assert!(painted(&canvas) == *state, "redo gave another image");
+    }
+    assert!(!canvas.can_redo());
+}
+
+#[test]
+fn a_new_stroke_drops_what_was_undone() {
+    let mut canvas = RetouchCanvas::new(image(0.0));
+    let frame = image(1.0);
+    stroke(&mut canvas, StrokeSource::Frame(&frame), &[(20.0, 20.0)]);
+    canvas.undo();
+    stroke(&mut canvas, StrokeSource::Frame(&frame), &[(90.0, 20.0)]);
+    assert!(!canvas.can_redo());
+    assert_eq!(at(&canvas, 20, 20), 0.0);
+    assert_eq!(at(&canvas, 90, 20), 1.0);
+}

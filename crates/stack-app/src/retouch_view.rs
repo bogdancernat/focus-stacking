@@ -12,6 +12,20 @@ pub enum Peek {
     Source,
 }
 
+/// Whether there is a stroke to undo, or to redo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepState {
+    Available,
+    Nothing,
+}
+
+/// Which way to step through the strokes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryStep {
+    Undo,
+    Redo,
+}
+
 /// What the viewer shows of a retouching session.
 #[derive(Clone, Copy)]
 pub struct RetouchView<'a> {
@@ -21,4 +35,7 @@ pub struct RetouchView<'a> {
     pub source: Option<&'a ViewerTexture>,
     pub peek: Peek,
     pub settings: BrushSettings,
+    /// The strokes that can be undone and redone.
+    pub undo: StepState,
+    pub redo: StepState,
 }

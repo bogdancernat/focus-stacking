@@ -13,9 +13,9 @@ use crate::excluded_frames;
 use crate::result_display::ResultDisplay;
 use crate::retouch_session::RetouchSession;
 use crate::retouch_source::SourceFrames;
-use crate::retouch_view::Peek;
+use crate::retouch_view::{HistoryStep, Peek};
 use crate::stack_result::StoredResult;
-use crate::ui::retouch_bar::RetouchAction;
+use crate::ui::retouch_bar::{REDO_SHORTCUT, RetouchAction, UNDO_SHORTCUT};
 use crate::view_mode::{ViewMode, ViewerLayout};
 
 impl StackerApp {
@@ -32,6 +32,7 @@ impl StackerApp {
                 }
             }
             RetouchAction::Done => self.leave_retouch(),
+            RetouchAction::Step(step) => self.step_retouch(step),
             RetouchAction::SetBrush(settings) => self.brush = settings,
         }
     }
@@ -61,7 +62,7 @@ impl StackerApp {
             session.peek = Peek::Result;
             return;
         }
-        let (escape, source_held) = ui.input_mut(|input| {
+        let (escape, source_held, step) = ui.input_mut(|input| {
             // Space is held to pan, so it must not click a focused button.
             input.consume_key(Modifiers::NONE, Key::Space);
             // The brush stays as it is during a stroke.
@@ -71,6 +72,7 @@ impl StackerApp {
             (
                 input.consume_key(Modifiers::NONE, Key::Escape),
                 input.key_down(Key::S),
+                pressed_step(input),
             )
         });
         session.peek = if source_held {
@@ -78,6 +80,9 @@ impl StackerApp {
         } else {
             Peek::Result
         };
+        if let Some(step) = step {
+            self.step_retouch(step);
+        }
         if escape {
             self.leave_retouch();
         }
@@ -164,6 +169,18 @@ impl StackerApp {
             && self.results.shown(stack).is_some()
             && self.view == ViewMode::Result
             && self.layout == ViewerLayout::Image
+    }
+}
+
+/// The step through the strokes a shortcut asks for.
+fn pressed_step(input: &mut InputState) -> Option<HistoryStep> {
+    // Redo first: undo's shortcut would match with Shift held too.
+    if input.consume_shortcut(&REDO_SHORTCUT) {
+        Some(HistoryStep::Redo)
+    } else if input.consume_shortcut(&UNDO_SHORTCUT) {
+        Some(HistoryStep::Undo)
+    } else {
+        None
     }
 }
 

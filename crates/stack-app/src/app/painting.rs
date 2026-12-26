@@ -3,6 +3,7 @@
 use stack_core::ChangedArea;
 
 use super::StackerApp;
+use crate::retouch_view::HistoryStep;
 use crate::ui::brush_canvas::{BrushContact, CanvasGesture};
 
 impl StackerApp {
@@ -22,6 +23,14 @@ impl StackerApp {
                 }
                 self.show_retouch_changes(&changes);
             }
+        }
+    }
+
+    /// Undoes or redoes one stroke on the result being retouched.
+    pub(super) fn step_retouch(&mut self, step: HistoryStep) {
+        if let Some(session) = &mut self.retouch {
+            let changes = session.step(step);
+            self.show_retouch_changes(&changes);
         }
     }
 

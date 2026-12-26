@@ -2,6 +2,7 @@
 //! with it, kept apart from the result.
 
 mod brush;
+mod history;
 mod retouch_canvas;
 mod retouched_tiles;
 mod stroke;

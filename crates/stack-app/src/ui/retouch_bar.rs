@@ -2,14 +2,21 @@
 //! from, the brush, and Done.
 
 use eframe::egui;
-use egui::{RichText, Slider};
+use egui::{Key, KeyboardShortcut, Modifiers, RichText, Slider};
 use egui_phosphor::regular as icons;
 
 use crate::brush_settings::{BrushSettings, BrushTool, RADIUS_RANGE};
-use crate::retouch_view::RetouchView;
+use crate::retouch_view::{HistoryStep, RetouchView, StepState};
 use crate::ui::glass::Glass;
 use crate::ui::theme;
 use crate::ui::widgets;
+
+/// Undoes a stroke.
+pub const UNDO_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
+
+/// Redoes the stroke undone last.
+pub const REDO_SHORTCUT: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
 
 /// Width of the size and softness sliders, in points.
 const SLIDER_WIDTH: f32 = 72.0;
@@ -21,6 +28,8 @@ pub enum RetouchAction {
     Start,
     /// Stop retouching.
     Done,
+    /// Undo or redo a stroke.
+    Step(HistoryStep),
     /// Paint with the brush set like this.
     SetBrush(BrushSettings),
 }
@@ -39,13 +48,16 @@ pub fn show(
             ui.separator();
             let brush = brush_controls(ui, retouch.settings);
             ui.separator();
+            let step = history_buttons(ui, retouch);
+            ui.separator();
             let done = ui
                 .add(widgets::toolbar_button("Done"))
                 .on_hover_text("Stop retouching (Esc)");
             if done.clicked() {
                 Some(RetouchAction::Done)
             } else {
-                brush.map(RetouchAction::SetBrush)
+                step.map(RetouchAction::Step)
+                    .or(brush.map(RetouchAction::SetBrush))
             }
         })
         .inner
@@ -73,6 +85,38 @@ fn source(ui: &mut egui::Ui, retouch: &RetouchView<'_>) {
     if retouch.source.is_none() {
         ui.spinner();
     }
+}
+
+/// Undo and Redo. Returns the one clicked.
+fn history_buttons(ui: &mut egui::Ui, retouch: &RetouchView<'_>) -> Option<HistoryStep> {
+    let buttons = [
+        (
+            HistoryStep::Undo,
+            retouch.undo,
+            icons::ARROW_U_UP_LEFT,
+            "Undo the last stroke",
+            UNDO_SHORTCUT,
+        ),
+        (
+            HistoryStep::Redo,
+            retouch.redo,
+            icons::ARROW_U_UP_RIGHT,
+            "Redo the stroke undone last",
+            REDO_SHORTCUT,
+        ),
+    ];
+    let mut picked = None;
+    for (step, state, glyph, hint, shortcut) in buttons {
+        let button = widgets::toolbar_button(widgets::icon(glyph));
+        let hint = format!("{hint} ({})", ui.ctx().format_shortcut(&shortcut));
+        let response = ui
+            .add_enabled(state == StepState::Available, button)
+            .on_hover_text(hint);
+        if response.clicked() {
+            picked = Some(step);
+        }
+    }
+    picked
 }
 
 /// The brush's tool, size and softness. Returns the settings once the user changes them.

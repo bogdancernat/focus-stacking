@@ -7,6 +7,7 @@ use std::sync::Arc;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 use super::brush::Brush;
+use super::history::History;
 use super::retouched_tiles::{RetouchedTiles, TilePixels, copied_area};
 use super::stroke::{Stroke, StrokePoint, StrokeReach};
 use super::tile::TileIndex;
@@ -51,6 +52,7 @@ pub struct RetouchCanvas {
     result: LinearImage,
     retouched: RetouchedTiles,
     active: Option<ActiveStroke>,
+    history: History,
     /// Tiles that changed since they were last taken to be shown.
     changed: BTreeSet<TileIndex>,
 }
@@ -62,6 +64,7 @@ impl RetouchCanvas {
             retouched: RetouchedTiles::none(result.size()),
             result,
             active: None,
+            history: History::default(),
             changed: BTreeSet::new(),
         }
     }
@@ -135,7 +138,45 @@ impl RetouchCanvas {
 
     /// Lifts the brush, ending the stroke being painted, if any.
     pub fn finish_stroke(&mut self) {
-        self.active = None;
+        let Some(stroke) = self.active.take() else {
+            return;
+        };
+        // A stroke past the image's edge changes nothing, so there is nothing to undo.
+        if !stroke.tiles.is_empty() {
+            let before = stroke.tiles.into_iter();
+            self.history.add(
+                before
+                    .map(|(tile, touched)| (tile, touched.earlier))
+                    .collect(),
+            );
+        }
+    }
+
+    /// Takes the last stroke back. Does nothing during a stroke, or without one to undo.
+    pub fn undo(&mut self) {
+        if self.active.is_none() {
+            let changed = self.history.undo(&mut self.retouched);
+            self.changed.extend(changed);
+        }
+    }
+
+    /// Paints the last undone stroke again. Does nothing during a stroke, or without one
+    /// to redo.
+    pub fn redo(&mut self) {
+        if self.active.is_none() {
+            let changed = self.history.redo(&mut self.retouched);
+            self.changed.extend(changed);
+        }
+    }
+
+    /// Whether there is a stroke to undo.
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    /// Whether there is an undone stroke to redo.
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
     }
 
     /// The areas that changed since this was last called.

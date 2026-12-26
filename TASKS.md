@@ -683,7 +683,7 @@ The brush only copies from frames. Where no single frame is clean, it can't help
     <kbd>B</kbd> paints and <kbd>E</kbd> erases.
   - Only the touched part of the texture is updated, so painting stays smooth on 20 MP.
   - ✔ Check: paint away a speck on a chain link, then erase half of it again.
-- [ ] **13.6 Undo and redo** (S)
+- [x] **13.6 Undo and redo** (S)
   - <kbd>Cmd</kbd>+<kbd>Z</kbd> and <kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>Z</kbd>, one stroke at a time.
   - ✔ Check: paint three strokes, undo all, redo two.
 - [ ] **13.7 Keep and export retouches** (M)
