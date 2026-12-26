@@ -3,8 +3,8 @@
 
 use eframe::egui;
 use egui::{Color32, CursorIcon, Key, Painter, Pos2, Rect, Sense, TextureHandle, TextureId};
-use stack_core::Brush;
 
+use crate::brush_settings::BrushSettings;
 use crate::retouch_overlays::Overlay;
 use crate::ui::brush_canvas::{self, BrushState, CanvasGesture};
 use crate::ui::brush_preview;
@@ -25,7 +25,7 @@ pub enum CanvasTool {
     Pan,
     /// Paints with this brush, or moves the image while Space is held. Shows the frame
     /// it copies from, if any, inside the brush.
-    Brush(Brush, BrushState, Option<TextureId>),
+    Brush(BrushSettings, BrushState, Option<TextureId>),
 }
 
 /// Where images are drawn, a zoom preset picked this frame, still to apply, and the
@@ -69,7 +69,9 @@ impl ViewerCanvas<'_> {
             }
             None => *self.viewport,
         };
-        if response.hovered() {
+        // A stroke keeps the brush it started with, which zooming would change.
+        let painting = response.dragged() && matches!(self.tool, CanvasTool::Brush(..));
+        if response.hovered() && !painting {
             let (scroll, pinch, pointer) = ui.input(|input| {
                 let scroll = input.smooth_scroll_delta.y;
                 (scroll, input.zoom_delta(), input.pointer.hover_pos())
@@ -91,11 +93,12 @@ impl ViewerCanvas<'_> {
             }
             CanvasTool::Brush(..) | CanvasTool::Pan => None,
         };
-        if let Some((brush, state, preview)) = brush {
+        if let Some((settings, state, preview)) = brush {
             let rect = self.viewport.image_rect(image_size, slot);
-            self.gesture = brush_canvas::gesture(ui, &response, rect, state);
-            self.paint_overlays(&ui.painter_at(area), rect);
             let scale = rect.width() / image_size.x;
+            let brush = settings.on_image(scale);
+            self.gesture = brush_canvas::gesture(ui, &response, rect, brush, state);
+            self.paint_overlays(&ui.painter_at(area), rect);
             // Under a stroke, the frame is there already.
             if let Some(texture) = preview
                 && !response.dragged()

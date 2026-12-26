@@ -172,5 +172,5 @@ fn canvas_tool(retouch: &RetouchView<'_>, look: ViewerLook) -> CanvasTool {
     } else {
         BrushState::Waiting
     };
-    CanvasTool::Brush(retouch.settings.brush, state, preview)
+    CanvasTool::Brush(retouch.settings, state, preview)
 }

@@ -40,13 +40,13 @@ pub fn show(ui: &mut egui::Ui, settings: BrushSettings) -> Option<BrushSettings>
     if let Some(tool) = tool_switch(ui, settings.tool) {
         picked.tool = tool;
     }
-    let brush = &mut picked.brush;
-    let size_hint = format!("Size: {:.0} px across ([ and ])", 2.0 * brush.radius);
-    let radius = Slider::new(&mut brush.radius, RADIUS_RANGE).logarithmic(true);
-    slider(ui, icons::CIRCLE, radius, &size_hint);
+    let size_hint =
+        "Size on screen ([ and ])\nIt stays the same as you zoom, so zoom in to paint finer.";
+    let radius = Slider::new(&mut picked.radius, RADIUS_RANGE).logarithmic(true);
+    slider(ui, icons::CIRCLE, radius, size_hint);
     const WHOLE: RangeInclusive<f32> = 0.0..=1.0;
-    let softness_hint = format!("Softness: the outer {:.0} % fades", 100.0 * brush.softness);
-    let softness = Slider::new(&mut brush.softness, WHOLE);
+    let softness_hint = format!("Softness: the outer {:.0} % fades", 100.0 * picked.softness);
+    let softness = Slider::new(&mut picked.softness, WHOLE);
     slider(ui, icons::CIRCLE_DASHED, softness, &softness_hint);
     (picked != settings).then_some(picked)
 }

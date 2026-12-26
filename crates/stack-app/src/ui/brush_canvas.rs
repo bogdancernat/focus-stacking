@@ -41,18 +41,21 @@ pub enum BrushContact {
 pub enum CanvasGesture {
     /// Copy from the frame sharpest there.
     PickSource(Pos2),
-    /// Move the brush through these points.
+    /// Move the brush, sized in image pixels, through these points.
     Paint {
+        brush: Brush,
         points: Vec<Pos2>,
         contact: BrushContact,
     },
 }
 
-/// Follows the pointer over the image at `image_rect`, which `response` is for.
+/// Follows the pointer over the image at `image_rect`, which `response` is for, with
+/// `brush` sized in image pixels.
 pub fn gesture(
     ui: &egui::Ui,
     response: &Response,
     image_rect: Rect,
+    brush: Brush,
     state: BrushState,
 ) -> Option<CanvasGesture> {
     let to_image = |pointer: Pos2| ((pointer - image_rect.min) / image_rect.size()).to_pos2();
@@ -82,6 +85,7 @@ pub fn gesture(
     }
     points.push(pointer);
     Some(CanvasGesture::Paint {
+        brush,
         points: points.into_iter().map(to_image).collect(),
         contact: if lifted {
             BrushContact::Lifted

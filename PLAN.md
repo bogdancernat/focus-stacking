@@ -302,7 +302,8 @@ These files are used by the user for manual end-to-end testing (see the testing 
 - **Retouch brush**: done in M13. Strokes copy pixels from one frame, placed on the result again when it is picked.
   The retouched 128 px tiles are kept beside the cached result, which itself never changes.
   While retouching, the brush previews the source frame, an overlay made from the depth map shows where that frame is
-  in focus, and Erase outlines what differs from the result.
+  in focus, and Erase outlines what differs from the result. The brush is sized in screen points, so zooming in
+  paints finer.
 - **Last green traces on shiny edges**: clamping to the frames' colours removes most of the tint fusion adds beside
   highlights. A faint green line can remain along bright metal rims, such as the pendant's in stack 18.
 - **Motion and ghost handling**: detect pixels that move between frames (leaves, insects) and take each one from a single frame.

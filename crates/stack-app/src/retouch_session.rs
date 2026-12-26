@@ -5,8 +5,8 @@ mod picking;
 use eframe::egui;
 use egui::Pos2;
 use stack_core::{
-    CacheKey, ChangedArea, ImageSize, Orientation, ResultCache, RetouchCanvas, RetouchedTiles,
-    StrokePoint, StrokeSource,
+    Brush, CacheKey, ChangedArea, ImageSize, Orientation, ResultCache, RetouchCanvas,
+    RetouchedTiles, StrokePoint, StrokeSource,
 };
 
 use crate::background_job::BackgroundJob;
@@ -120,9 +120,9 @@ impl RetouchSession {
         self.source.poll(&self.frames, egui_ctx)
     }
 
-    /// Moves the brush through `points`, in texture coordinates. Returns the areas that
+    /// Paints or erases with `brush` through `points`, in texture coordinates. Returns the areas that
     /// changed. Does nothing until what it needs has loaded.
-    pub fn paint(&mut self, settings: BrushSettings, points: &[Pos2]) -> Vec<ChangedArea> {
+    pub fn paint(&mut self, tool: BrushTool, brush: Brush, points: &[Pos2]) -> Vec<ChangedArea> {
         let points: Vec<StrokePoint> = points
             .iter()
             .map(|&point| self.stored_point(point))
@@ -130,13 +130,13 @@ impl RetouchSession {
         let Some(loaded) = &mut self.loaded else {
             return Vec::new();
         };
-        let source = match (settings.tool, self.source.image()) {
+        let source = match (tool, self.source.image()) {
             (BrushTool::Paint, Some(frame)) => StrokeSource::Frame(frame),
             (BrushTool::Paint, None) => return Vec::new(),
             (BrushTool::Erase, _) => StrokeSource::Result,
         };
         for point in points {
-            loaded.canvas.paint(settings.brush, point, source);
+            loaded.canvas.paint(brush, point, source);
         }
         loaded.canvas.take_changes()
     }

@@ -16,8 +16,12 @@ impl StackerApp {
         match gesture {
             None => self.finish_stroke(),
             Some(CanvasGesture::PickSource(point)) => session.pick_sharpest_at(point),
-            Some(CanvasGesture::Paint { points, contact }) => {
-                let changes = session.paint(self.brush, &points);
+            Some(CanvasGesture::Paint {
+                brush,
+                points,
+                contact,
+            }) => {
+                let changes = session.paint(self.brush.tool, brush, &points);
                 self.show_retouch_changes(&changes);
                 if contact == BrushContact::Lifted {
                     self.finish_stroke();
