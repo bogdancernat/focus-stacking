@@ -1,7 +1,9 @@
 //! What the viewer shows while a result is retouched.
 
+use eframe::egui::TextureId;
+
 use crate::brush_settings::BrushSettings;
-use crate::retouch_overlays::Overlay;
+use crate::retouch_overlays::FocusHighlight;
 use crate::viewer_texture::ViewerTexture;
 
 /// Whether the viewer shows the retouched result or the frame to copy from.
@@ -40,7 +42,9 @@ pub struct RetouchView<'a> {
     pub undo: StepState,
     pub redo: StepState,
     /// Where the source frame is in focus, while that shows.
-    pub areas: Option<Overlay>,
+    pub areas: Option<TextureId>,
+    /// Whether that is asked for.
+    pub highlight: FocusHighlight,
     /// The outline of what is retouched, while erasing.
-    pub retouched: Option<Overlay>,
+    pub retouched: Option<TextureId>,
 }

@@ -1,8 +1,6 @@
 //! What is drawn over the image while retouching: where the source frame is in focus,
 //! and what is retouched already.
 
-use std::time::{Duration, Instant};
-
 use eframe::egui;
 use egui::{TextureHandle, TextureId, TextureOptions};
 use stack_core::{ChangedCells, ImageSize, Orientation, PreviewImage};
@@ -12,32 +10,27 @@ use crate::focus_areas;
 use crate::loaded_result::LoadedResult;
 use crate::thumbnails;
 
-/// How long the focus areas show after another frame is picked, before they fade.
-const AREAS_SHOWN_FOR: Duration = Duration::from_millis(1400);
-
-/// How long they take to fade.
-const AREAS_FADE: Duration = Duration::from_millis(400);
-
 /// The outline around retouched parts, and the faint tint inside, as red, green, blue
 /// and opacity: the same teal as the focus areas.
 const OUTLINE: [u8; 4] = [0, 220, 235, 230];
 const INSIDE: [u8; 4] = [0, 200, 215, 36];
 
-/// Whether the focus areas are asked for, rather than shown briefly on their own.
+/// Whether the viewer highlights where the source frame is in focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AreasRequest {
+pub enum FocusHighlight {
     #[default]
-    None,
-    /// Their key is held.
-    Held,
+    Off,
+    On,
 }
 
-/// An image drawn over all of the viewer's image.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Overlay {
-    pub texture: TextureId,
-    /// From 0, invisible, to 1.
-    pub opacity: f32,
+impl FocusHighlight {
+    /// The other state.
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Off => Self::On,
+            Self::On => Self::Off,
+        }
+    }
 }
 
 /// The focus areas of one frame.
@@ -45,21 +38,19 @@ struct FocusAreas {
     /// The frame's position among the stacked ones.
     index: usize,
     texture: TextureHandle,
-    /// When the frame was picked.
-    since: Instant,
 }
 
 /// The overlays, each made when it is first needed.
 #[derive(Default)]
 pub struct RetouchOverlays {
-    pub request: AreasRequest,
+    pub highlight: FocusHighlight,
     areas: Option<FocusAreas>,
     retouched: Option<TextureHandle>,
 }
 
 impl RetouchOverlays {
     /// Makes the overlays that are out of date: the focus areas of the frame at
-    /// `picked`, and what is retouched while erasing with `tool`. Call once per frame.
+    /// `picked` while they are highlighted, and what is retouched while erasing with `tool`. Call once per frame.
     pub fn follow(
         &mut self,
         loaded: &LoadedResult,
@@ -68,14 +59,14 @@ impl RetouchOverlays {
         orientation: Orientation,
         egui_ctx: &egui::Context,
     ) {
-        if let Some(index) = picked
+        if self.highlight == FocusHighlight::On
+            && let Some(index) = picked
             && self.areas.as_ref().is_none_or(|areas| areas.index != index)
         {
             self.areas =
                 focus_areas::overlay(&loaded.depth, index, orientation).map(|overlay| FocusAreas {
                     index,
                     texture: thumbnails::upload(egui_ctx, "focus areas", &overlay),
-                    since: Instant::now(),
                 });
         }
         if tool == BrushTool::Erase && self.retouched.is_none() {
@@ -86,7 +77,6 @@ impl RetouchOverlays {
                     egui_ctx.load_texture("retouched areas", image, TextureOptions::NEAREST)
                 });
         }
-        self.keep_fading(egui_ctx);
     }
 
     /// Makes the overlay of what is retouched again, as that changed.
@@ -94,42 +84,15 @@ impl RetouchOverlays {
         self.retouched = None;
     }
 
-    /// The focus areas, while they are asked for or a frame was just picked.
-    pub fn areas(&self) -> Option<Overlay> {
+    /// The focus areas, while they are highlighted.
+    pub fn areas(&self) -> Option<TextureId> {
         let areas = self.areas.as_ref()?;
-        let opacity = match self.request {
-            AreasRequest::Held => 1.0,
-            AreasRequest::None => {
-                let fading = areas.since.elapsed().saturating_sub(AREAS_SHOWN_FOR);
-                1.0 - fading.div_duration_f32(AREAS_FADE)
-            }
-        };
-        (opacity > 0.0).then(|| Overlay {
-            texture: areas.texture.id(),
-            opacity,
-        })
+        (self.highlight == FocusHighlight::On).then(|| areas.texture.id())
     }
 
     /// The outline of what is retouched, for erasing.
-    pub fn retouched(&self) -> Option<Overlay> {
-        let texture = self.retouched.as_ref()?.id();
-        Some(Overlay {
-            texture,
-            opacity: 1.0,
-        })
-    }
-
-    /// Repaints when the focus areas start to fade, and while they do.
-    fn keep_fading(&self, egui_ctx: &egui::Context) {
-        let Some(areas) = &self.areas else {
-            return;
-        };
-        let shown = areas.since.elapsed();
-        if shown < AREAS_SHOWN_FOR {
-            egui_ctx.request_repaint_after(AREAS_SHOWN_FOR - shown);
-        } else if shown < AREAS_SHOWN_FOR + AREAS_FADE {
-            egui_ctx.request_repaint();
-        }
+    pub fn retouched(&self) -> Option<TextureId> {
+        Some(self.retouched.as_ref()?.id())
     }
 }
 

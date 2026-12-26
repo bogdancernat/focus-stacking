@@ -2,14 +2,13 @@
 //! does in the viewer meanwhile.
 
 use eframe::egui;
-use egui::{InputState, Key, Modifiers};
+use egui::{Event, InputState, Key, Modifiers};
 
 use super::StackerApp;
 use crate::brush_settings::{BrushSettings, BrushTool};
-use crate::retouch_overlays::AreasRequest;
 use crate::retouch_view::{HistoryStep, Peek};
 use crate::stack_result::StoredResult;
-use crate::ui::retouch_bar::{REDO_SHORTCUT, RetouchAction, UNDO_SHORTCUT};
+use crate::ui::retouch_bar::{HIGHLIGHT_KEY, REDO_SHORTCUT, RetouchAction, UNDO_SHORTCUT};
 use crate::view_mode::{ViewMode, ViewerLayout};
 
 impl StackerApp {
@@ -28,6 +27,11 @@ impl StackerApp {
             RetouchAction::Done => self.leave_retouch(egui_ctx),
             RetouchAction::Step(step) => self.step_retouch(step),
             RetouchAction::SetBrush(settings) => self.brush = settings,
+            RetouchAction::Highlight(highlight) => {
+                if let Some(session) = &mut self.retouch {
+                    session.overlays.highlight = highlight;
+                }
+            }
         }
     }
 
@@ -54,10 +58,9 @@ impl StackerApp {
         // While a stack is being renamed, they are typed into its name.
         if ui.ctx().text_edit_focused() {
             session.peek = Peek::Result;
-            session.overlays.request = AreasRequest::None;
             return;
         }
-        let (escape, source_held, areas_held, step) = ui.input_mut(|input| {
+        let (escape, source_held, highlight_toggled, step) = ui.input_mut(|input| {
             // Space is held to pan, so it must not click a focused button.
             input.consume_key(Modifiers::NONE, Key::Space);
             // The brush stays as it is during a stroke.
@@ -67,8 +70,7 @@ impl StackerApp {
             (
                 input.consume_key(Modifiers::NONE, Key::Escape),
                 input.key_down(Key::S),
-                // Cmd+A selects every stack.
-                input.key_down(Key::A) && input.modifiers.is_none(),
+                pressed_highlight_key(input),
                 pressed_step(input),
             )
         });
@@ -77,11 +79,9 @@ impl StackerApp {
         } else {
             Peek::Result
         };
-        session.overlays.request = if areas_held {
-            AreasRequest::Held
-        } else {
-            AreasRequest::None
-        };
+        if highlight_toggled {
+            session.overlays.highlight = session.overlays.highlight.toggled();
+        }
         if let Some(step) = step {
             self.step_retouch(step);
         }
@@ -148,4 +148,21 @@ fn change_brush_on_keys(input: &mut InputState, brush: &mut BrushSettings) {
     if input.consume_key(Modifiers::NONE, Key::E) {
         brush.tool = BrushTool::Erase;
     }
+}
+
+/// Whether the key that toggles the focus highlight was just pressed. Holding it down
+/// counts once, so the highlight doesn't flicker.
+fn pressed_highlight_key(input: &InputState) -> bool {
+    input.events.iter().any(|event| {
+        matches!(
+            event,
+            Event::Key {
+                key: HIGHLIGHT_KEY,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+                ..
+            }
+        )
+    })
 }

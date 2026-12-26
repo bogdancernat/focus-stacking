@@ -6,12 +6,13 @@ use egui::{Align, Key, KeyboardShortcut, Layout, Modifiers, RichText, Sense, UiB
 use egui_phosphor::regular as icons;
 
 use crate::brush_settings::BrushSettings;
+use crate::retouch_overlays::FocusHighlight;
 use crate::retouch_view::{HistoryStep, RetouchView, StepState};
 use crate::ui::brush_controls;
 use crate::ui::glass::Glass;
 use crate::ui::segmented;
 use crate::ui::theme;
-use crate::ui::widgets;
+use crate::ui::widgets::{self, ToggleState};
 
 /// Undoes a stroke.
 pub const UNDO_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
@@ -20,8 +21,11 @@ pub const UNDO_SHORTCUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COM
 pub const REDO_SHORTCUT: KeyboardShortcut =
     KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
 
+/// Highlights where the source frame is in focus, or stops.
+pub const HIGHLIGHT_KEY: Key = Key::A;
+
 /// Narrowest bar that holds everything in one row, in points.
-const SINGLE_ROW_WIDTH: f32 = 680.0;
+const SINGLE_ROW_WIDTH: f32 = 800.0;
 
 /// Extra space before the row's first icon, so it clears the bar's rounded corner.
 const LEFT_TEXT_PADDING: f32 = 6.0;
@@ -37,6 +41,8 @@ pub enum RetouchAction {
     Step(HistoryStep),
     /// Paint with the brush set like this.
     SetBrush(BrushSettings),
+    /// Highlight where the source frame is in focus, or stop.
+    Highlight(FocusHighlight),
 }
 
 /// Shows the bar for `retouch`. Returns what the user asked for in it.
@@ -51,14 +57,18 @@ pub fn show(
         if ui.available_width() >= SINGLE_ROW_WIDTH {
             return row(ui, |ui| {
                 source(ui, retouch);
+                let highlight = highlight_button(ui, retouch.highlight);
                 ui.separator();
                 let brush = brush_controls::show(ui, retouch.settings);
-                brush.map(RetouchAction::SetBrush).or(ending(ui, retouch))
+                let ended = ending(ui, retouch);
+                highlight.or(brush.map(RetouchAction::SetBrush)).or(ended)
             });
         }
         let ended = row(ui, |ui| {
             source(ui, retouch);
-            ending(ui, retouch)
+            let highlight = highlight_button(ui, retouch.highlight);
+            let ended = ending(ui, retouch);
+            highlight.or(ended)
         });
         let brush = row(ui, |ui| brush_controls::show(ui, retouch.settings));
         ended.or(brush.map(RetouchAction::SetBrush))
@@ -115,13 +125,29 @@ fn source(ui: &mut egui::Ui, retouch: &RetouchView<'_>) {
         "The frame painting copies from.\n\n\
         ← and → step to its neighbours, and clicking a frame in the filmstrip picks it.\n\
         Option-click the image to pick the frame that is sharpest there.\n\
-        Hold S to see the frame in place of the result.\n\n\
-        Hold A to see where it is in focus: teal where the result uses it, pale teal where \
-        it should be about as sharp, dark where painting from it would blur the result.",
+        Hold S to see the frame in place of the result.",
     );
     if retouch.source.is_none() {
         ui.spinner();
     }
+}
+
+/// The button that highlights where the source frame is in focus, lit meanwhile.
+fn highlight_button(ui: &mut egui::Ui, highlight: FocusHighlight) -> Option<RetouchAction> {
+    let state = match highlight {
+        FocusHighlight::On => ToggleState::On,
+        FocusHighlight::Off => ToggleState::Off,
+    };
+    let button = widgets::toggle_button(ui, icons::HIGHLIGHTER, Some("Focus areas"), state);
+    let hint = format!(
+        "Highlight where this frame is in focus ({})\n\n\
+        Teal: the result already uses this frame.\n\
+        Pale teal: this frame should be about as sharp.\n\
+        Dark: painting from this frame would blur the result.",
+        HIGHLIGHT_KEY.name()
+    );
+    let clicked = ui.add(button).on_hover_text(hint).clicked();
+    clicked.then(|| RetouchAction::Highlight(highlight.toggled()))
 }
 
 /// Undo and Redo, laid out right to left. Returns the one clicked.

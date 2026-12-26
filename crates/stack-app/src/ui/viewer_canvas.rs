@@ -5,7 +5,6 @@ use eframe::egui;
 use egui::{Color32, CursorIcon, Key, Painter, Pos2, Rect, Sense, TextureHandle, TextureId};
 
 use crate::brush_settings::BrushSettings;
-use crate::retouch_overlays::Overlay;
 use crate::ui::brush_canvas::{self, BrushState, CanvasGesture};
 use crate::ui::brush_preview;
 use crate::ui::glass::PlacedImage;
@@ -36,7 +35,7 @@ pub struct ViewerCanvas<'a> {
     pub look: ViewerLook,
     pub tool: CanvasTool,
     /// Drawn over the image, from the bottom up.
-    pub overlays: [Option<Overlay>; 2],
+    pub overlays: [Option<TextureId>; 2],
     /// What the user did with the tool this frame.
     pub gesture: Option<CanvasGesture>,
 }
@@ -135,9 +134,8 @@ impl ViewerCanvas<'_> {
     /// Draws the overlays over the image at `rect`.
     fn paint_overlays(&self, painter: &Painter, rect: Rect) {
         let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
-        for overlay in self.overlays.iter().flatten() {
-            let tint = Color32::WHITE.gamma_multiply(overlay.opacity);
-            painter.image(overlay.texture, rect, whole, tint);
+        for &overlay in self.overlays.iter().flatten() {
+            painter.image(overlay, rect, whole, Color32::WHITE);
         }
     }
 }

@@ -695,11 +695,11 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - ✔ Check: retouch, restart the app, export, and open the TIFF: the retouches are there.
 - [x] **13.8 See where to paint** (M)
   - The brush shows the source frame's pixels before painting.
-  - Picking a frame briefly shows where it is in focus, from the depth map: used by the result, about as sharp, or
-    blurrier. Holding <kbd>A</kbd> shows it again.
+  - Focus areas (<kbd>A</kbd>) highlights where the picked frame is in focus, from the depth map: used by the
+    result, about as sharp, or blurrier.
   - Erase outlines what is retouched.
-  - ✔ Check: step through frames with the arrow keys and watch the teal move. Paint a spot, switch to Erase, and
-    erase a little past the outline until it is gone.
+  - ✔ Check: turn on Focus areas, step through frames with the arrow keys and watch the teal move. Paint a spot,
+    switch to Erase, and erase a little past the outline until it is gone.
 
 ---
 

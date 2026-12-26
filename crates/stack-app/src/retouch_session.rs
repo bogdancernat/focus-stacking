@@ -83,6 +83,7 @@ impl RetouchSession {
             redo: step_state(canvas.is_some_and(RetouchCanvas::can_redo)),
             // Out of the way of a stroke.
             areas: self.overlays.areas().filter(|_| !self.is_painting()),
+            highlight: self.overlays.highlight,
             retouched: self
                 .overlays
                 .retouched()
