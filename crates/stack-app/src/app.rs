@@ -10,6 +10,7 @@ mod folder;
 mod folder_library;
 mod folder_summary;
 mod frames;
+mod kept_retouches;
 mod library_thumbnails;
 mod messages;
 mod naming;
@@ -21,10 +22,12 @@ mod result_badges;
 mod retouching;
 mod stack_offer;
 mod stacking;
+mod starting_retouch;
 mod viewing;
 
 use eframe::egui;
 use egui::UiBuilder;
+use kept_retouches::RetouchedRefresh;
 use stack_core::{GpuContext, ResultCache, StackSettings};
 
 use crate::brush_settings::BrushSettings;
@@ -98,6 +101,8 @@ pub struct StackerApp {
     retouch: Option<RetouchSession>,
     /// The retouching brush, kept from one result to the next.
     brush: BrushSettings,
+    /// Results whose thumbnails are made again after retouching.
+    retouched_refreshes: Vec<RetouchedRefresh>,
 }
 
 impl StackerApp {
@@ -131,6 +136,7 @@ impl StackerApp {
             viewport: Viewport::default(),
             retouch: None,
             brush: BrushSettings::default(),
+            retouched_refreshes: Vec::new(),
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);
         app
@@ -144,6 +150,7 @@ impl eframe::App for StackerApp {
         self.poll_stack_run(ui.ctx());
         self.follow_selected_result(ui.ctx());
         self.follow_retouch(ui.ctx());
+        self.poll_retouched_refreshes(ui.ctx());
         self.follow_result_thumbnails(ui.ctx());
         self.poll_export();
         self.handle_retouch_keys(ui);

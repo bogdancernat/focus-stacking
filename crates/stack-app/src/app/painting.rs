@@ -14,15 +14,24 @@ impl StackerApp {
             return;
         };
         match gesture {
-            None => session.finish_stroke(),
+            None => self.finish_stroke(),
             Some(CanvasGesture::PickSource(point)) => session.pick_sharpest_at(point),
             Some(CanvasGesture::Paint { points, contact }) => {
                 let changes = session.paint(self.brush, &points);
-                if contact == BrushContact::Lifted {
-                    session.finish_stroke();
-                }
                 self.show_retouch_changes(&changes);
+                if contact == BrushContact::Lifted {
+                    self.finish_stroke();
+                }
             }
+        }
+    }
+
+    /// Ends the stroke being painted, if any, and saves it.
+    pub(super) fn finish_stroke(&mut self) {
+        if let Some(session) = &mut self.retouch
+            && session.finish_stroke()
+        {
+            self.save_retouches();
         }
     }
 
@@ -30,7 +39,11 @@ impl StackerApp {
     pub(super) fn step_retouch(&mut self, step: HistoryStep) {
         if let Some(session) = &mut self.retouch {
             let changes = session.step(step);
+            if changes.is_empty() {
+                return;
+            }
             self.show_retouch_changes(&changes);
+            self.save_retouches();
         }
     }
 

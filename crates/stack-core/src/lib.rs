@@ -37,7 +37,7 @@ pub use raw::{
     DecodeError, FolderScanError, OrfMetadataError, PreviewError, decode_raw, find_raw_files,
     read_embedded_preview,
 };
-pub use retouch::{Brush, ChangedArea, RetouchCanvas, StrokePoint, StrokeSource};
+pub use retouch::{Brush, ChangedArea, RetouchCanvas, RetouchedTiles, StrokePoint, StrokeSource};
 pub use stack::{
     AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, FramePlacements,
     FrameShares, Smoothing, StackError, StackOutput, StackSettings, stack_frames,

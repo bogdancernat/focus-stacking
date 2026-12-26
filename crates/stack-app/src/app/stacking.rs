@@ -5,6 +5,7 @@ use std::time::Duration;
 use eframe::egui;
 
 use super::StackerApp;
+use crate::confirmation::Confirmation;
 use crate::selection::Selection;
 use crate::stack_queue::RunEnd;
 use crate::stack_result::StackResult;
@@ -18,7 +19,14 @@ impl StackerApp {
     pub(super) fn start_stacking(&mut self, egui_ctx: &egui::Context) {
         if self.several_stacks_selected() {
             let stacks = self.stacks_to_stack();
+            if self.confirm_losing_retouches(&stacks, "Restack") == Confirmation::Cancelled {
+                return;
+            }
             self.start_batch(stacks, egui_ctx);
+            return;
+        }
+        let selected: Vec<usize> = self.selected_stack().into_iter().collect();
+        if self.confirm_losing_retouches(&selected, "Restack") == Confirmation::Cancelled {
             return;
         }
         let (Some(gpu), Some(folder)) = (&self.gpu, &self.folder) else {

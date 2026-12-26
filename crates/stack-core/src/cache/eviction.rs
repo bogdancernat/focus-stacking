@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::result_cache::{EXTENSION, PARTIAL_EXTENSION};
-use super::{result_placements, result_thumbnail};
+use super::{result_placements, result_retouches, result_thumbnail};
 use crate::byte_size::ByteSize;
 
 /// Deletes the least recently used results in `folder`, with the small files beside
 /// them, until the rest fit in `max_size`, and any leftover of an interrupted write.
+/// Retouched results are kept and don't count: they hold work that stacking again can't
+/// bring back.
 ///
 /// Call it right after storing a result: results are stored one at a time, so any
 /// partial file then is from a write that crashed.
@@ -21,6 +23,7 @@ pub(super) fn trim(folder: &Path, max_size: ByteSize) -> io::Result<()> {
         let item = item?;
         let path = item.path();
         match path.extension().and_then(OsStr::to_str) {
+            Some(EXTENSION) if result_retouches::exists_beside(&path) => {}
             Some(EXTENSION) => {
                 let metadata = item.metadata()?;
                 let len = metadata.len();

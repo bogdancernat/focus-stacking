@@ -299,7 +299,8 @@ These files are used by the user for manual end-to-end testing (see the testing 
 
 ### Stacking quality
 - **Edge-aware depth-map smoothing** (guided filter): removes speckle and halos around high-contrast edges.
-- **Retouch brush**: paint pixels from a chosen source frame onto the result. This is the killer feature of Zerene and Helicon; it fixes the halos and overlap areas that algorithms miss.
+- **Retouch brush**: done in M13. Strokes copy pixels from one frame, placed on the result again when it is picked.
+  The retouched 128 px tiles are kept beside the cached result, which itself never changes.
 - **Last green traces on shiny edges**: clamping to the frames' colours removes most of the tint fusion adds beside
   highlights. A faint green line can remain along bright metal rims, such as the pendant's in stack 18.
 - **Motion and ghost handling**: detect pixels that move between frames (leaves, insects) and take each one from a single frame.

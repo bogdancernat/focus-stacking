@@ -28,20 +28,15 @@ fn at(canvas: &RetouchCanvas, x: usize, y: usize) -> f32 {
 
 /// The whole image as painted.
 fn painted(canvas: &RetouchCanvas) -> Vec<f32> {
-    let mut pixels = canvas.result.pixels().to_vec();
-    for (tile, tile_pixels) in &canvas.retouched.tiles {
-        let area = tile.area(SIZE).expect("tiles lie in the image");
-        let row_len = area.size.row_len() * LinearImage::CHANNELS;
-        for (row, values) in (0..).zip(tile_pixels.chunks(row_len)) {
-            pixels[super::super::retouched_tiles::row_in(SIZE, area, row)].copy_from_slice(values);
-        }
-    }
-    pixels
+    let mut image =
+        LinearImage::from_pixels(SIZE, canvas.result.pixels().to_vec()).expect("the same size");
+    canvas.retouched.apply_to(&mut image);
+    image.into_pixels()
 }
 
 #[test]
 fn a_stroke_copies_the_frame_along_its_path_only() {
-    let mut canvas = RetouchCanvas::new(image(0.0));
+    let mut canvas = RetouchCanvas::new(image(0.0), None);
     // Across the border between two tiles, at x = 128.
     let path = [(110.5, 10.5), (150.5, 10.5)];
     stroke(&mut canvas, StrokeSource::Frame(&image(1.0)), &path);
@@ -57,7 +52,7 @@ fn a_stroke_copies_the_frame_along_its_path_only() {
 
 #[test]
 fn erasing_brings_the_result_back() {
-    let mut canvas = RetouchCanvas::new(image(0.25));
+    let mut canvas = RetouchCanvas::new(image(0.25), None);
     let path = [(10.5, 10.5), (30.5, 10.5)];
     stroke(&mut canvas, StrokeSource::Frame(&image(1.0)), &path);
     stroke(&mut canvas, StrokeSource::Result, &path[..1]);
@@ -69,9 +64,9 @@ fn erasing_brings_the_result_back() {
 fn a_stroke_crossing_itself_covers_no_more() {
     let frame = image(1.0);
     let (from, to) = ((110.5, 10.5), (150.5, 10.5));
-    let mut once = RetouchCanvas::new(image(0.0));
+    let mut once = RetouchCanvas::new(image(0.0), None);
     stroke(&mut once, StrokeSource::Frame(&frame), &[from, to]);
-    let mut twice = RetouchCanvas::new(image(0.0));
+    let mut twice = RetouchCanvas::new(image(0.0), None);
     stroke(&mut twice, StrokeSource::Frame(&frame), &[from, to, from]);
     assert!(painted(&once) == painted(&twice), "the strokes differ");
 }
@@ -79,7 +74,7 @@ fn a_stroke_crossing_itself_covers_no_more() {
 #[test]
 fn strokes_past_the_edges_touch_only_what_is_inside() {
     let frame = image(1.0);
-    let mut canvas = RetouchCanvas::new(image(0.0));
+    let mut canvas = RetouchCanvas::new(image(0.0), None);
     let corners = [[(-3.0, -3.0), (0.5, 0.5)], [(299.5, 199.5), (320.0, 220.0)]];
     for path in corners {
         stroke(&mut canvas, StrokeSource::Frame(&frame), &path);
@@ -95,7 +90,7 @@ fn strokes_past_the_edges_touch_only_what_is_inside() {
 
 #[test]
 fn changes_hold_what_was_painted_and_are_taken_once() {
-    let mut canvas = RetouchCanvas::new(image(0.0));
+    let mut canvas = RetouchCanvas::new(image(0.0), None);
     stroke(
         &mut canvas,
         StrokeSource::Frame(&image(1.0)),
@@ -113,7 +108,7 @@ fn changes_hold_what_was_painted_and_are_taken_once() {
 
 #[test]
 fn undo_and_redo_step_through_the_strokes() {
-    let mut canvas = RetouchCanvas::new(image(0.0));
+    let mut canvas = RetouchCanvas::new(image(0.0), None);
     let states: Vec<Vec<f32>> = [(0.5, 20.0), (1.0, 23.0), (0.25, 130.0)]
         .into_iter()
         .map(|(value, x)| {
@@ -142,7 +137,7 @@ fn undo_and_redo_step_through_the_strokes() {
 
 #[test]
 fn a_new_stroke_drops_what_was_undone() {
-    let mut canvas = RetouchCanvas::new(image(0.0));
+    let mut canvas = RetouchCanvas::new(image(0.0), None);
     let frame = image(1.0);
     stroke(&mut canvas, StrokeSource::Frame(&frame), &[(20.0, 20.0)]);
     canvas.undo();

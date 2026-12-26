@@ -26,6 +26,33 @@ impl RetouchedTiles {
             tiles: BTreeMap::new(),
         }
     }
+
+    /// Whether nothing is retouched.
+    pub fn is_empty(&self) -> bool {
+        self.tiles.is_empty()
+    }
+
+    /// Puts the retouched parts into `image`, the result they belong to.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `image` has another size than that result.
+    pub(crate) fn apply_to(&self, image: &mut LinearImage) {
+        let size = image.size();
+        assert_eq!(
+            size, self.size,
+            "retouches belong to a result of their size"
+        );
+        for (tile, pixels) in &self.tiles {
+            let Some(area) = tile.area(size) else {
+                continue;
+            };
+            let row_len = area.size.row_len() * LinearImage::CHANNELS;
+            for (values, row) in pixels.chunks_exact(row_len).zip(0..) {
+                image.pixels_mut()[row_in(size, area, row)].copy_from_slice(values);
+            }
+        }
+    }
 }
 
 /// The pixels of `image` inside `area`, which must fit in it.

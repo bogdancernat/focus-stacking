@@ -8,7 +8,9 @@ mod placements_format;
 mod result_cache;
 mod result_header;
 mod result_placements;
+mod result_retouches;
 mod result_thumbnail;
+mod retouches_format;
 
 pub use cache_error::CacheError;
 pub use cache_key::CacheKey;

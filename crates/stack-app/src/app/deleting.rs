@@ -6,22 +6,15 @@ use std::time::Instant;
 
 use anyhow::Context as _;
 use eframe::egui;
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 
 use super::StackerApp;
+use crate::confirmation::{Confirmation, confirm};
 use crate::display_text::display_name;
 use crate::selection::index_after_removal;
 use crate::stack_result::StoredResult;
 
 /// Label of the confirmation dialog's button that deletes.
 const CONFIRM_BUTTON: &str = "Move to Trash";
-
-/// What the user answered in the confirmation dialog.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Confirmation {
-    Confirmed,
-    Cancelled,
-}
 
 impl StackerApp {
     /// Deletes the result of the stack at `index`, from the cache too, so it doesn't
@@ -31,8 +24,14 @@ impl StackerApp {
             return;
         };
         let number = index + 1;
-        // No confirmation: restacking brings the result back.
-        if let StoredResult::Cached(key) = result.stored {
+        let stored = result.stored.clone();
+        // Restacking brings a result back, but not its retouches.
+        if self.confirm_losing_retouches(&[index], "Remove Result") == Confirmation::Cancelled {
+            return;
+        }
+        if let StoredResult::Cached(key) = stored {
+            // Its retouches go too, so there is nothing to save or show again.
+            self.retouch.take_if(|session| session.key == key);
             let removed = self
                 .cache
                 .remove(key)
@@ -59,7 +58,7 @@ impl StackerApp {
         };
         let number = index + 1;
         let title = format!("Move Stack {number} to the Trash?");
-        if confirm(&title, &stack_description(&paths)) == Confirmation::Cancelled {
+        if confirm(&title, &stack_description(&paths), CONFIRM_BUTTON) == Confirmation::Cancelled {
             return;
         }
 
@@ -105,7 +104,7 @@ impl StackerApp {
         let name = display_name(&path).into_owned();
         let title = format!("Move {name} to the Trash?");
         let description = "You can put it back from the Trash in Finder.";
-        if confirm(&title, description) == Confirmation::Cancelled {
+        if confirm(&title, description, CONFIRM_BUTTON) == Confirmation::Cancelled {
             return;
         }
         let trashed = trash::delete(&path).with_context(|| format!("moving {name} to the Trash"));
@@ -148,22 +147,4 @@ fn stack_description(paths: &[PathBuf]) -> String {
         display_name(first),
         display_name(last),
     )
-}
-
-/// Shows a native dialog with `title` and `description`, asking whether to move files
-/// to the Trash.
-fn confirm(title: &str, description: &str) -> Confirmation {
-    let answer = MessageDialog::new()
-        .set_level(MessageLevel::Warning)
-        .set_title(title)
-        .set_description(description)
-        .set_buttons(MessageButtons::OkCancelCustom(
-            CONFIRM_BUTTON.to_owned(),
-            "Cancel".to_owned(),
-        ))
-        .show();
-    match answer {
-        MessageDialogResult::Custom(label) if label == CONFIRM_BUTTON => Confirmation::Confirmed,
-        _ => Confirmation::Cancelled,
-    }
 }

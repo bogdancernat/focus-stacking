@@ -1,18 +1,11 @@
-//! Retouching the shown result: starting and leaving, its keys, and what the user
+//! Retouching the shown result: following it and leaving, its keys, and what the user
 //! does in the viewer meanwhile.
 
-use std::sync::Arc;
-
-use anyhow::Context as _;
 use eframe::egui;
 use egui::{InputState, Key, Modifiers};
 
 use super::StackerApp;
 use crate::brush_settings::{BrushSettings, BrushTool};
-use crate::excluded_frames;
-use crate::result_display::ResultDisplay;
-use crate::retouch_session::RetouchSession;
-use crate::retouch_source::SourceFrames;
 use crate::retouch_view::{HistoryStep, Peek};
 use crate::stack_result::StoredResult;
 use crate::ui::retouch_bar::{REDO_SHORTCUT, RetouchAction, UNDO_SHORTCUT};
@@ -31,7 +24,7 @@ impl StackerApp {
                     self.show_error(&error);
                 }
             }
-            RetouchAction::Done => self.leave_retouch(),
+            RetouchAction::Done => self.leave_retouch(egui_ctx),
             RetouchAction::Step(step) => self.step_retouch(step),
             RetouchAction::SetBrush(settings) => self.brush = settings,
         }
@@ -41,7 +34,7 @@ impl StackerApp {
     /// result isn't. Call once per frame, after the shown result follows the selection.
     pub(super) fn follow_retouch(&mut self, egui_ctx: &egui::Context) {
         if !self.retouched_result_is_shown() {
-            self.leave_retouch();
+            self.leave_retouch(egui_ctx);
         }
         let Some(session) = &mut self.retouch else {
             return;
@@ -84,72 +77,20 @@ impl StackerApp {
             self.step_retouch(step);
         }
         if escape {
-            self.leave_retouch();
+            self.leave_retouch(ui.ctx());
         }
     }
 
-    /// Ends the retouching session, if any.
-    pub(super) fn leave_retouch(&mut self) {
-        if self.retouch.take().is_some() {
-            tracing::info!("Left retouching");
+    /// Ends the retouching session, if any, keeping what was retouched.
+    pub(super) fn leave_retouch(&mut self, egui_ctx: &egui::Context) {
+        self.finish_stroke();
+        let Some(session) = self.retouch.take() else {
+            return;
+        };
+        tracing::info!("Left retouching");
+        if session.changed {
+            self.refresh_retouched(session, egui_ctx);
         }
-    }
-
-    /// Starts retouching the shown result, or says why it can't be.
-    fn start_retouch(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
-        let (Some(stack), Some(folder)) = (self.selected_stack(), &self.folder) else {
-            return Ok(());
-        };
-        let frames = folder.selected_stack().map(|(frames, _)| frames);
-        let (Some(frames), Some(result), Some(shown)) =
-            (frames, self.results.get(stack), self.results.shown(stack))
-        else {
-            return Ok(());
-        };
-        let gpu = self.gpu.clone().context("retouching needs a GPU")?;
-        let StoredResult::Cached(key) = result.stored else {
-            anyhow::bail!("this result couldn't be saved to the cache, so it can't be retouched");
-        };
-        let placements = self
-            .cache
-            .placements(key)
-            .context("cannot read how the frames line up; restack to retouch")?
-            .filter(|placements| placements.frame_count() == result.stacked_frames.len());
-        let Some(placements) = placements else {
-            self.show_notice(
-                "Restack this stack to retouch it: its result was made by an older version"
-                    .to_owned(),
-            );
-            return Ok(());
-        };
-        let orientation = ResultDisplay::of(frames).orientation;
-        // Painting updates the texture in place, so it must not be a shrunken copy.
-        let upright = orientation.upright_size(result.size);
-        if shown.image.texture.size() != [upright.width as usize, upright.height as usize] {
-            anyhow::bail!(
-                "this result is too large for the GPU to show in full, so it can't be retouched"
-            );
-        }
-        let source_frames = SourceFrames {
-            gpu,
-            size: result.size,
-            frames: excluded_frames::subset(frames, &result.stacked_frames).frames,
-            placements: Arc::new(placements),
-            orientation,
-            // Three small curves.
-            curves: shown.curves.clone(),
-        };
-        let session = RetouchSession::start(
-            key,
-            source_frames,
-            result.stacked_frames.clone(),
-            self.viewport.centre(),
-            self.cache.clone(),
-            egui_ctx,
-        )?;
-        tracing::info!("Retouching the result of Stack {}", stack + 1);
-        self.retouch = Some(session);
-        Ok(())
     }
 
     /// Whether the viewer shows the result being retouched.

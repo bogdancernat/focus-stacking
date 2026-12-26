@@ -42,6 +42,9 @@ pub enum CacheError {
     /// The file saying how a result's frames line up with it can't be understood.
     #[error("the cached frame placements are damaged")]
     DamagedPlacements,
+    /// The file holding a result's retouches can't be understood, or is of another result.
+    #[error("the cached retouches are damaged")]
+    DamagedRetouches,
     /// The file isn't a cached result in a layout this version knows.
     #[error("the cached result is in an unknown format")]
     UnknownFormat,

@@ -12,7 +12,7 @@ use super::cache_key::CacheKey;
 use super::cached_result::{self, CachedResult};
 use super::eviction;
 use super::result_header::ResultHeader;
-use super::{result_placements, result_thumbnail};
+use super::{result_placements, result_retouches, result_thumbnail};
 use crate::byte_size::ByteSize;
 use crate::stack::{StackOutput, StackSettings};
 
@@ -26,8 +26,9 @@ pub(super) const PARTIAL_EXTENSION: &str = "partial";
 /// A folder of finished stacks, one file per [`CacheKey`], kept under a size limit.
 ///
 /// A 20 MP result takes about 160 MB. Past the limit, the least recently stored or
-/// read results are deleted first. Each result can have a small thumbnail beside it,
-/// and a record of how its frames line up with it, which go with it.
+/// read results are deleted first, except retouched ones: stacking again can't bring
+/// those back. Each result can have small files beside it that go with it: a thumbnail,
+/// how its frames line up with it, and its retouches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultCache {
     folder: PathBuf,
@@ -46,9 +47,10 @@ impl ResultCache {
         &self.folder
     }
 
-    /// Stores `output` under `key`, with its frame placements, replacing any earlier result. It was stacked from
-    /// `stacked_frames`, by index into the stack's frames, with `settings`. Then deletes
-    /// the least recently used results that no longer fit.
+    /// Stores `output` under `key`, with its frame placements, replacing any earlier
+    /// result and its retouches. It was stacked from `stacked_frames`, by index into the
+    /// stack's frames, with `settings`. Then deletes the least recently used results that
+    /// no longer fit.
     ///
     /// # Errors
     ///
@@ -67,8 +69,9 @@ impl ResultCache {
             source,
         })?;
         let path = self.path_of(key);
-        // First, so an earlier result's placements never end up beside this one.
+        // First, so what belongs to an earlier result never ends up beside this one.
         result_placements::remove_beside(&path).map_err(CacheError::Remove)?;
+        result_retouches::remove_beside(&path).map_err(CacheError::Remove)?;
         let partial = path.with_extension(PARTIAL_EXTENSION);
         let written = write_file(&partial, output, settings, stacked_frames)
             .and_then(|()| fs::rename(&partial, &path));
@@ -159,6 +162,7 @@ impl ResultCache {
         // They go first, so a failure never leaves them without their result.
         result_thumbnail::remove_beside(&path).map_err(CacheError::Remove)?;
         result_placements::remove_beside(&path).map_err(CacheError::Remove)?;
+        result_retouches::remove_beside(&path).map_err(CacheError::Remove)?;
         match fs::remove_file(&path) {
             Ok(()) => {
                 tracing::info!("Removed the cached result {key}");

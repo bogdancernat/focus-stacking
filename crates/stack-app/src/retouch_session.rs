@@ -1,29 +1,28 @@
 //! Retouching one result: the frame to copy from, and what picking it needs.
 
-use anyhow::Context as _;
 use eframe::egui;
 use egui::Pos2;
 use stack_core::{
-    CacheKey, ChangedArea, DepthMap, ImageSize, Orientation, ResultCache, RetouchCanvas,
+    CacheKey, ChangedArea, ImageSize, Orientation, ResultCache, RetouchCanvas, RetouchedTiles,
     StrokePoint, StrokeSource,
 };
 
 use crate::background_job::BackgroundJob;
 use crate::brush_settings::{BrushSettings, BrushTool};
+use crate::loaded_result::LoadedResult;
+use crate::result_display::ResultDisplay;
 use crate::retouch_source::{RetouchSource, SourceFrames};
 use crate::retouch_view::{HistoryStep, Peek, RetouchView, StepState};
-
-/// The result as read back from the cache.
-struct LoadedResult {
-    canvas: RetouchCanvas,
-    /// Which frame is sharpest where.
-    depth: DepthMap,
-}
 
 /// A result being retouched.
 pub struct RetouchSession {
     /// The key of the result in the cache.
     pub key: CacheKey,
+    /// Index of the stack in the folder open when retouching started.
+    pub stack: usize,
+    pub display: ResultDisplay,
+    /// Whether any retouch was made or undone.
+    pub changed: bool,
     pub peek: Peek,
     frames: SourceFrames,
     /// The stacked frames, by index into the stack's frames.
@@ -37,11 +36,12 @@ pub struct RetouchSession {
 }
 
 impl RetouchSession {
-    /// Starts retouching the result under `key` in `cache`, stacked from `frames`,
+    /// Starts retouching the result of the stack at `stack`, under `key` in `cache`, stacked from `frames`,
     /// which are the stack's frames at `stacked_frames`. First copies from the frame
     /// sharpest at `start_at`, in texture coordinates.
     pub fn start(
-        key: CacheKey,
+        (stack, key): (usize, CacheKey),
+        display: ResultDisplay,
         frames: SourceFrames,
         stacked_frames: Vec<usize>,
         start_at: Pos2,
@@ -49,16 +49,13 @@ impl RetouchSession {
         egui_ctx: &egui::Context,
     ) -> anyhow::Result<Self> {
         let loading = BackgroundJob::spawn("retouch load", egui_ctx, move |_| {
-            let result = cache
-                .load(key)
-                .context("cannot load the result to retouch")?;
-            Ok(LoadedResult {
-                canvas: RetouchCanvas::new(result.image),
-                depth: result.depth,
-            })
+            LoadedResult::read(key, &cache)
         })?;
         Ok(Self {
             key,
+            stack,
+            display,
+            changed: false,
             peek: Peek::default(),
             frames,
             stacked_frames,
@@ -126,11 +123,17 @@ impl RetouchSession {
         loaded.canvas.take_changes()
     }
 
-    /// Lifts the brush, ending the stroke being painted, if any.
-    pub fn finish_stroke(&mut self) {
-        if let Some(loaded) = &mut self.loaded {
-            loaded.canvas.finish_stroke();
-        }
+    /// Lifts the brush, ending the stroke being painted, if any. Returns whether that
+    /// stroke changed anything.
+    pub fn finish_stroke(&mut self) -> bool {
+        self.loaded
+            .as_mut()
+            .is_some_and(|loaded| loaded.canvas.finish_stroke())
+    }
+
+    /// What is retouched so far, once the result has loaded.
+    pub fn retouches(&self) -> Option<&RetouchedTiles> {
+        Some(self.loaded.as_ref()?.canvas.retouched())
     }
 
     /// Undoes or redoes one stroke. Returns the areas that changed.

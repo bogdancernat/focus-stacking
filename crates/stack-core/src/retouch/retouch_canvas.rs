@@ -1,15 +1,13 @@
 //! A result being painted on: the untouched result, and what strokes changed.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
-use std::sync::Arc;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
-
+use super::active_stroke::ActiveStroke;
 use super::brush::Brush;
 use super::history::History;
-use super::retouched_tiles::{RetouchedTiles, TilePixels, copied_area};
-use super::stroke::{Stroke, StrokePoint, StrokeReach};
+use super::retouched_tiles::{RetouchedTiles, copied_area};
+use super::stroke::StrokePoint;
 use super::tile::TileIndex;
 use crate::raster::{ImageSize, LinearImage};
 
@@ -33,19 +31,6 @@ pub struct ChangedArea {
     pub image: LinearImage,
 }
 
-/// The stroke being painted, and what it changed.
-struct ActiveStroke {
-    stroke: Stroke,
-    tiles: BTreeMap<TileIndex, TouchedTile>,
-}
-
-/// A tile that the stroke being painted touches.
-struct TouchedTile {
-    /// Its pixels before the stroke, `None` where still the result's.
-    earlier: Option<TilePixels>,
-    reach: StrokeReach,
-}
-
 /// A result being retouched. The result itself never changes: strokes are kept as the
 /// tiles they touch.
 pub struct RetouchCanvas {
@@ -58,10 +43,18 @@ pub struct RetouchCanvas {
 }
 
 impl RetouchCanvas {
-    /// Starts on `result`, not retouched yet.
-    pub fn new(result: LinearImage) -> Self {
+    /// Starts on `result` with its `earlier` retouches, if it has any. Those can be
+    /// erased, but not undone.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `earlier` belongs to a result of another size.
+    pub fn new(result: LinearImage, earlier: Option<RetouchedTiles>) -> Self {
+        let size = result.size();
+        let retouched = earlier.unwrap_or_else(|| RetouchedTiles::none(size));
+        assert_eq!(retouched.size, size, "retouches of another result");
         Self {
-            retouched: RetouchedTiles::none(result.size()),
+            retouched,
             result,
             active: None,
             history: History::default(),
@@ -72,6 +65,11 @@ impl RetouchCanvas {
     /// Width and height of the result.
     pub fn size(&self) -> ImageSize {
         self.result.size()
+    }
+
+    /// What is retouched so far.
+    pub fn retouched(&self) -> &RetouchedTiles {
+        &self.retouched
     }
 
     /// Whether a stroke is being painted.
@@ -92,64 +90,26 @@ impl RetouchCanvas {
         };
         let size = self.result.size();
         assert_eq!(source.size(), size, "a frame must be the result's size");
-        let active = self.active.get_or_insert_with(|| ActiveStroke {
-            stroke: Stroke::new(brush),
-            tiles: BTreeMap::new(),
-        });
-        let Some(segment) = active.stroke.move_to(point) else {
-            return;
-        };
-        let brush = active.stroke.brush;
-        let tiles: Vec<(TileIndex, TouchedTile)> = TileIndex::near(&segment, brush, size)
-            .into_iter()
-            .filter_map(|tile| {
-                let touched = match active.tiles.remove(&tile) {
-                    Some(touched) => touched,
-                    None => TouchedTile {
-                        earlier: self.retouched.tiles.get(&tile).cloned(),
-                        reach: StrokeReach::none(tile.area(size)?),
-                    },
-                };
-                Some((tile, touched))
-            })
-            .collect();
-        // Each tile is made again from before the stroke with all of the stroke, so parts
-        // it passes twice are covered no more than others.
-        let result = &self.result;
-        let painted: Vec<_> = tiles
-            .into_par_iter()
-            .filter_map(|(tile, mut touched)| {
-                touched.reach.add(&segment);
-                // One tile, 256 KB at most, copied so the earlier one stays for undo.
-                let mut pixels = match &touched.earlier {
-                    Some(earlier) => earlier.to_vec(),
-                    None => copied_area(result, tile.area(size)?),
-                };
-                let covered = touched.reach.blend(brush, source, &mut pixels);
-                covered.then(|| (tile, touched, Arc::new(pixels)))
-            })
-            .collect();
-        for (tile, touched, pixels) in painted {
-            active.tiles.insert(tile, touched);
-            self.retouched.tiles.insert(tile, pixels);
-            self.changed.insert(tile);
-        }
+        let active = self
+            .active
+            .get_or_insert_with(|| ActiveStroke::start(brush));
+        let changed = active.paint(point, source, &self.result, &mut self.retouched);
+        self.changed.extend(changed);
     }
 
-    /// Lifts the brush, ending the stroke being painted, if any.
-    pub fn finish_stroke(&mut self) {
+    /// Lifts the brush, ending the stroke being painted, if any. Returns whether that
+    /// stroke changed anything.
+    pub fn finish_stroke(&mut self) -> bool {
         let Some(stroke) = self.active.take() else {
-            return;
+            return false;
         };
         // A stroke past the image's edge changes nothing, so there is nothing to undo.
-        if !stroke.tiles.is_empty() {
-            let before = stroke.tiles.into_iter();
-            self.history.add(
-                before
-                    .map(|(tile, touched)| (tile, touched.earlier))
-                    .collect(),
-            );
+        let step = stroke.into_step();
+        if step.is_empty() {
+            return false;
         }
+        self.history.add(step);
+        true
     }
 
     /// Takes the last stroke back. Does nothing during a stroke, or without one to undo.

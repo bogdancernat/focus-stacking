@@ -39,7 +39,7 @@ pub enum StoredResult {
 }
 
 impl StoredResult {
-    /// Runs `read` on the full-size image and depth map, loading them from `cache` if
+    /// Runs `read` on the full-size image, retouches included, and depth map, loading them from `cache` if
     /// needed. Slow: call it off the UI thread.
     pub fn read<T>(
         &self,
@@ -49,7 +49,7 @@ impl StoredResult {
         match self {
             Self::Cached(key) => {
                 let cached = cache
-                    .load(*key)
+                    .load_retouched(*key)
                     .context("cannot load the result from the cache")?;
                 Ok(read(&cached.image, &cached.depth))
             }
