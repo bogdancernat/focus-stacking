@@ -81,6 +81,7 @@ impl RetouchSession {
             settings,
             undo: step_state(canvas.is_some_and(RetouchCanvas::can_undo)),
             redo: step_state(canvas.is_some_and(RetouchCanvas::can_redo)),
+            reset: step_state(canvas.is_some_and(|canvas| !canvas.retouched().is_empty())),
             // Out of the way of a stroke.
             areas: self.overlays.areas().filter(|_| !self.is_painting()),
             highlight: self.overlays.highlight,
@@ -169,6 +170,16 @@ impl RetouchSession {
             HistoryStep::Undo => loaded.canvas.undo(),
             HistoryStep::Redo => loaded.canvas.redo(),
         }
+        self.overlays.forget_retouched();
+        loaded.canvas.take_changes()
+    }
+
+    /// Brings the whole stacked result back. Returns the areas that changed.
+    pub fn reset(&mut self) -> Vec<ChangedArea> {
+        let Some(loaded) = &mut self.loaded else {
+            return Vec::new();
+        };
+        loaded.canvas.reset();
         self.overlays.forget_retouched();
         loaded.canvas.take_changes()
     }

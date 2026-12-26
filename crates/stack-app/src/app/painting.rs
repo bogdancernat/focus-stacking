@@ -3,6 +3,7 @@
 use stack_core::ChangedArea;
 
 use super::StackerApp;
+use crate::confirmation::{self, Confirmation};
 use crate::retouch_view::HistoryStep;
 use crate::ui::brush_canvas::{BrushContact, CanvasGesture};
 
@@ -43,10 +44,32 @@ impl StackerApp {
     pub(super) fn step_retouch(&mut self, step: HistoryStep) {
         if let Some(session) = &mut self.retouch {
             let changes = session.step(step);
-            if changes.is_empty() {
-                return;
-            }
-            self.show_retouch_changes(&changes);
+            self.keep_retouch_changes(&changes);
+        }
+    }
+
+    /// Asks the user to confirm, then takes back everything retouched on the result.
+    pub(super) fn reset_retouches(&mut self) {
+        let answer = confirmation::confirm(
+            "Reset all retouches?",
+            "This brings back the stacked result as it was before any painting, including \
+            what you painted earlier. You can undo it only until you close Retouch.",
+            "Reset All",
+        );
+        if answer == Confirmation::Cancelled {
+            return;
+        }
+        if let Some(session) = &mut self.retouch {
+            let changes = session.reset();
+            tracing::info!("Reset the retouches: {} tiles", changes.len());
+            self.keep_retouch_changes(&changes);
+        }
+    }
+
+    /// Shows and saves `changes` to the result being retouched, if there are any.
+    fn keep_retouch_changes(&mut self, changes: &[ChangedArea]) {
+        if !changes.is_empty() {
+            self.show_retouch_changes(changes);
             self.save_retouches();
         }
     }

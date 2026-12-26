@@ -25,7 +25,7 @@ pub const REDO_SHORTCUT: KeyboardShortcut =
 pub const HIGHLIGHT_KEY: Key = Key::A;
 
 /// Narrowest bar that holds everything in one row, in points.
-const SINGLE_ROW_WIDTH: f32 = 800.0;
+const SINGLE_ROW_WIDTH: f32 = 900.0;
 
 /// Extra space before the row's first icon, so it clears the bar's rounded corner.
 const LEFT_TEXT_PADDING: f32 = 6.0;
@@ -39,6 +39,8 @@ pub enum RetouchAction {
     Done,
     /// Undo or redo a stroke.
     Step(HistoryStep),
+    /// Take back everything retouched, once the user confirms.
+    Reset,
     /// Paint with the brush set like this.
     SetBrush(BrushSettings),
     /// Highlight where the source frame is in focus, or stop.
@@ -86,7 +88,7 @@ fn row<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui) -> R) -> R
     add_contents(&mut row)
 }
 
-/// Undo, Redo and Done, at the row's right end.
+/// Undo, Redo, Reset all and Done, at the row's right end.
 fn ending(ui: &mut egui::Ui, retouch: &RetouchView<'_>) -> Option<RetouchAction> {
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let accent = theme::palette(ui.ctx()).accent;
@@ -99,9 +101,12 @@ fn ending(ui: &mut egui::Ui, retouch: &RetouchView<'_>) -> Option<RetouchAction>
             .on_hover_text("Stop retouching (Esc)")
             .clicked();
         ui.separator();
+        let reset = reset_button(ui, retouch.reset);
         let step = history_buttons(ui, retouch);
         if done {
             Some(RetouchAction::Done)
+        } else if reset {
+            Some(RetouchAction::Reset)
         } else {
             step.map(RetouchAction::Step)
         }
@@ -148,6 +153,15 @@ fn highlight_button(ui: &mut egui::Ui, highlight: FocusHighlight) -> Option<Reto
     );
     let clicked = ui.add(button).on_hover_text(hint).clicked();
     clicked.then(|| RetouchAction::Highlight(highlight.toggled()))
+}
+
+/// The button that takes back everything retouched. Returns whether it was clicked.
+fn reset_button(ui: &mut egui::Ui, state: StepState) -> bool {
+    let label = (widgets::icon(icons::ARROW_COUNTER_CLOCKWISE), "Reset all");
+    let button = widgets::toolbar_button(label);
+    ui.add_enabled(state == StepState::Available, button)
+        .on_hover_text("Remove all retouches from this result")
+        .clicked()
 }
 
 /// Undo and Redo, laid out right to left. Returns the one clicked.

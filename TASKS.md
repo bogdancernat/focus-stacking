@@ -698,8 +698,9 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - Focus areas (<kbd>A</kbd>) highlights where the picked frame is in focus, from the depth map: used by the
     result, about as sharp, or blurrier.
   - Erase outlines what is retouched.
+  - Reset all takes back everything retouched, once confirmed.
   - ✔ Check: turn on Focus areas, step through frames with the arrow keys and watch the teal move. Paint a spot,
-    switch to Erase, and erase a little past the outline until it is gone.
+    switch to Erase, and erase a little past the outline until it is gone. Paint again, then Reset all.
 
 ---
 

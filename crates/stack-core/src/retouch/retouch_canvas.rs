@@ -135,6 +135,18 @@ impl RetouchCanvas {
         }
     }
 
+    /// Brings the whole untouched result back, as one step that can be undone. Does
+    /// nothing during a stroke, or without retouches.
+    pub fn reset(&mut self) {
+        if self.active.is_some() || self.retouched.is_empty() {
+            return;
+        }
+        let tiles = std::mem::take(&mut self.retouched.tiles);
+        self.changed.extend(tiles.keys());
+        let step = tiles.into_iter().map(|(tile, pixels)| (tile, Some(pixels)));
+        self.history.add(step.collect());
+    }
+
     /// Whether there is a stroke to undo.
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()

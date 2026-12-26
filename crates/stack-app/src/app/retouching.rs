@@ -26,6 +26,7 @@ impl StackerApp {
             }
             RetouchAction::Done => self.leave_retouch(egui_ctx),
             RetouchAction::Step(step) => self.step_retouch(step),
+            RetouchAction::Reset => self.reset_retouches(),
             RetouchAction::SetBrush(settings) => self.brush = settings,
             RetouchAction::Highlight(highlight) => {
                 if let Some(session) = &mut self.retouch {

@@ -174,3 +174,26 @@ fn changed_cells_follow_painting_and_erasing() {
     canvas.finish_stroke();
     assert!(!canvas.changed_cells().changed.contains(&true));
 }
+
+#[test]
+fn a_reset_clears_earlier_retouches_too_and_can_be_undone() {
+    let mut earlier = RetouchCanvas::new(image(0.0), None);
+    stroke(
+        &mut earlier,
+        StrokeSource::Frame(&image(1.0)),
+        &[(20.0, 20.0)],
+    );
+    let mut canvas = RetouchCanvas::new(image(0.0), Some(earlier.retouched));
+    stroke(
+        &mut canvas,
+        StrokeSource::Frame(&image(1.0)),
+        &[(200.0, 20.0)],
+    );
+    canvas.take_changes();
+    canvas.reset();
+    assert!(canvas.retouched().is_empty());
+    assert_eq!(canvas.take_changes().len(), 2);
+    canvas.undo();
+    assert_eq!(at(&canvas, 20, 20), 1.0);
+    assert_eq!(at(&canvas, 200, 20), 1.0);
+}

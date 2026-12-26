@@ -41,6 +41,8 @@ pub struct RetouchView<'a> {
     /// The strokes that can be undone and redone.
     pub undo: StepState,
     pub redo: StepState,
+    /// Whether anything is retouched that can be reset.
+    pub reset: StepState,
     /// Where the source frame is in focus, while that shows.
     pub areas: Option<TextureId>,
     /// Whether that is asked for.
