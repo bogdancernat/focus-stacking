@@ -4,43 +4,17 @@ use std::path::PathBuf;
 
 use anyhow::Context as _;
 use eframe::egui;
-use egui::{Key, Modifiers};
 
 use super::StackerApp;
 use crate::confirmation::Confirmation;
 use crate::display_text::display_name;
 use crate::selected_entries::SelectedEntries;
 use crate::trash_files;
-use crate::view_mode::ViewerLayout;
 
 /// Most file names the confirmation dialog lists, so it stays a readable size.
 const MAX_LISTED_NAMES: usize = 5;
 
 impl StackerApp {
-    /// Deletes the selected single images on <kbd>Delete</kbd>, once the user confirms.
-    /// Does nothing while a stack is shown.
-    pub(super) fn delete_singles_on_key(&mut self, ui: &egui::Ui) {
-        // While a stack is being renamed, Delete edits its name. The grid shows no image.
-        if ui.ctx().text_edit_focused() || self.layout == ViewerLayout::Grid {
-            return;
-        }
-        let Some(folder) = &self.folder else {
-            return;
-        };
-        if folder.shown_single().is_none() {
-            return;
-        }
-        // egui calls a Mac's Delete key Backspace, and Fn+Delete Delete.
-        let pressed = ui.input_mut(|input| {
-            input.consume_key(Modifiers::NONE, Key::Backspace)
-                || input.consume_key(Modifiers::NONE, Key::Delete)
-        });
-        if pressed {
-            let selected = folder.selected_singles.clone();
-            self.delete_singles(&selected, ui.ctx());
-        }
-    }
-
     /// Asks the user to confirm, then moves the single images at `indices` to the Trash
     /// and removes them from the library.
     pub(super) fn delete_singles(&mut self, indices: &SelectedEntries, egui_ctx: &egui::Context) {

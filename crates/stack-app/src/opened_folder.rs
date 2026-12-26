@@ -1,5 +1,7 @@
 //! The folder the user opened: its grouped RAW files, the selection, thumbnails and preview.
 
+mod piling;
+mod removing;
 mod rescanning;
 mod selecting;
 mod selecting_singles;
@@ -7,7 +9,7 @@ mod selecting_singles;
 use std::path::PathBuf;
 
 use eframe::egui;
-use stack_core::ResultCache;
+use stack_core::{CacheKey, ResultCache};
 
 use crate::background_job::BackgroundJob;
 use crate::frame_preview::FramePreview;
@@ -17,11 +19,7 @@ use crate::scanned_folder::ScannedFolder;
 use crate::selected_entries::SelectedEntries;
 use crate::selection::Selection;
 use crate::stack_filter::StackFilter;
-use crate::thumbnails::{THUMBNAIL_EDGE, Thumbnails};
-
-/// Longest edge of a print's image in the pile of selected single images, in pixels: about
-/// its size on a 2× display.
-const PILE_IMAGE_EDGE: u32 = 900;
+use crate::thumbnails::{LARGE_THUMBNAIL_EDGE, THUMBNAIL_EDGE, Thumbnails};
 
 /// What is known so far about the files in the opened folder.
 pub enum FolderContents {
@@ -44,10 +42,12 @@ pub struct OpenedFolder {
     /// single image is shown, and nothing while a stack is.
     pub selected_singles: SelectedEntries,
     pub thumbnails: Thumbnails,
-    /// The prints the viewer shows while several single images are selected.
+    /// The prints the viewer shows while several entries are selected.
     pub pile: ImagePile,
     /// The images on those prints: larger than thumbnails, so only those are kept.
     pub pile_images: Thumbnails,
+    /// The results on the prints of stacks that have one, as large.
+    pub pile_results: ResultThumbnails,
     /// The thumbnails of its stacks' results.
     pub result_thumbnails: ResultThumbnails,
     /// Which stacks the library shows. Back to All for each folder opened.
@@ -71,7 +71,8 @@ impl OpenedFolder {
     ) -> anyhow::Result<Self> {
         tracing::info!("Opening folder {}", path.display());
 
-        let result_thumbnails = ResultThumbnails::new(cache.clone());
+        let result_thumbnails = ResultThumbnails::new(cache.clone(), THUMBNAIL_EDGE);
+        let pile_results = ResultThumbnails::new(cache.clone(), LARGE_THUMBNAIL_EDGE);
         let folder = path.clone();
         let scan_cache = cache.clone();
         let job = BackgroundJob::spawn("folder-scan", egui_ctx, move |job| {
@@ -86,7 +87,8 @@ impl OpenedFolder {
             selected_singles: SelectedEntries::default(),
             thumbnails: Thumbnails::new(THUMBNAIL_EDGE),
             pile: ImagePile::default(),
-            pile_images: Thumbnails::new(PILE_IMAGE_EDGE),
+            pile_images: Thumbnails::new(LARGE_THUMBNAIL_EDGE),
+            pile_results,
             result_thumbnails,
             stack_filter: StackFilter::default(),
             preview: FramePreview::new(),
@@ -102,6 +104,7 @@ impl OpenedFolder {
     pub fn poll(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
         self.thumbnails.poll(egui_ctx);
         self.pile_images.poll(egui_ctx);
+        self.pile_results.poll(egui_ctx);
         self.follow_pile(egui_ctx);
         self.result_thumbnails.poll(egui_ctx);
         self.preview.poll(egui_ctx);
@@ -139,6 +142,12 @@ impl OpenedFolder {
         }
     }
 
+    /// Forgets the thumbnails of the result under `key`, because it changed or went.
+    pub fn forget_result_thumbnails(&mut self, key: CacheKey) {
+        self.result_thumbnails.forget(key);
+        self.pile_results.forget(key);
+    }
+
     /// The files of the stack at `index`, in shot order, or `None` if there is no such stack.
     pub fn stack_paths(&self, index: usize) -> Option<Vec<PathBuf>> {
         let stack = self.scanned()?.groups.stacks.get(index)?;
@@ -155,37 +164,5 @@ impl OpenedFolder {
     pub fn single_path(&self, index: usize) -> Option<PathBuf> {
         let single = self.scanned()?.groups.singles.get(index)?;
         Some(single.path.clone())
-    }
-
-    /// Forgets the stack at `index`, e.g. after its files were moved to the Trash.
-    ///
-    /// If it was shown, the stack that takes its place in the list is selected instead.
-    pub fn remove_stack(&mut self, index: usize, egui_ctx: &egui::Context) {
-        let Some(scanned) = self.scanned_mut() else {
-            return;
-        };
-        if index >= scanned.groups.stacks.len() {
-            return;
-        }
-        scanned.remove_stack(index);
-        let remaining = scanned.groups.stacks.len();
-        // A rescan under way may still list the files, and would bring them back.
-        self.watch = None;
-        self.selected_stacks = self.selected_stacks.after_removal(index);
-
-        let Some(selection) = self.selection else {
-            return;
-        };
-        if let Some(shifted) = selection.after_stack_removed(index) {
-            self.selection = Some(shifted);
-            return;
-        }
-        // Show nothing rather than a file that is gone.
-        self.selection = None;
-        self.preview = FramePreview::new();
-        // The next stack has moved up into this place; past the end, take the new last one.
-        if let Some(last) = remaining.checked_sub(1) {
-            self.select_stack(index.min(last), egui_ctx);
-        }
     }
 }

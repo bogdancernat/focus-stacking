@@ -2,7 +2,7 @@
 //!
 //! In Frame mode, shows the selected file: its embedded JPEG, then its decoded RAW.
 //! In Result mode, shows the selected stack's result. Scroll zooms, dragging pans.
-//! Several selected single images are scattered like prints on a table.
+//! Several selected stacks or single images are scattered like prints on a table.
 //! In the grid layout, shows the shown folder's stacks side by side instead.
 //!
 //! The viewer only places the image. [`Glass`] paints it on the canvas behind the
@@ -18,7 +18,7 @@ use crate::retouch_view::{Peek, RetouchView};
 use crate::tile_size::TileSize;
 use crate::ui::brush_canvas::{BrushState, CanvasGesture};
 use crate::ui::glass::{Glass, PlacedImage};
-use crate::ui::image_pile;
+use crate::ui::image_pile::{self, PileAction};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
 use crate::ui::retouch_bar::{self, RetouchAction};
@@ -48,6 +48,8 @@ pub struct ViewerResponse {
     pub gesture: Option<CanvasGesture>,
     /// What the user asked for with the Retouch button or in its bar.
     pub retouch: Option<RetouchAction>,
+    /// What the user asked for under the pile of selected entries.
+    pub pile: Option<PileAction>,
     /// What the user asked for on a stack in the grid.
     pub grid_action: Option<LibraryAction>,
 }
@@ -87,12 +89,15 @@ pub fn show(
                     tile_size: picks.tile_size,
                     gesture: None,
                     retouch: None,
+                    pile: None,
                     grid_action: stack_grid::show(ui, library, choice.tile_size),
                 };
             }
             let folder = library.folder;
-            let pile = folder.filter(|folder| folder.selected_singles.is_several());
-            // A pile shows no single file that the toolbar could tell about.
+            let pile = folder.filter(|folder| folder.shows_pile());
+            // A pile shows no single file or result that the toolbar could tell about.
+            let result = result.filter(|_| pile.is_none());
+            let shown = choice.mode.shown_with(result);
             let shown_file = folder.filter(|_| pile.is_none());
             let raw_decode = shown_file.and_then(|folder| folder.preview.raw_decode());
             let toggle =
@@ -127,9 +132,10 @@ pub fn show(
                 overlays: retouch.map_or([None; 2], |retouch| [retouch.areas, retouch.retouched]),
                 gesture: None,
             };
+            let mut pile_action = None;
             let image = match (shown, result, folder) {
                 (_, _, Some(folder)) if pile.is_some() => {
-                    image_pile::show(ui, folder);
+                    pile_action = image_pile::show(ui, folder, library.pile_offer.as_ref());
                     None
                 }
                 (ViewMode::Result, Some(result), _)
@@ -158,6 +164,7 @@ pub fn show(
                 tile_size: None,
                 gesture: canvas.gesture,
                 retouch: picks.retouch.or(bar_action),
+                pile: pile_action,
                 grid_action: None,
             }
         })

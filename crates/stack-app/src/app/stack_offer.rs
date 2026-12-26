@@ -31,6 +31,19 @@ impl StackerApp {
         )
     }
 
+    /// The Stack action under the pile of several selected stacks, if there is one.
+    pub(super) fn pile_offer(&self) -> Option<Offer> {
+        if !self.several_stacks_selected() {
+            return None;
+        }
+        let mut offer = self.several_stacks_offer();
+        if self.stack_run.is_some() {
+            offer.availability =
+                Availability::Unavailable("Already stacking: the inspector shows how far it is");
+        }
+        Some(offer)
+    }
+
     /// The selected stacks Stack stacks: those without an up-to-date result, or all of
     /// them when every one is up to date.
     pub(super) fn stacks_to_stack(&self) -> Vec<usize> {

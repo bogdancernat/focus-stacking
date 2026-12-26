@@ -14,6 +14,7 @@ use crate::selected_entries::{EntryClick, SelectedEntries};
 use crate::stack_filter::StackFilter;
 use crate::stack_names::StackNames;
 use crate::stack_result::StackResults;
+use crate::ui::action_row::Offer;
 use crate::ui::entry_thumbnails::EntryThumbnails;
 use crate::ui::folder_list;
 use crate::ui::folder_switcher;
@@ -47,6 +48,8 @@ pub struct Library<'a> {
     pub names: &'a StackNames,
     /// The file each stack was last exported to.
     pub exported: &'a ExportedFiles,
+    /// The Stack action for several selected stacks, shown under their pile.
+    pub pile_offer: Option<Offer>,
 }
 
 impl Library<'_> {
@@ -86,8 +89,8 @@ pub enum LibraryAction {
     RemoveResult(usize),
     /// Show the file the stack at this index was last exported to in the Finder.
     ShowInFinder(usize),
-    /// Move the files of the stack at this index to the Trash, once the user confirms.
-    DeleteStack(usize),
+    /// Move the files of the stacks at these indices to the Trash, once the user confirms.
+    DeleteStacks(SelectedEntries),
     /// Move the single images at these indices to the Trash, once the user confirms.
     DeleteSingles(SelectedEntries),
     /// Name the stack at this index; a blank name takes its name away.

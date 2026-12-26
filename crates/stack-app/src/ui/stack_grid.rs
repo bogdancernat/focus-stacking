@@ -153,7 +153,7 @@ fn tile(ui: &mut egui::Ui, tiles: &Tiles<'_>, index: usize) -> Option<LibraryAct
     }
     let exported = folder.key(index).and_then(|key| marks.exported.get(key));
     let result = marks.results.get(index);
-    let menu = stack_row::context_menu(&response, index, &title, result, exported);
+    let menu = stack_row::context_menu(&response, index, &title, result, exported, marks);
     let clicked = if response.double_clicked() {
         Some(LibraryAction::OpenStack(index))
     } else if response.clicked() {

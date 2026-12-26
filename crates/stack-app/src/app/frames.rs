@@ -10,8 +10,12 @@ use crate::ui::filmstrip::{FilmstripAction, Strip};
 use crate::view_mode::ViewMode;
 
 impl StackerApp {
-    /// The selected stack's frames for the filmstrip, if a stack is selected.
+    /// The selected stack's frames for the filmstrip, if one stack is selected.
     pub(super) fn filmstrip(&self) -> Option<Strip<'_>> {
+        // The pile stands for several stacks, so one's frames would mislead.
+        if self.shows_pile() {
+            return None;
+        }
         let index = self.selected_stack()?;
         let folder = self.folder.as_ref()?;
         let (stack, shown_frame) = folder.selected_stack()?;

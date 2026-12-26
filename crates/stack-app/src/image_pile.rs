@@ -1,4 +1,4 @@
-//! The pile of prints that stands for several selected single images: thrown on the
+//! The pile of prints that stands for several selected stacks or images: thrown on the
 //! table one by one, each staying where it landed.
 
 use std::f32::consts::PI;
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::Vec2;
 
 /// Most prints in the pile. More would hide each other, and the caption tells how many
-/// images are selected.
+/// entries are selected.
 const MAX_PRINTS: usize = 7;
 /// How far from the middle a print can land, in print heights: wider than tall, as the
 /// viewer is.
@@ -144,7 +144,8 @@ impl ImagePile {
             .any(|print| now < print.thrown_at + THROW_TIME)
     }
 
-    fn contains(&self, path: &Path) -> bool {
+    /// Whether the print of `path` is in the pile.
+    pub fn contains(&self, path: &Path) -> bool {
         self.0.iter().any(|print| print.path == path)
     }
 

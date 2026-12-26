@@ -2,7 +2,6 @@
 
 mod rescanning;
 
-use std::mem;
 use std::sync::Arc;
 
 use anyhow::Context as _;
@@ -12,7 +11,6 @@ use stack_core::{
 };
 
 use crate::result_display::ResultDisplay;
-use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
 
 /// A stack that finished.
@@ -158,21 +156,6 @@ impl StackResults {
         self.shown.take_if(|shown| shown.stack == stack);
         self.loading.take_if(|load| load.stack == stack);
         Some(self.results.swap_remove(position))
-    }
-
-    /// Drops the result of the stack at `removed`, and moves the indices of the
-    /// stacks after it up by one.
-    pub fn remove_stack(&mut self, removed: usize) {
-        let kept = mem::take(&mut self.results)
-            .into_iter()
-            .filter_map(|mut result| {
-                result.stack = index_after_removal(result.stack, removed)?;
-                Some(result)
-            });
-        self.results = kept.collect();
-        // Their indices are stale. The selection's result reloads on the next frame.
-        self.shown = None;
-        self.loading = None;
     }
 
     fn poll_load(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {

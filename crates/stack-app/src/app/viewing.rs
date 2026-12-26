@@ -5,6 +5,7 @@ use eframe::egui;
 use egui::{Key, Modifiers};
 
 use super::StackerApp;
+use crate::opened_folder::OpenedFolder;
 use crate::result_display::ResultDisplay;
 use crate::result_view::ResultView;
 use crate::selection::Selection;
@@ -92,6 +93,11 @@ impl StackerApp {
             .is_some_and(|folder| folder.selected_stacks.is_several())
     }
 
+    /// Whether several entries are selected, so the viewer shows their pile.
+    pub(super) fn shows_pile(&self) -> bool {
+        self.folder.as_ref().is_some_and(OpenedFolder::shows_pile)
+    }
+
     /// The selected stack's finished result, if it has one.
     pub(super) fn selected_result(&self) -> Option<&StackResult> {
         self.results.get(self.selected_stack()?)
@@ -102,10 +108,11 @@ impl StackerApp {
     /// panel, so a focused button never also takes Space as a click.
     pub(super) fn switch_view_on_keys(&mut self, ui: &egui::Ui) {
         // While a stack is being renamed, Space and D are typed into its name. The grid
-        // shows no image to switch. While retouching, Space pans.
+        // and the pile show no image to switch. While retouching, Space pans.
         if ui.ctx().text_edit_focused()
             || self.layout == ViewerLayout::Grid
             || self.retouch.is_some()
+            || self.shows_pile()
         {
             return;
         }

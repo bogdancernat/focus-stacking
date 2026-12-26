@@ -21,13 +21,23 @@ impl PreviewWithThumbnail {
     /// Pairs `previews` with a thumbnail.
     /// Shrinking a full-size image takes a while: call it off the UI thread.
     pub fn new(previews: LookPreviews) -> Self {
-        let source = previews.camera.as_ref().unwrap_or(&previews.base);
-        let thumbnail = source.thumbnail(thumbnails::THUMBNAIL_EDGE);
+        let thumbnail = shrunk(&previews, thumbnails::THUMBNAIL_EDGE);
         Self {
             previews,
             thumbnail,
         }
     }
+
+    /// A larger thumbnail, to cache beside a result. Slow, like [`Self::new`].
+    pub fn large_thumbnail(&self) -> PreviewImage {
+        shrunk(&self.previews, thumbnails::LARGE_THUMBNAIL_EDGE)
+    }
+}
+
+/// `previews` at most `max_edge` pixels on a side, in the camera look when there is one.
+fn shrunk(previews: &LookPreviews, max_edge: u32) -> PreviewImage {
+    let source = previews.camera.as_ref().unwrap_or(&previews.base);
+    source.thumbnail(max_edge)
 }
 
 /// An image uploaded for the viewer, with its filmstrip thumbnail.

@@ -191,7 +191,7 @@ fn no_stack_hint(ui: &mut egui::Ui) {
     ui.centered_and_justified(|ui| {
         ui.label(widgets::icon_and_text(
             icons::FILM_STRIP,
-            "Select a stack to see its frames here",
+            "Select one stack to see its frames here",
             text_weak,
         ));
     });

@@ -52,6 +52,7 @@ impl StackerApp {
             stacking: self.stack_run.as_ref().map(|run| run.stack),
             names: &self.stack_names,
             exported: &self.exported_files,
+            pile_offer: self.pile_offer(),
         }
     }
 
@@ -66,7 +67,7 @@ impl StackerApp {
             (LibraryAction::AddFolder, _) => self.pick_and_add_folders(egui_ctx),
             (LibraryAction::ShowFolder(path), _) => self.show_library_folder(&path, egui_ctx),
             (LibraryAction::RemoveFolder(path), _) => self.remove_library_folder(&path),
-            (LibraryAction::DeleteStack(index), _) => self.delete_stack(index, egui_ctx),
+            (LibraryAction::DeleteStacks(indices), _) => self.delete_stacks(&indices, egui_ctx),
             (LibraryAction::DeleteSingles(indices), _) => self.delete_singles(&indices, egui_ctx),
             (LibraryAction::RenameStack(index, name), _) => self.rename_stack(index, &name),
             (LibraryAction::RemoveResult(index), _) => self.remove_result(index),

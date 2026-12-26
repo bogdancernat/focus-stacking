@@ -3,7 +3,6 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use crate::selection::index_after_removal;
 use crate::stack_moves::StackMoves;
 
 /// Where the running stack stands in its batch, such as "Stack 3 of 7".
@@ -83,25 +82,15 @@ impl StackQueue {
         }
     }
 
-    /// Follows the removal of the stack at `removed` from the folder: a waiting stack
-    /// that was removed leaves the batch, and the stacks after it move up by one.
-    pub fn after_stack_removed(&mut self, removed: usize) {
-        self.reindex_waiting(|stack| index_after_removal(stack, removed));
-    }
-
-    /// Follows a rescan of the folder: a waiting stack whose files changed leaves the
-    /// batch, and the others move to their new indices.
+    /// Follows the folder's stacks when some are deleted or it is scanned again: a
+    /// waiting stack that is gone leaves the batch, and the others move to their new
+    /// indices.
     pub fn follow_moves(&mut self, moves: &StackMoves) {
-        self.reindex_waiting(|stack| moves.new_index(stack));
-    }
-
-    /// Moves each waiting stack to the index `new_index` gives it, or out of the batch.
-    fn reindex_waiting(&mut self, new_index: impl Fn(usize) -> Option<usize>) {
         let before = self.waiting.len();
         self.waiting = self
             .waiting
             .iter()
-            .filter_map(|&stack| new_index(stack))
+            .filter_map(|&stack| moves.new_index(stack))
             .collect();
         self.total -= before - self.waiting.len();
     }

@@ -60,9 +60,9 @@ impl ResultPreviews {
     }
 
     /// Stores the image's thumbnail beside its result in `cache`, under `key`, for the
-    /// library. A failure is only logged: the library then shows the first frame.
+    /// library and the pile. Slow: call it off the UI thread. A failure is only logged: the library then shows the first frame.
     pub fn store_thumbnail(&self, cache: &ResultCache, key: CacheKey) {
-        if let Err(error) = cache.store_thumbnail(key, &self.image.thumbnail) {
+        if let Err(error) = cache.store_thumbnail(key, &self.image.large_thumbnail()) {
             let error = anyhow::Error::new(error);
             tracing::warn!("Cannot cache the thumbnail of result {key}: {error:#}");
         }

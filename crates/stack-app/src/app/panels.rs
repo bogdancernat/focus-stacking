@@ -6,6 +6,7 @@ use eframe::egui;
 use super::StackerApp;
 use crate::ui;
 use crate::ui::glass::{Glass, PlacedImage};
+use crate::ui::image_pile::PileAction;
 use crate::ui::inspector::Inspector;
 use crate::view_mode::{ViewChoice, ViewerLayout};
 
@@ -55,6 +56,11 @@ impl StackerApp {
         self.follow_canvas_gesture(viewer.gesture);
         if let Some(action) = viewer.retouch {
             self.handle_retouch_action(action, ui.ctx());
+        }
+        match viewer.pile {
+            Some(PileAction::Stack) => self.start_stacking(ui.ctx()),
+            Some(PileAction::Delete) => self.delete_selected(ui.ctx()),
+            None => {}
         }
         if let Some(look) = viewer.look {
             self.look = look;

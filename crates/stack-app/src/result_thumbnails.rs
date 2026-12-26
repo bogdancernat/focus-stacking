@@ -22,6 +22,7 @@ struct LoadedThumbnail {
 ///
 /// Dropping it skips the loads that have not started yet.
 pub struct ResultThumbnails {
+    max_edge: u32,
     cache: ResultCache,
     /// [`Thumbnail::Failed`] stands for a result without a thumbnail.
     thumbnails: HashMap<CacheKey, Thumbnail>,
@@ -31,10 +32,11 @@ pub struct ResultThumbnails {
 }
 
 impl ResultThumbnails {
-    /// Thumbnails read from `cache`.
-    pub fn new(cache: ResultCache) -> Self {
+    /// Thumbnails read from `cache`, at most `max_edge` pixels on their longest edge.
+    pub fn new(cache: ResultCache, max_edge: u32) -> Self {
         let (sender, receiver) = mpsc::channel();
         Self {
+            max_edge,
             cache,
             thumbnails: HashMap::new(),
             sender,
@@ -87,6 +89,11 @@ impl ResultThumbnails {
         self.thumbnails.remove(&key);
     }
 
+    /// Lets go of every thumbnail but those of the results under `keys`.
+    pub fn keep_only(&mut self, keys: &[CacheKey]) {
+        self.thumbnails.retain(|key, _| keys.contains(key));
+    }
+
     /// Lends `texture`, the shown result's own thumbnail, to the result under `key`
     /// while it has none loaded: it was stacked before thumbnails were kept, or is kept
     /// only in memory.
@@ -101,6 +108,7 @@ impl ResultThumbnails {
         let cache = self.cache.clone();
         let sender = self.sender.clone();
         let cancel = self.cancel.clone();
+        let max_edge = self.max_edge;
         rayon::spawn(move || {
             if cancel.is_cancelled() {
                 return;
@@ -110,6 +118,7 @@ impl ResultThumbnails {
                 tracing::warn!("Cannot read the thumbnail of result {key}: {error:#}");
                 None
             });
+            let preview = preview.map(|preview| preview.into_thumbnail(max_edge));
             // A send error means the folder was closed meanwhile, so nobody needs it.
             let _ = sender.send(LoadedThumbnail { key, preview });
             egui_ctx.request_repaint();

@@ -83,7 +83,7 @@ impl StackerApp {
                 }
             };
             if let Some(folder) = &mut self.folder {
-                folder.result_thumbnails.forget(key);
+                folder.forget_result_thumbnails(key);
             }
             // While it is retouched again, what is shown is newer than this.
             let shown = self

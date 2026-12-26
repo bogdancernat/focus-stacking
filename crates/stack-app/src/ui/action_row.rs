@@ -95,7 +95,7 @@ fn pressed_shortcut(ui: &egui::Ui, row: &ActionRow) -> Option<RowAction> {
 }
 
 /// The wide accent button, with its shortcut. Returns its action when clicked.
-fn lead_button(ui: &mut egui::Ui, offer: &Offer, width: f32) -> Option<RowAction> {
+pub fn lead_button(ui: &mut egui::Ui, offer: &Offer, width: f32) -> Option<RowAction> {
     let shortcut = ui.ctx().format_shortcut(&offer.action.shortcut());
     let dimmed = theme::palette(ui.ctx())
         .text_on_accent

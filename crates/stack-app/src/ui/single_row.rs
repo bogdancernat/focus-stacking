@@ -50,12 +50,11 @@ pub fn context_menu(
 ) -> Option<LibraryAction> {
     let mut picked = None;
     widgets::context_menu(response, |ui| {
-        let (targets, label) = if selected.is_several() && selected.contains(index) {
-            let label = format!("Move {} Images to Trash…", selected.len());
-            (selected.clone(), label)
+        let targets = selected.targets_of(index);
+        let label = if targets.is_several() {
+            format!("Move {} Images to Trash…", targets.len())
         } else {
-            let label = widgets::MOVE_TO_TRASH.to_owned();
-            (SelectedEntries::only(index), label)
+            widgets::MOVE_TO_TRASH.to_owned()
         };
         if widgets::trash_menu_button(ui, &label) {
             picked = Some(LibraryAction::DeleteSingles(targets));

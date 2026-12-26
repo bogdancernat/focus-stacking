@@ -13,6 +13,10 @@ use crate::display_text::{display_name, error_message};
 /// Longest edge of a thumbnail, in pixels: sharp in the filmstrip on a 2× display.
 pub const THUMBNAIL_EDGE: u32 = 256;
 
+/// Longest edge of a large thumbnail, in pixels: about the size of a print in the
+/// viewer's pile on a 2× display. Results are cached with one this large.
+pub const LARGE_THUMBNAIL_EDGE: u32 = 900;
+
 /// A thumbnail made on a worker thread, on its way to the UI thread.
 struct LoadedThumbnail {
     path: PathBuf,

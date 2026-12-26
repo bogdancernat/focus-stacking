@@ -1,4 +1,4 @@
-//! Following the shown folder's stacks when its files change on disk.
+//! Following the shown folder's stacks when they are deleted or its files change on disk.
 
 use eframe::egui;
 
@@ -8,7 +8,7 @@ use crate::ui::stack_rename::StackRename;
 
 impl StackerApp {
     /// Moves everything that refers to a stack by index to the index the stack has now.
-    /// Stops stacking a stack whose files changed.
+    /// Stops stacking a stack that is gone or whose files changed.
     pub(super) fn follow_moves(&mut self, moves: &StackMoves, egui_ctx: &egui::Context) {
         self.results.follow_moves(moves);
         // Retouching a stack that is gone ends by itself, as its result isn't shown any more.

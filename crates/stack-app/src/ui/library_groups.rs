@@ -119,7 +119,7 @@ fn stack_entry(
         let click = entry_click(ui.input(|input| input.modifiers));
         LibraryAction::SelectStack(index, click)
     });
-    let menu = stack_row::context_menu(&entry.response, index, &title, result, exported);
+    let menu = stack_row::context_menu(&entry.response, index, &title, result, exported, marks);
     menu.or(renamed).or(clicked)
 }
 

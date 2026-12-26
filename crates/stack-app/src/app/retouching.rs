@@ -116,6 +116,7 @@ impl StackerApp {
             .as_ref()
             .is_some_and(|run| run.stack == stack);
         same_result
+            && !self.shows_pile()
             && !restacking
             && self.results.shown(stack).is_some()
             && self.view == ViewMode::Result

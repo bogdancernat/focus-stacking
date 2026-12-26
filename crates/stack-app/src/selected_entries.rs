@@ -3,8 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use crate::selection::index_after_removal;
-
 /// How a click on a library entry changes which entries of its list are selected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryClick {
@@ -68,12 +66,26 @@ impl SelectedEntries {
         below.or_else(|| self.0.range(..index).next_back()).copied()
     }
 
-    /// This selection once the entry at `removed` is gone: entries after it move up by one.
-    pub fn after_removal(&self, removed: usize) -> Self {
-        let kept = self
-            .iter()
-            .filter_map(|index| index_after_removal(index, removed));
-        Self(kept.collect())
+    /// What an action on the entry at `index` acts on: every selected entry if it is one
+    /// of them, as in Finder, else only itself.
+    pub fn targets_of(&self, index: usize) -> Self {
+        if self.contains(index) {
+            self.clone()
+        } else {
+            Self::only(index)
+        }
+    }
+
+    /// This selection once the entries `removed` are gone and those after them moved up.
+    pub fn without(&self, removed: &Self) -> Self {
+        let kept = self.iter().filter(|&index| !removed.contains(index));
+        kept.map(|index| removed.place_left_by(index)).collect()
+    }
+
+    /// Where the entry at `index` ends up once these entries are gone, or if it is one
+    /// of them, the entry that takes its place.
+    pub fn place_left_by(&self, index: usize) -> usize {
+        index - self.0.range(..index).count()
     }
 }
 

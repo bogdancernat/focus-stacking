@@ -30,31 +30,13 @@ impl StackerApp {
         self.start_next_in_batch(egui_ctx);
     }
 
-    /// Follows the removal of the stack at `removed` from the folder. If the batch's
-    /// running stack was removed, its run is gone, so the next stack starts.
-    pub(super) fn batch_after_stack_removed(&mut self, removed: usize, egui_ctx: &egui::Context) {
-        let Some(queue) = &mut self.queue else {
-            return;
-        };
-        queue.after_stack_removed(removed);
-        self.replace_lost_run(egui_ctx);
-    }
-
-    /// Follows a rescan of the folder, once the running stack has followed it. If that
-    /// one's files changed, its run is gone, so the next stack starts.
+    /// Follows the folder's stacks to their new indices, once the running stack has. If
+    /// that one is gone, so is its run, and the next stack starts.
     pub(super) fn batch_after_moves(&mut self, moves: &StackMoves, egui_ctx: &egui::Context) {
         let Some(queue) = &mut self.queue else {
             return;
         };
         queue.follow_moves(moves);
-        self.replace_lost_run(egui_ctx);
-    }
-
-    /// Starts the batch's next stack if the running one was dropped with its stack.
-    fn replace_lost_run(&mut self, egui_ctx: &egui::Context) {
-        let Some(queue) = &mut self.queue else {
-            return;
-        };
         if self.stack_run.is_none() {
             queue.forget_running();
             self.start_next_in_batch(egui_ctx);

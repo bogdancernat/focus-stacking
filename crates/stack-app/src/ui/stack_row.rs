@@ -141,7 +141,8 @@ fn missing_start_badge(ui: &mut egui::Ui, first_shot: ShotNumber) {
 }
 
 /// The right-click menu of the stack at `index`, titled `title`, offering to show its
-/// `exported` file while it exists, and to remove its `result` if it has one. Returns
+/// `exported` file while it exists, to remove its `result` if it has one, and to delete it along with
+/// the other stacks selected in `marks` if it is one of them. Returns
 /// the action picked from it, if any.
 pub fn context_menu(
     response: &egui::Response,
@@ -149,6 +150,7 @@ pub fn context_menu(
     title: &str,
     result: Option<&StackResult>,
     exported: Option<&ExportedFile>,
+    marks: &LibraryMarks<'_>,
 ) -> Option<LibraryAction> {
     let mut picked = None;
     widgets::context_menu(response, |ui| {
@@ -186,8 +188,14 @@ pub fn context_menu(
             }
             ui.separator();
         }
-        if widgets::trash_menu_button(ui, widgets::MOVE_TO_TRASH) {
-            picked = Some(LibraryAction::DeleteStack(index));
+        let targets = marks.selected_stacks.targets_of(index);
+        let label = if targets.is_several() {
+            format!("Move {} Stacks to Trash…", targets.len())
+        } else {
+            widgets::MOVE_TO_TRASH.to_owned()
+        };
+        if widgets::trash_menu_button(ui, &label) {
+            picked = Some(LibraryAction::DeleteStacks(targets));
         }
     });
     picked

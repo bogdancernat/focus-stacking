@@ -1,10 +1,12 @@
-//! Where a folder's stacks went in the list when the folder was scanned again.
+//! Where a folder's stacks went in the list when some were deleted, or the folder was scanned again.
 
 use std::collections::HashMap;
 
 use stack_core::CacheKey;
 
-/// The new index of each stack whose files stayed the same through a rescan.
+use crate::selected_entries::SelectedEntries;
+
+/// The new index of each stack that is still there with the same files.
 ///
 /// A stack that gained, lost or changed a frame counts as gone: its result, and any
 /// run stacking it, belong to other files.
@@ -26,6 +28,15 @@ impl StackMoves {
         Self(moves.collect())
     }
 
+    /// Where the `count` stacks of a folder go when those at `removed` are deleted.
+    pub fn after_removal(count: usize, removed: &SelectedEntries) -> Self {
+        let kept = (0..count).filter(|&index| !removed.contains(index));
+        Self(
+            kept.map(|index| (index, removed.place_left_by(index)))
+                .collect(),
+        )
+    }
+
     /// The index now of the stack that was at `earlier`, or `None` if it is gone.
     pub fn new_index(&self, earlier: usize) -> Option<usize> {
         self.0.get(&earlier).copied()
@@ -43,6 +54,15 @@ mod tests {
 
     fn keys(texts: &[&str]) -> Vec<Option<CacheKey>> {
         texts.iter().map(|text| text.parse().ok()).collect()
+    }
+
+    #[test]
+    fn moves_stacks_up_past_deleted_ones() {
+        let removed = [1, 3].into_iter().collect();
+        let moves = StackMoves::after_removal(5, &removed);
+
+        let new_indices: Vec<_> = (0..5).map(|index| moves.new_index(index)).collect();
+        assert_eq!(new_indices, [Some(0), None, Some(1), None, Some(2)]);
     }
 
     #[test]

@@ -157,7 +157,7 @@ impl eframe::App for StackerApp {
         self.poll_export();
         self.handle_retouch_keys(ui);
         self.switch_view_on_keys(ui);
-        self.delete_singles_on_key(ui);
+        self.delete_on_key(ui);
 
         let mut glass = Glass::new(ui);
         let floating_area = UiBuilder::new().max_rect(glass.floating_area());
