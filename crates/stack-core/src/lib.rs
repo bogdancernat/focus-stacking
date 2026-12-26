@@ -15,6 +15,7 @@ mod grouping;
 mod job;
 mod raster;
 mod raw;
+mod retouch;
 mod stack;
 mod tiff_tags;
 mod tone_match;
@@ -36,6 +37,7 @@ pub use raw::{
     DecodeError, FolderScanError, OrfMetadataError, PreviewError, decode_raw, find_raw_files,
     read_embedded_preview,
 };
+pub use retouch::{Brush, Stroke, StrokePoint, StrokeSource};
 pub use stack::{
     AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, FramePlacements,
     FrameShares, Smoothing, StackError, StackOutput, StackSettings, stack_frames,

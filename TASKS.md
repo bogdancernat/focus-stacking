@@ -667,7 +667,7 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - A core function decodes one frame and places it on the result: same size, same crop, same brightness.
   - `stack-cli` can save it as a TIFF, next to the stacked one.
   - ✔ Check: flip between the two TIFFs. Sharp areas of the frame lie exactly on the result.
-- [ ] **13.3 Strokes** (S)
+- [x] **13.3 Strokes** (S)
   - A stroke is a path in result pixels with a radius, a softness, and a brush: paint from a frame, or erase.
   - Blends strokes into a full-size image in linear light, only where they touch.
   - Unit tests: a soft edge's falloff, erasing after painting, strokes past the image's edge.
