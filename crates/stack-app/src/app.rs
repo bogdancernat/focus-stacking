@@ -17,6 +17,7 @@ mod output;
 mod panels;
 mod persistence;
 mod result_badges;
+mod retouching;
 mod stack_offer;
 mod stacking;
 mod viewing;
@@ -33,6 +34,7 @@ use crate::library_folders::LibraryFolders;
 use crate::notice::Notice;
 use crate::opened_folder::OpenedFolder;
 use crate::output_settings::OutputSettings;
+use crate::retouch_session::RetouchSession;
 use crate::stack_names::StackNames;
 use crate::stack_queue::StackQueue;
 use crate::stack_result::StackResults;
@@ -90,6 +92,8 @@ pub struct StackerApp {
     tile_size: TileSize,
     /// The viewer's zoom and pan, shared by frames and results so they can be compared.
     viewport: Viewport,
+    /// The shown result being retouched, if it is.
+    retouch: Option<RetouchSession>,
 }
 
 impl StackerApp {
@@ -121,6 +125,7 @@ impl StackerApp {
             layout: ViewerLayout::default(),
             tile_size: TileSize::default(),
             viewport: Viewport::default(),
+            retouch: None,
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);
         app
@@ -133,8 +138,10 @@ impl eframe::App for StackerApp {
         self.poll_folder(ui.ctx());
         self.poll_stack_run(ui.ctx());
         self.follow_selected_result(ui.ctx());
+        self.follow_retouch(ui.ctx());
         self.follow_result_thumbnails(ui.ctx());
         self.poll_export();
+        self.handle_retouch_keys(ui);
         self.switch_view_on_keys(ui);
 
         let mut glass = Glass::new(ui);

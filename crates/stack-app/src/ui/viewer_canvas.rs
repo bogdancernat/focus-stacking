@@ -2,7 +2,7 @@
 //! pinching, and panned by dragging.
 
 use eframe::egui;
-use egui::{CursorIcon, Sense, TextureHandle};
+use egui::{CursorIcon, Pos2, Sense, TextureHandle};
 
 use crate::ui::glass::PlacedImage;
 use crate::ui::theme;
@@ -14,12 +14,32 @@ use crate::viewer_texture::{Backdrop, ViewerTexture};
 /// Scrolling zooms by e to the power of this per point: 100 points zoom about 1.65×.
 const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
 
+/// What dragging on the image does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasTool {
+    /// Moves the image.
+    Pan,
+    /// Moves the image, and Option-click picks a source frame.
+    Retouch,
+}
+
+/// What the user did on the image while retouching, at a point in its texture
+/// coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CanvasGesture {
+    /// Copy from the frame sharpest there.
+    PickSource(Pos2),
+}
+
 /// Where images are drawn, a zoom preset picked this frame, still to apply, and the
 /// look images are shown in.
 pub struct ViewerCanvas<'a> {
     pub viewport: &'a mut Viewport,
     pub preset: Option<ZoomPreset>,
     pub look: ViewerLook,
+    pub tool: CanvasTool,
+    /// What the user did with the tool this frame.
+    pub gesture: Option<CanvasGesture>,
 }
 
 impl ViewerCanvas<'_> {
@@ -64,6 +84,8 @@ impl ViewerCanvas<'_> {
                         .zoomed(factor, anchor, image_size, slot, pixels_per_point);
             }
         }
+        let started = response.drag_started();
+        let pointer = response.interact_pointer_pos();
         if response.dragged() {
             *self.viewport = self
                 .viewport
@@ -79,6 +101,14 @@ impl ViewerCanvas<'_> {
         }
 
         let rect = self.viewport.image_rect(image_size, slot);
+        if self.tool == CanvasTool::Retouch
+            && started
+            && ui.input(|input| input.modifiers.alt)
+            && let Some(pointer) = pointer
+        {
+            let point = ((pointer - rect.min) / rect.size()).to_pos2();
+            self.gesture = Some(CanvasGesture::PickSource(point));
+        }
         PlacedImage {
             texture: texture.id(),
             rect,

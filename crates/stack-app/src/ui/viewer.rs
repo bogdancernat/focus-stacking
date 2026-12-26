@@ -11,17 +11,17 @@ use eframe::egui;
 use egui::{Frame, Rect};
 use egui_phosphor::regular as icons;
 
-use crate::frame_preview::PreviewState;
-use crate::opened_folder::OpenedFolder;
 use crate::stack_result::ResultView;
-use crate::thumbnails::Thumbnail;
 use crate::tile_size::TileSize;
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
+use crate::ui::retouch_bar::{self, RetouchAction};
+use crate::ui::retouch_toggle::RetouchToggle;
 use crate::ui::stack_grid;
-use crate::ui::viewer_canvas::ViewerCanvas;
-use crate::ui::viewer_toolbar;
+use crate::ui::viewer_canvas::{CanvasGesture, CanvasTool, ViewerCanvas};
+use crate::ui::viewer_image;
+use crate::ui::viewer_toolbar::{self, ToolbarSubject};
 use crate::ui::viewport::Viewport;
 use crate::ui::widgets;
 use crate::view_mode::{ViewChoice, ViewMode, ViewerLayout};
@@ -39,6 +39,10 @@ pub struct ViewerResponse {
     pub layout: Option<ViewerLayout>,
     /// The grid's tile size the user picked with the toolbar's slider.
     pub tile_size: Option<TileSize>,
+    /// What the user did on the image while retouching.
+    pub gesture: Option<CanvasGesture>,
+    /// What the user asked for with the Retouch button or in its bar.
+    pub retouch: Option<RetouchAction>,
     /// What the user asked for on a stack in the grid.
     pub grid_action: Option<LibraryAction>,
 }
@@ -62,13 +66,22 @@ pub fn show(
             let area = ui.max_rect();
             let shown = choice.mode.shown_with(result);
             if choice.layout == ViewerLayout::Grid {
-                let picks = viewer_toolbar::show(ui, glass, choice, shown, None, None, gpu_name);
+                let picks = viewer_toolbar::show(
+                    ui,
+                    glass,
+                    choice,
+                    shown,
+                    ToolbarSubject::default(),
+                    gpu_name,
+                );
                 return ViewerResponse {
                     image: None,
                     area,
                     look: None,
                     layout: picks.layout,
                     tile_size: picks.tile_size,
+                    gesture: None,
+                    retouch: None,
                     grid_action: stack_grid::show(ui, library, choice.tile_size),
                 };
             }
@@ -83,24 +96,37 @@ pub fn show(
                 glass,
                 choice,
                 shown,
-                raw_decode,
-                toggle.as_ref(),
+                ToolbarSubject {
+                    raw_decode,
+                    look: toggle.as_ref(),
+                    retouch: RetouchToggle::of(shown, result),
+                },
                 gpu_name,
             );
+            let retouch = match result {
+                Some(ResultView::Final { retouch, .. }) => retouch,
+                _ => None,
+            };
+            let bar_action = retouch.and_then(|retouch| retouch_bar::show(ui, glass, &retouch));
             let mut canvas = ViewerCanvas {
                 viewport,
                 preset: picks.zoom,
                 look: choice.look,
+                tool: match retouch {
+                    Some(_) => CanvasTool::Retouch,
+                    None => CanvasTool::Pan,
+                },
+                gesture: None,
             };
             let image = match (shown, result, folder) {
                 (ViewMode::Result, Some(result), _)
                 | (ViewMode::Depth, Some(result @ ResultView::Loading), _) => {
-                    stack_result(ui, result, &mut canvas)
+                    viewer_image::stack_result(ui, result, &mut canvas)
                 }
                 (ViewMode::Depth, Some(ResultView::Final { depth, .. }), _) => {
                     Some(canvas.place(ui, &depth.texture))
                 }
-                (_, _, Some(folder)) => selected_file(ui, folder, &mut canvas),
+                (_, _, Some(folder)) => viewer_image::selected_file(ui, folder, &mut canvas),
                 (_, _, None) => {
                     widgets::empty_state(
                         ui,
@@ -117,66 +143,10 @@ pub fn show(
                 look: picks.look,
                 layout: picks.layout,
                 tile_size: None,
+                gesture: canvas.gesture,
+                retouch: picks.retouch.or(bar_action),
                 grid_action: None,
             }
         })
         .inner
-}
-
-fn stack_result(
-    ui: &mut egui::Ui,
-    result: ResultView<'_>,
-    canvas: &mut ViewerCanvas<'_>,
-) -> Option<PlacedImage> {
-    match result {
-        ResultView::Live(Some(image)) | ResultView::Final { image, .. } => {
-            Some(canvas.place(ui, &image.texture))
-        }
-        ResultView::Live(None) => {
-            widgets::empty_state(
-                ui,
-                icons::STACK,
-                "Stacking…",
-                "The result builds up here after the first frames",
-            );
-            None
-        }
-        ResultView::Loading => {
-            widgets::empty_state(
-                ui,
-                icons::STACK,
-                "Loading the result…",
-                "Reading it back from the result cache",
-            );
-            None
-        }
-    }
-}
-
-fn selected_file(
-    ui: &mut egui::Ui,
-    folder: &OpenedFolder,
-    canvas: &mut ViewerCanvas<'_>,
-) -> Option<PlacedImage> {
-    let Some((path, state)) = folder.preview.shown() else {
-        widgets::empty_state(
-            ui,
-            icons::IMAGES,
-            "Nothing selected",
-            "Select a stack or a single image in the library",
-        );
-        return None;
-    };
-    match state {
-        PreviewState::Ready(texture) => Some(canvas.place(ui, texture)),
-        // The thumbnail stands in until the full preview is decoded, so scrubbing feels instant.
-        PreviewState::Loading => match folder.thumbnails.get(path) {
-            Some(Thumbnail::Ready(thumbnail)) => Some(canvas.place_texture(ui, thumbnail, None)),
-            _ => None,
-        },
-        PreviewState::Failed(message) => {
-            widgets::empty_state(ui, icons::WARNING_CIRCLE, "Cannot show this file", message);
-            None
-        }
-    }
 }

@@ -5,6 +5,7 @@ use eframe::egui;
 use super::StackerApp;
 use crate::excluded_frames::FrameUse;
 use crate::frame_contributions::Contributions;
+use crate::retouch_session::RetouchSession;
 use crate::ui::filmstrip::{FilmstripAction, Strip};
 use crate::view_mode::ViewMode;
 
@@ -15,10 +16,16 @@ impl StackerApp {
         let folder = self.folder.as_ref()?;
         let (stack, shown_frame) = folder.selected_stack()?;
         let result = self.result_view();
+        // While retouching, the frames are what to copy from, so that one is outlined.
+        let source = self.retouch.as_ref().and_then(RetouchSession::source_frame);
+        let (shown_frame, shown) = match source {
+            Some(source) => (source, ViewMode::Frame),
+            None => (shown_frame, self.view.shown_with(result)),
+        };
         Some(Strip {
             stack,
             shown_frame,
-            shown: self.view.shown_with(result),
+            shown,
             result,
             excluded: folder.scanned()?.excluded(index)?,
             contributions: self.contributions(),
@@ -87,6 +94,11 @@ impl StackerApp {
             return;
         };
         match action {
+            FilmstripAction::Show(frame) if self.retouch.is_some() => {
+                if let Some(session) = &mut self.retouch {
+                    session.pick_frame(frame);
+                }
+            }
             FilmstripAction::Show(frame) => {
                 folder.select_frame(frame, egui_ctx);
                 // Picking a frame means looking at frames.

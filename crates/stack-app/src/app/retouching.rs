@@ -1,0 +1,163 @@
+//! Retouching the shown result: starting and leaving, its keys, and what the user
+//! does in the viewer meanwhile.
+
+use std::sync::Arc;
+
+use anyhow::Context as _;
+use eframe::egui;
+use egui::{Key, Modifiers};
+
+use super::StackerApp;
+use crate::excluded_frames;
+use crate::result_display::ResultDisplay;
+use crate::retouch_session::{Peek, RetouchSession};
+use crate::retouch_source::SourceFrames;
+use crate::stack_result::StoredResult;
+use crate::ui::retouch_bar::RetouchAction;
+use crate::ui::viewer_canvas::CanvasGesture;
+use crate::view_mode::{ViewMode, ViewerLayout};
+
+impl StackerApp {
+    /// Does what the user asked for with the Retouch button or in the retouch bar.
+    pub(super) fn handle_retouch_action(
+        &mut self,
+        action: RetouchAction,
+        egui_ctx: &egui::Context,
+    ) {
+        match action {
+            RetouchAction::Start => {
+                if let Err(error) = self.start_retouch(egui_ctx) {
+                    self.show_error(&error);
+                }
+            }
+            RetouchAction::Done => self.leave_retouch(),
+        }
+    }
+
+    /// Does what the user did on the image while retouching.
+    pub(super) fn handle_canvas_gesture(&mut self, gesture: CanvasGesture) {
+        let Some(session) = &mut self.retouch else {
+            return;
+        };
+        match gesture {
+            CanvasGesture::PickSource(point) => session.pick_sharpest_at(point),
+        }
+    }
+
+    /// Keeps the retouching session in step with what is shown, and ends it once its
+    /// result isn't. Call once per frame, after the shown result follows the selection.
+    pub(super) fn follow_retouch(&mut self, egui_ctx: &egui::Context) {
+        if !self.retouched_result_is_shown() {
+            self.leave_retouch();
+        }
+        let Some(session) = &mut self.retouch else {
+            return;
+        };
+        if let Err(error) = session.poll(egui_ctx) {
+            self.show_error(&error);
+        }
+    }
+
+    /// Handles the keys of the retouching mode. Runs before any panel, so a focused
+    /// button never also takes them.
+    pub(super) fn handle_retouch_keys(&mut self, ui: &egui::Ui) {
+        let Some(session) = &mut self.retouch else {
+            return;
+        };
+        // While a stack is being renamed, they are typed into its name.
+        if ui.ctx().text_edit_focused() {
+            session.peek = Peek::Result;
+            return;
+        }
+        let (escape, source_held) = ui.input_mut(|input| {
+            // Space is held to pan, so it must not click a focused button.
+            input.consume_key(Modifiers::NONE, Key::Space);
+            (
+                input.consume_key(Modifiers::NONE, Key::Escape),
+                input.key_down(Key::S),
+            )
+        });
+        session.peek = if source_held {
+            Peek::Source
+        } else {
+            Peek::Result
+        };
+        if escape {
+            self.leave_retouch();
+        }
+    }
+
+    /// Ends the retouching session, if any.
+    pub(super) fn leave_retouch(&mut self) {
+        if self.retouch.take().is_some() {
+            tracing::info!("Left retouching");
+        }
+    }
+
+    /// Starts retouching the shown result, or says why it can't be.
+    fn start_retouch(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
+        let (Some(stack), Some(folder)) = (self.selected_stack(), &self.folder) else {
+            return Ok(());
+        };
+        let frames = folder.selected_stack().map(|(frames, _)| frames);
+        let (Some(frames), Some(result), Some(shown)) =
+            (frames, self.results.get(stack), self.results.shown(stack))
+        else {
+            return Ok(());
+        };
+        let gpu = self.gpu.clone().context("retouching needs a GPU")?;
+        let StoredResult::Cached(key) = result.stored else {
+            anyhow::bail!("this result couldn't be saved to the cache, so it can't be retouched");
+        };
+        let placements = self
+            .cache
+            .placements(key)
+            .context("cannot read how the frames line up; restack to retouch")?
+            .filter(|placements| placements.frame_count() == result.stacked_frames.len());
+        let Some(placements) = placements else {
+            self.show_notice(
+                "Restack this stack to retouch it: its result was made by an older version"
+                    .to_owned(),
+            );
+            return Ok(());
+        };
+        let source_frames = SourceFrames {
+            gpu,
+            frames: excluded_frames::subset(frames, &result.stacked_frames).frames,
+            placements: Arc::new(placements),
+            orientation: ResultDisplay::of(frames).orientation,
+            // Three small curves.
+            curves: shown.curves.clone(),
+        };
+        let session = RetouchSession::start(
+            key,
+            source_frames,
+            result.stacked_frames.clone(),
+            self.viewport.centre(),
+            self.cache.clone(),
+            egui_ctx,
+        )?;
+        tracing::info!("Retouching the result of Stack {}", stack + 1);
+        self.retouch = Some(session);
+        Ok(())
+    }
+
+    /// Whether the viewer shows the result being retouched.
+    fn retouched_result_is_shown(&self) -> bool {
+        let (Some(session), Some(stack)) = (&self.retouch, self.selected_stack()) else {
+            return false;
+        };
+        let same_result = self.results.get(stack).is_some_and(
+            |result| matches!(result.stored, StoredResult::Cached(key) if key == session.key),
+        );
+        let restacking = self
+            .stack_run
+            .as_ref()
+            .is_some_and(|run| run.stack == stack);
+        same_result
+            && !restacking
+            && self.results.shown(stack).is_some()
+            && self.view == ViewMode::Result
+            && self.layout == ViewerLayout::Image
+    }
+}

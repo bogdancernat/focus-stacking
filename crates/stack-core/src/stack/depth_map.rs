@@ -51,6 +51,16 @@ impl DepthMap {
         self.frame_count
     }
 
+    /// The index of the frame sharpest at the point (`x`, `y`), measured in pixels from
+    /// the top-left corner, or `None` outside the map.
+    pub fn sharpest_at(&self, x: f32, y: f32) -> Option<usize> {
+        let inside = (0.0..self.size.width as f32).contains(&x)
+            && (0.0..self.size.height as f32).contains(&y);
+        let index = y as usize * self.size.row_len() + x as usize;
+        let sharpest = self.sharpest.get(index).filter(|_| inside)?;
+        Some(usize::from(*sharpest))
+    }
+
     /// The sharpest frame's index for each pixel, row by row from the top-left.
     pub fn sharpest_frames(&self) -> &[u16] {
         &self.sharpest

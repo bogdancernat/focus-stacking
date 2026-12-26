@@ -13,6 +13,8 @@ use crate::tile_size::TileSize;
 use crate::ui::about_icon;
 use crate::ui::glass::Glass;
 use crate::ui::look_toggle::{self, LookToggle};
+use crate::ui::retouch_bar::RetouchAction;
+use crate::ui::retouch_toggle::{self, RetouchToggle};
 use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
@@ -40,21 +42,32 @@ pub struct ToolbarPicks {
     pub look: Option<ViewerLook>,
     pub layout: Option<ViewerLayout>,
     pub tile_size: Option<TileSize>,
+    pub retouch: Option<RetouchAction>,
+}
+
+/// The image the toolbar's buttons act on. Empty in the grid.
+#[derive(Clone, Copy, Default)]
+pub struct ToolbarSubject<'a> {
+    /// How far decoding the frame's RAW is.
+    pub raw_decode: Option<&'a RawDecode>,
+    /// The look toggle, when the image has a look to act on.
+    pub look: Option<&'a LookToggle>,
+    /// The Retouch button, when the image can be retouched.
+    pub retouch: Option<RetouchToggle>,
 }
 
 /// Width of the grid's tile size slider, in points.
 const TILE_SLIDER_WIDTH: f32 = 96.0;
 
 /// Shows the toolbar for the viewer in `choice`'s layout and mode `shown`, with the
-/// look toggle when the shown image has a `look` to act on. The zoom buttons show with
-/// an image, the tile size slider with the grid.
+/// buttons `subject` has a use for. The zoom buttons show with an image, the tile size
+/// slider with the grid.
 pub fn show(
     ui: &mut egui::Ui,
     glass: &mut Glass,
     choice: ViewChoice,
     shown: ViewMode,
-    raw_decode: Option<&RawDecode>,
-    look: Option<&LookToggle>,
+    subject: ToolbarSubject<'_>,
     gpu_name: &str,
 ) -> ToolbarPicks {
     let panel = egui::Panel::top("viewer_toolbar");
@@ -72,21 +85,25 @@ pub fn show(
         });
         let right = Layout::right_to_left(Align::Center);
         let inset = row.with_max_x(row.right() - RIGHT_TEXT_PADDING);
-        let look = in_row(ui, inset, right, |ui| {
+        let (look, retouch) = in_row(ui, inset, right, |ui| {
             about_icon::show(ui, gpu_name);
             theme_menu::show(ui);
-            let picked = look.and_then(|look| look_toggle::show(ui, look));
+            let picked = subject.look.and_then(|look| look_toggle::show(ui, look));
             // The RAW status is about the frame, so it hides with the frame.
-            if let (Some(raw_decode), ViewMode::Frame) = (raw_decode, shown) {
+            if let (Some(raw_decode), ViewMode::Frame) = (subject.raw_decode, shown) {
                 raw_status(ui, raw_decode);
             }
-            picked
+            let retouch = subject
+                .retouch
+                .and_then(|toggle| retouch_toggle::show(ui, toggle));
+            (picked, retouch)
         });
         ToolbarPicks {
             zoom,
             look,
             layout,
             tile_size,
+            retouch,
         }
     })
 }

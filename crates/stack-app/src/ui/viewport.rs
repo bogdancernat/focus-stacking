@@ -32,6 +32,14 @@ pub enum Viewport {
 }
 
 impl Viewport {
+    /// The image point at the middle of the area, in texture coordinates.
+    pub fn centre(self) -> Pos2 {
+        match self {
+            Self::Fit => IMAGE_CENTRE,
+            Self::Zoomed { centre, .. } => centre,
+        }
+    }
+
     /// Where to draw an image of `image_size` pixels in `area`.
     pub fn image_rect(self, image_size: Vec2, area: Rect) -> Rect {
         match self {
@@ -79,13 +87,9 @@ impl Viewport {
 
     /// At 100%: one image pixel per screen pixel, about the same centre.
     pub fn actual_pixels(self, image_size: Vec2, pixels_per_point: f32) -> Self {
-        let centre = match self {
-            Self::Fit => IMAGE_CENTRE,
-            Self::Zoomed { centre, .. } => centre,
-        };
         Self::Zoomed {
             width: image_size.x / pixels_per_point,
-            centre,
+            centre: self.centre(),
         }
     }
 

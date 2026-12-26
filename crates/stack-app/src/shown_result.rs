@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{CacheKey, DepthMap, FrameShares, LinearImage, ResultCache};
+use stack_core::{CacheKey, DepthMap, FrameShares, LinearImage, ResultCache, ToneCurves};
 
 use crate::background_job::BackgroundJob;
 use crate::camera_look;
@@ -23,6 +23,8 @@ pub struct ResultPreviews {
     pub depth: PreviewWithThumbnail,
     /// Each stacked frame's share of the full-size depth map.
     pub shares: FrameShares,
+    /// The camera look the image was given, if there is one.
+    pub curves: Option<ToneCurves>,
 }
 
 impl ResultPreviews {
@@ -50,6 +52,7 @@ impl ResultPreviews {
                 depth_preview.upright(orientation),
             )),
             shares: FrameShares::of(depth),
+            curves,
         }
     }
 
@@ -73,6 +76,8 @@ pub struct ShownResult {
     pub depth: TextureWithThumbnail,
     /// Each stacked frame's share of the result.
     pub shares: FrameShares,
+    /// The image's camera look, to show a frame beside it in the same tones.
+    pub curves: Option<ToneCurves>,
 }
 
 impl ShownResult {
@@ -83,6 +88,7 @@ impl ShownResult {
             image: TextureWithThumbnail::upload(egui_ctx, "stack result", &previews.image),
             depth: TextureWithThumbnail::upload(egui_ctx, "depth map", &previews.depth),
             shares: previews.shares,
+            curves: previews.curves,
         }
     }
 }

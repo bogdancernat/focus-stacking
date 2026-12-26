@@ -10,6 +10,7 @@ use stack_core::{
 };
 
 use crate::result_display::ResultDisplay;
+use crate::retouch_session::RetouchView;
 use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
 use crate::texture_with_thumbnail::TextureWithThumbnail;
@@ -206,5 +207,7 @@ pub enum ResultView<'a> {
     Final {
         image: &'a TextureWithThumbnail,
         depth: &'a TextureWithThumbnail,
+        /// Set while the result is being retouched.
+        retouch: Option<RetouchView<'a>>,
     },
 }

@@ -52,6 +52,12 @@ impl StackerApp {
         self.viewport = viewport;
         let toast_action = ui::toast::show(ui.ctx(), glass, viewer.area, &self.messages());
 
+        if let Some(gesture) = viewer.gesture {
+            self.handle_canvas_gesture(gesture);
+        }
+        if let Some(action) = viewer.retouch {
+            self.handle_retouch_action(action, ui.ctx());
+        }
         if let Some(look) = viewer.look {
             self.look = look;
         }

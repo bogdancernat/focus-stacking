@@ -672,10 +672,11 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - Blends strokes into a full-size image in linear light, only where they touch.
   - Unit tests: a soft edge's falloff, erasing after painting, strokes past the image's edge.
   - ✔ Check: none (no UI change).
-- [ ] **13.4 Retouch mode and source frame** (M)
-  - A Retouch button on the result. It suggests the frame sharpest under the pointer, from the depth map.
-    The arrow keys step to others.
-  - A key held down shows the source frame in place of the result, at the same zoom and position.
+- [x] **13.4 Retouch mode and source frame** (M)
+  - A Retouch button on the result, or <kbd>R</kbd>. Starts from the frame sharpest in the middle of the view.
+    <kbd>Option</kbd>-click picks the frame sharpest at a point, from the depth map. The arrow keys and the filmstrip
+    pick others.
+  - Holding <kbd>S</kbd> shows the source frame in place of the result, at the same zoom and position.
   - ✔ Check: flip between result and source at 100%. Nothing shifts, and tones match.
 - [ ] **13.5 Paint and erase** (M)
   - Dragging paints with a round cursor showing size and softness. <kbd>[</kbd> and <kbd>]</kbd> change the size.

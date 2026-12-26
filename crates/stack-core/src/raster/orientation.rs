@@ -76,6 +76,22 @@ impl Orientation {
         }
     }
 
+    /// The point of the `stored` image that shows at (`x`, `y`) of the upright one. Points
+    /// are measured in pixels from the top-left corner, so pixel centres lie at halves.
+    pub fn stored_point(self, x: f32, y: f32, stored: ImageSize) -> (f32, f32) {
+        let (width, height) = (stored.width as f32, stored.height as f32);
+        match self {
+            Self::Upright => (x, y),
+            Self::MirroredHorizontally => (width - x, y),
+            Self::UpsideDown => (width - x, height - y),
+            Self::MirroredVertically => (x, height - y),
+            Self::Transposed => (y, x),
+            Self::TurnedLeft => (y, height - x),
+            Self::Transversed => (width - y, height - x),
+            Self::TurnedRight => (width - y, x),
+        }
+    }
+
     /// The stored pixel that shows at column `x`, row `y` of the upright image, for
     /// an image stored `stored` pixels large.
     pub(crate) fn stored_pixel(self, x: u32, y: u32, stored: ImageSize) -> (u32, u32) {
@@ -141,6 +157,23 @@ mod tests {
         );
         assert_eq!(upright(Orientation::Transposed), [[0, 3], [1, 4], [2, 5]]);
         assert_eq!(upright(Orientation::Transversed), [[5, 2], [4, 1], [3, 0]]);
+    }
+
+    #[test]
+    fn stored_points_agree_with_stored_pixels() {
+        for value in 1..=8 {
+            let orientation = Orientation::from_exif(value).expect("1 to 8 are valid");
+            let size = orientation.upright_size(STORED);
+            for (x, y) in [(0, 0), (size.width - 1, 0), (0, size.height - 1)] {
+                let pixel = orientation.stored_pixel(x, y, STORED);
+                let centre = |edge: u32| edge as f32 + 0.5;
+                assert_eq!(
+                    orientation.stored_point(centre(x), centre(y), STORED),
+                    (centre(pixel.0), centre(pixel.1)),
+                    "{orientation:?} at ({x}, {y})"
+                );
+            }
+        }
     }
 
     #[test]

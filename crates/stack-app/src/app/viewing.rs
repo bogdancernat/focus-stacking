@@ -6,6 +6,7 @@ use egui::{Key, Modifiers};
 
 use super::StackerApp;
 use crate::result_display::ResultDisplay;
+use crate::retouch_session::RetouchSession;
 use crate::selection::Selection;
 use crate::stack_result::{ResultView, StackResult};
 use crate::view_mode::{ViewMode, ViewerLayout};
@@ -24,6 +25,7 @@ impl StackerApp {
         Some(ResultView::Final {
             image: &shown.image,
             depth: &shown.depth,
+            retouch: self.retouch.as_ref().map(RetouchSession::view),
         })
     }
 
@@ -97,8 +99,11 @@ impl StackerApp {
     /// panel, so a focused button never also takes Space as a click.
     pub(super) fn switch_view_on_keys(&mut self, ui: &egui::Ui) {
         // While a stack is being renamed, Space and D are typed into its name. The grid
-        // shows no image to switch.
-        if ui.ctx().text_edit_focused() || self.layout == ViewerLayout::Grid {
+        // shows no image to switch. While retouching, Space pans.
+        if ui.ctx().text_edit_focused()
+            || self.layout == ViewerLayout::Grid
+            || self.retouch.is_some()
+        {
             return;
         }
         let result = self.result_view();
