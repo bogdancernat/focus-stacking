@@ -13,12 +13,13 @@ use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
 use super::pyramid_fusion::PyramidFusion;
 use super::survey::{Survey, survey_frames};
-use crate::align::middle_out_order;
+use crate::align::{Homography, middle_out_order};
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
-use crate::raster::LinearImage;
+use crate::raster::{LinearImage, PixelRect};
 use crate::stack::{
-    AccumulateError, DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings,
+    AccumulateError, DecodeQueue, DecodedFrame, FramePlacement, FramePlacements, StackError,
+    StackOutput, StackSettings,
 };
 
 /// Live results are sent at most this often: about twice a second, often enough to
@@ -56,24 +57,54 @@ pub fn stack_frames_on_gpu(
     let started = Instant::now();
     let mut survey = survey_frames(gpu, stack, settings, job)?;
     let surveyed = started.elapsed();
-    let image = fuse_frames(gpu, stack, settings, &mut survey, job, on_live_result)?;
+    let fused = fuse_frames(gpu, stack, settings, &mut survey, job, on_live_result)?;
     tracing::info!(
         "stacked {} frames on {} in {:.1?}, of which the survey took {surveyed:.1?}",
         stack.frames.len(),
         gpu.name(),
         started.elapsed()
     );
-    let Some(crop) = survey.crop else {
-        return Ok(StackOutput {
-            image,
-            depth: survey.depth,
-        });
+    let size = fused.image.size();
+    let whole = PixelRect::new(0, 0, size);
+    let crop = survey.crop.unwrap_or(whole);
+    let placements = FramePlacements {
+        crop,
+        frames: placements(survey.reference_to_frame, &fused.brightness),
     };
-    tracing::info!("cropped to the area every frame covers: {crop}");
+    let (mut image, mut depth) = (fused.image, survey.depth);
+    if crop != whole {
+        tracing::info!("cropped to the area every frame covers: {crop}");
+        image = image.cropped(crop);
+        depth = depth.cropped(crop);
+    }
     Ok(StackOutput {
-        image: image.cropped(crop),
-        depth: survey.depth.cropped(crop),
+        image,
+        depth,
+        placements: Some(placements),
     })
+}
+
+/// Pairs each frame's transform, the identity if it wasn't aligned, with its brightness.
+fn placements(
+    reference_to_frame: Vec<Option<Homography>>,
+    brightness: &[f32],
+) -> Vec<FramePlacement> {
+    reference_to_frame
+        .into_iter()
+        .zip(brightness)
+        .map(|(transform, &brightness)| FramePlacement {
+            reference_to_frame: transform.unwrap_or_default(),
+            brightness,
+        })
+        .collect()
+}
+
+/// What the second pass makes.
+struct Fused {
+    /// The stacked image, uncropped, at the frames' average brightness.
+    image: LinearImage,
+    /// What each frame's light was scaled by to match the image, in the stack's order.
+    brightness: Vec<f32>,
 }
 
 /// The second pass: decodes the frames again and fuses them as `survey` says, scaled
@@ -85,11 +116,12 @@ fn fuse_frames(
     survey: &mut Survey,
     job: &JobContext,
     on_live_result: Option<&dyn Fn(&LinearImage)>,
-) -> Result<LinearImage, StackError> {
+) -> Result<Fused, StackError> {
     let total = stack.frames.len();
     let size = survey.placer.size();
     let mut fusion = PyramidFusion::new(gpu, size, settings.smoothing, &survey.guide)?;
-    let mut gains = Vec::with_capacity(total);
+    // Per frame of the stack. Frames arrive from the middle outward.
+    let mut gains = vec![1.0; total];
     let mut last_live_result: Option<Instant> = None;
     job.report(Progress::new(Stage::Stacking, 0, total));
 
@@ -124,7 +156,7 @@ fn fuse_frames(
             .poll(PollType::wait_indefinitely())
             .map_err(GpuError::Poll)?;
         let gain = fusion.last_gain(gpu)?;
-        gains.push(gain);
+        gains[index] = gain;
         tracing::info!(
             "fused frame {}/{total}: brightness ×{gain:.3}, GPU in {:.0?}",
             index + 1,
@@ -150,6 +182,12 @@ fn fuse_frames(
     if let Some(tone) = average_tone(&gains) {
         tracing::info!("scaled the result ×{tone:.3} to the frames' average brightness");
         image.scale_color(tone);
+        for gain in &mut gains {
+            *gain *= tone;
+        }
     }
-    Ok(image)
+    Ok(Fused {
+        image,
+        brightness: gains,
+    })
 }

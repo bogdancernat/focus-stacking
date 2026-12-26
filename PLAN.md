@@ -120,7 +120,8 @@ The E-M1 III can shoot up to 999 frames in Focus Bracketing mode, so 100-frame s
 - **Alignment drift:** chaining 100 neighbour transforms accumulates small errors.
   Mitigation: use the chained transform only as the starting guess, then refine each frame directly against the reference.
 - **Disk:** about 2 GB of ORFs per 100-frame stack. No extra disk is needed for the MVP.
-  The retouch brush (post-MVP) will need an on-disk cache of aligned frames, at about 120 MB per frame as f16.
+  The retouch brush (M13) needs none either: it keeps each frame's transform and brightness, and decodes and
+  places a frame again when it is painted from.
 
 ---
 

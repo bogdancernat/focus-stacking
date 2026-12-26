@@ -7,6 +7,7 @@ use rayon::iter::{
 use rayon::slice::{ParallelSlice, ParallelSliceMut};
 
 use super::depth_map::DepthMap;
+use super::frame_placements::FramePlacements;
 use crate::raster::{ImageSize, LinearImage};
 
 /// Added to every weight, so a pixel where every frame scores zero (a flat or clipped
@@ -57,6 +58,9 @@ pub struct StackOutput {
     pub image: LinearImage,
     /// The index of the sharpest frame at each pixel.
     pub depth: DepthMap,
+    /// How each frame lines up with the image. `None` from the CPU reference, which
+    /// doesn't work it out.
+    pub placements: Option<FramePlacements>,
 }
 
 /// Running per-pixel totals besides the weighted color sum.
@@ -144,7 +148,11 @@ impl Accumulator {
             .map(|totals| totals.sharpest)
             .collect();
         let depth = DepthMap::new(image.size(), usize::from(self.frame_count), sharpest);
-        Ok(StackOutput { image, depth })
+        Ok(StackOutput {
+            image,
+            depth,
+            placements: None,
+        })
     }
 
     fn check_frame(&self, frame: &LinearImage, weights: &[f32]) -> Result<(), AccumulateError> {

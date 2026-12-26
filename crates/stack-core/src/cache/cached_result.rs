@@ -126,6 +126,7 @@ mod tests {
         let output = StackOutput {
             image: LinearImage::from_pixels(size, pixels.clone()).expect("2 RGBA pixels"),
             depth: DepthMap::new(size, 3, vec![2, 0]),
+            placements: None,
         };
         let settings = StackSettings {
             smoothing: Smoothing::Low,

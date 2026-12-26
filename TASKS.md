@@ -644,8 +644,55 @@ About               Focaccia v0.1 · baked in Rust
 
 ---
 
+## M13 — Retouch brush
+
+Fusion can still miss a spot, such as a dark speck on a shiny chain link. M13 adds a **Retouch** mode to the viewer:
+paint pixels from one source frame onto the result, or erase back to it.
+
+- **No aligned copies on disk.** Stacking already knows how each frame lines up with the result and how bright it is.
+  Keeping those few numbers lets one frame be decoded and placed again when it is needed.
+- **The stacked result never changes.** Strokes are kept beside it, and blended in for the viewer and the export.
+- **Panning:** in Retouch mode, dragging paints, and holding <kbd>Space</kbd> while dragging pans.
+- **Older results** have no placements, so Retouch asks to restack them first. They are not thrown away.
+- **Restacking** a retouched stack warns first, then drops the strokes: they were made for the old result.
+
+The brush only copies from frames. Where no single frame is clean, it can't help.
+
+- [x] **13.1 Frame placements** (S)
+  - Stacking returns each frame's transform and brightness, and the result's crop, as `FramePlacements`.
+  - The result cache keeps them in a small file beside the result, which goes when the result goes.
+  - Unit tests: the file reads back as written, and damaged ones are rejected.
+  - ✔ Check: restack a stack. The log says "Kept how its 30 frames line up with it".
+- [ ] **13.2 Place one frame** (S)
+  - A core function decodes one frame and places it on the result: same size, same crop, same brightness.
+  - `stack-cli` can save it as a TIFF, next to the stacked one.
+  - ✔ Check: flip between the two TIFFs. Sharp areas of the frame lie exactly on the result.
+- [ ] **13.3 Strokes** (S)
+  - A stroke is a path in result pixels with a radius, a softness, and a brush: paint from a frame, or erase.
+  - Blends strokes into a full-size image in linear light, only where they touch.
+  - Unit tests: a soft edge's falloff, erasing after painting, strokes past the image's edge.
+  - ✔ Check: none (no UI change).
+- [ ] **13.4 Retouch mode and source frame** (M)
+  - A Retouch button on the result. It suggests the frame sharpest under the pointer, from the depth map.
+    The arrow keys step to others.
+  - A key held down shows the source frame in place of the result, at the same zoom and position.
+  - ✔ Check: flip between result and source at 100%. Nothing shifts, and tones match.
+- [ ] **13.5 Paint and erase** (M)
+  - Dragging paints with a round cursor showing size and softness. <kbd>[</kbd> and <kbd>]</kbd> change the size.
+  - Only the touched part of the texture is updated, so painting stays smooth on 20 MP.
+  - ✔ Check: paint away a speck on a chain link, then erase half of it again.
+- [ ] **13.6 Undo and redo** (S)
+  - <kbd>Cmd</kbd>+<kbd>Z</kbd> and <kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>Z</kbd>, one stroke at a time.
+  - ✔ Check: paint three strokes, undo all, redo two.
+- [ ] **13.7 Keep and export retouches** (M)
+  - Strokes are saved beside the result as they are made. Export and thumbnails include them.
+  - Restacking a retouched stack asks first.
+  - ✔ Check: retouch, restart the app, export, and open the TIFF: the retouches are there.
+
+---
+
 ## Notes
 
 - **Order:** M5 comes before M4b on purpose. The full app becomes usable with tripod stacks first, and M4b waits for the handheld set.
 - **New-crate tasks cost more tokens:** the first task using `rawler`, `wgpu` or `imageproc` includes reading that crate's current API.
-- **Post-MVP features** (retouch brush, DNG export, …) stay in `PLAN.md` §10. They get tasks once the MVP is done.
+- **Post-MVP features** (DNG export, …) stay in `PLAN.md` §10. They get tasks once the MVP is done.

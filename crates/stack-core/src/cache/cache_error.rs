@@ -39,6 +39,9 @@ pub enum CacheError {
     /// A result's thumbnail isn't a PNG that can be read, e.g. after a crash.
     #[error("the cached thumbnail is damaged")]
     DamagedThumbnail(#[source] image::ImageError),
+    /// The file saying how a result's frames line up with it can't be understood.
+    #[error("the cached frame placements are damaged")]
+    DamagedPlacements,
     /// The file isn't a cached result in a layout this version knows.
     #[error("the cached result is in an unknown format")]
     UnknownFormat,

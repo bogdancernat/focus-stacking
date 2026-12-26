@@ -37,8 +37,8 @@ pub use raw::{
     read_embedded_preview,
 };
 pub use stack::{
-    AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, FrameShares, Smoothing,
-    StackError, StackOutput, StackSettings, stack_frames,
+    AccumulateError, Accumulator, DepthMap, FocusMeasure, FocusSettings, FramePlacements,
+    FrameShares, Smoothing, StackError, StackOutput, StackSettings, stack_frames,
 };
 pub use tiff_tags::{FieldType, TiffError};
 pub use tone_match::{ToneCurves, ToneTarget};

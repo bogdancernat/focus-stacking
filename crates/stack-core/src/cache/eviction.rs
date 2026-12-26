@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::result_cache::{EXTENSION, PARTIAL_EXTENSION};
-use super::result_thumbnail;
+use super::{result_placements, result_thumbnail};
 use crate::byte_size::ByteSize;
 
-/// Deletes the least recently used results in `folder`, with their thumbnails, until
-/// the rest fit in `max_size`, and any leftover of an interrupted write.
+/// Deletes the least recently used results in `folder`, with the small files beside
+/// them, until the rest fit in `max_size`, and any leftover of an interrupted write.
 ///
 /// Call it right after storing a result: results are stored one at a time, so any
 /// partial file then is from a write that crashed.
@@ -38,6 +38,7 @@ pub(super) fn trim(folder: &Path, max_size: ByteSize) -> io::Result<()> {
     let evicted = entries_to_evict(entries, max_size.0);
     for entry in &evicted {
         result_thumbnail::remove_beside(&entry.path)?;
+        result_placements::remove_beside(&entry.path)?;
         fs::remove_file(&entry.path)?;
     }
     if !evicted.is_empty() {
