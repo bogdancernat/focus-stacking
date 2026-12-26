@@ -115,7 +115,9 @@ fn source(ui: &mut egui::Ui, retouch: &RetouchView<'_>) {
         "The frame painting copies from.\n\n\
         ← and → step to its neighbours, and clicking a frame in the filmstrip picks it.\n\
         Option-click the image to pick the frame that is sharpest there.\n\
-        Hold S to see the frame in place of the result.",
+        Hold S to see the frame in place of the result.\n\n\
+        Hold A to see where it is in focus: teal where the result uses it, pale teal where \
+        it should be about as sharp, dark where painting from it would blur the result.",
     );
     if retouch.source.is_none() {
         ui.spinner();

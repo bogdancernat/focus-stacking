@@ -91,6 +91,14 @@ pub fn gesture(
     })
 }
 
+/// Where the brush is over the image, if it could paint there now.
+pub fn resting_place(ui: &egui::Ui, response: &Response, state: BrushState) -> Option<Pos2> {
+    if !response.hovered() || state == BrushState::Waiting {
+        return None;
+    }
+    ui.input(|input| input.pointer.hover_pos().filter(|_| !input.modifiers.alt))
+}
+
 /// Shows `brush` around the pointer in place of the system's cursor, on an image drawn
 /// with `points_per_pixel` screen points per image pixel.
 pub fn show_cursor(

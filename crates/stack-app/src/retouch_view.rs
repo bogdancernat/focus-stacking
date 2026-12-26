@@ -1,6 +1,7 @@
 //! What the viewer shows while a result is retouched.
 
 use crate::brush_settings::BrushSettings;
+use crate::retouch_overlays::Overlay;
 use crate::viewer_texture::ViewerTexture;
 
 /// Whether the viewer shows the retouched result or the frame to copy from.
@@ -38,4 +39,8 @@ pub struct RetouchView<'a> {
     /// The strokes that can be undone and redone.
     pub undo: StepState,
     pub redo: StepState,
+    /// Where the source frame is in focus, while that shows.
+    pub areas: Option<Overlay>,
+    /// The outline of what is retouched, while erasing.
+    pub retouched: Option<Overlay>,
 }

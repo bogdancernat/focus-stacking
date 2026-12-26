@@ -146,3 +146,31 @@ fn a_new_stroke_drops_what_was_undone() {
     assert_eq!(at(&canvas, 20, 20), 0.0);
     assert_eq!(at(&canvas, 90, 20), 1.0);
 }
+
+#[test]
+fn changed_cells_follow_painting_and_erasing() {
+    let mut canvas = RetouchCanvas::new(image(0.3), None);
+    let path = [(130.0, 20.0), (170.0, 20.0)];
+    let changed_at = |canvas: &RetouchCanvas, x: usize, y: usize| {
+        let cells = canvas.changed_cells();
+        assert_eq!(cells.size, ImageSize::new(75, 50));
+        cells.changed[y / 4 * 75 + x / 4]
+    };
+    stroke(&mut canvas, StrokeSource::Frame(&image(0.9)), &path);
+    assert!(changed_at(&canvas, 130, 20));
+    assert!(changed_at(&canvas, 169, 20));
+    // In a touched tile, but not under the brush.
+    assert!(!changed_at(&canvas, 150, 60));
+    // The same soft brush erases its own edge only partly, and that still shows.
+    stroke(&mut canvas, StrokeSource::Result, &path);
+    assert!(changed_at(&canvas, 150, 23));
+    let wider = Brush {
+        radius: 12.0,
+        ..BRUSH
+    };
+    for (x, y) in path {
+        canvas.paint(wider, StrokePoint { x, y }, StrokeSource::Result);
+    }
+    canvas.finish_stroke();
+    assert!(!canvas.changed_cells().changed.contains(&true));
+}

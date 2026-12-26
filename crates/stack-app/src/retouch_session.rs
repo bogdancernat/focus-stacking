@@ -1,5 +1,7 @@
 //! Retouching one result: the frame to copy from, and what picking it needs.
 
+mod picking;
+
 use eframe::egui;
 use egui::Pos2;
 use stack_core::{
@@ -11,6 +13,7 @@ use crate::background_job::BackgroundJob;
 use crate::brush_settings::{BrushSettings, BrushTool};
 use crate::loaded_result::LoadedResult;
 use crate::result_display::ResultDisplay;
+use crate::retouch_overlays::RetouchOverlays;
 use crate::retouch_source::{RetouchSource, SourceFrames};
 use crate::retouch_view::{HistoryStep, Peek, RetouchView, StepState};
 
@@ -24,6 +27,7 @@ pub struct RetouchSession {
     /// Whether any retouch was made or undone.
     pub changed: bool,
     pub peek: Peek,
+    pub overlays: RetouchOverlays,
     frames: SourceFrames,
     /// The stacked frames, by index into the stack's frames.
     stacked_frames: Vec<usize>,
@@ -36,9 +40,9 @@ pub struct RetouchSession {
 }
 
 impl RetouchSession {
-    /// Starts retouching the result of the stack at `stack`, under `key` in `cache`, stacked from `frames`,
-    /// which are the stack's frames at `stacked_frames`. First copies from the frame
-    /// sharpest at `start_at`, in texture coordinates.
+    /// Starts retouching the result of the stack at `stack`, under `key` in `cache`,
+    /// stacked from `frames`, which are the stack's frames at `stacked_frames`. First
+    /// copies from the frame sharpest at `start_at`, in texture coordinates.
     pub fn start(
         (stack, key): (usize, CacheKey),
         display: ResultDisplay,
@@ -57,6 +61,7 @@ impl RetouchSession {
             display,
             changed: false,
             peek: Peek::default(),
+            overlays: RetouchOverlays::default(),
             frames,
             stacked_frames,
             source: RetouchSource::default(),
@@ -76,6 +81,12 @@ impl RetouchSession {
             settings,
             undo: step_state(canvas.is_some_and(RetouchCanvas::can_undo)),
             redo: step_state(canvas.is_some_and(RetouchCanvas::can_redo)),
+            // Out of the way of a stroke.
+            areas: self.overlays.areas().filter(|_| !self.is_painting()),
+            retouched: self
+                .overlays
+                .retouched()
+                .filter(|_| settings.tool == BrushTool::Erase && self.peek == Peek::Result),
         }
     }
 
@@ -84,12 +95,13 @@ impl RetouchSession {
         self.stacked_frames.get(self.source.picked()?).copied()
     }
 
-    /// Picks up what loaded in the background. Call once per frame.
+    /// Picks up what loaded in the background, and makes what is drawn over the image
+    /// with `tool`. Call once per frame.
     ///
     /// # Errors
     ///
     /// Returns why the result or the source frame couldn't be loaded.
-    pub fn poll(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
+    pub fn poll(&mut self, tool: BrushTool, egui_ctx: &egui::Context) -> anyhow::Result<()> {
         if let Some(loaded) = self.loading.as_mut().and_then(BackgroundJob::poll) {
             self.loading = None;
             self.loaded = Some(loaded?);
@@ -98,6 +110,12 @@ impl RetouchSession {
         // A frame never changes under a stroke.
         if self.is_painting() {
             return Ok(());
+        }
+        if let Some(loaded) = &self.loaded {
+            let picked = self.source.picked();
+            let orientation = self.frames.orientation;
+            self.overlays
+                .follow(loaded, picked, tool, orientation, egui_ctx);
         }
         self.source.poll(&self.frames, egui_ctx)
     }
@@ -126,9 +144,14 @@ impl RetouchSession {
     /// Lifts the brush, ending the stroke being painted, if any. Returns whether that
     /// stroke changed anything.
     pub fn finish_stroke(&mut self) -> bool {
-        self.loaded
+        let changed = self
+            .loaded
             .as_mut()
-            .is_some_and(|loaded| loaded.canvas.finish_stroke())
+            .is_some_and(|loaded| loaded.canvas.finish_stroke());
+        if changed {
+            self.overlays.forget_retouched();
+        }
+        changed
     }
 
     /// What is retouched so far, once the result has loaded.
@@ -145,6 +168,7 @@ impl RetouchSession {
             HistoryStep::Undo => loaded.canvas.undo(),
             HistoryStep::Redo => loaded.canvas.redo(),
         }
+        self.overlays.forget_retouched();
         loaded.canvas.take_changes()
     }
 
@@ -170,34 +194,6 @@ impl RetouchSession {
             stored,
         );
         StrokePoint { x, y }
-    }
-
-    /// Copies from the frame sharpest at `point`, in texture coordinates. Does nothing
-    /// outside the image.
-    pub fn pick_sharpest_at(&mut self, point: Pos2) {
-        let Some(loaded) = &self.loaded else {
-            return;
-        };
-        let StrokePoint { x, y } = self.stored_point(point);
-        if let Some(index) = loaded.depth.sharpest_at(x, y) {
-            self.source.pick(index);
-        }
-    }
-
-    /// Copies from the frame at `frame` of the stack or, if that wasn't stacked, from
-    /// the next one that was, going the same way from the current one.
-    pub fn pick_frame(&mut self, frame: usize) {
-        let forward = self.source_frame().is_none_or(|current| frame >= current);
-        let found = if forward {
-            self.stacked_frames.iter().position(|&index| index >= frame)
-        } else {
-            self.stacked_frames
-                .iter()
-                .rposition(|&index| index <= frame)
-        };
-        if let Some(index) = found {
-            self.source.pick(index);
-        }
     }
 }
 

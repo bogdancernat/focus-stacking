@@ -6,6 +6,7 @@ use egui::{InputState, Key, Modifiers};
 
 use super::StackerApp;
 use crate::brush_settings::{BrushSettings, BrushTool};
+use crate::retouch_overlays::AreasRequest;
 use crate::retouch_view::{HistoryStep, Peek};
 use crate::stack_result::StoredResult;
 use crate::ui::retouch_bar::{REDO_SHORTCUT, RetouchAction, UNDO_SHORTCUT};
@@ -39,7 +40,7 @@ impl StackerApp {
         let Some(session) = &mut self.retouch else {
             return;
         };
-        if let Err(error) = session.poll(egui_ctx) {
+        if let Err(error) = session.poll(self.brush.tool, egui_ctx) {
             self.show_error(&error);
         }
     }
@@ -53,9 +54,10 @@ impl StackerApp {
         // While a stack is being renamed, they are typed into its name.
         if ui.ctx().text_edit_focused() {
             session.peek = Peek::Result;
+            session.overlays.request = AreasRequest::None;
             return;
         }
-        let (escape, source_held, step) = ui.input_mut(|input| {
+        let (escape, source_held, areas_held, step) = ui.input_mut(|input| {
             // Space is held to pan, so it must not click a focused button.
             input.consume_key(Modifiers::NONE, Key::Space);
             // The brush stays as it is during a stroke.
@@ -65,6 +67,8 @@ impl StackerApp {
             (
                 input.consume_key(Modifiers::NONE, Key::Escape),
                 input.key_down(Key::S),
+                // Cmd+A selects every stack.
+                input.key_down(Key::A) && input.modifiers.is_none(),
                 pressed_step(input),
             )
         });
@@ -72,6 +76,11 @@ impl StackerApp {
             Peek::Source
         } else {
             Peek::Result
+        };
+        session.overlays.request = if areas_held {
+            AreasRequest::Held
+        } else {
+            AreasRequest::None
         };
         if let Some(step) = step {
             self.step_retouch(step);

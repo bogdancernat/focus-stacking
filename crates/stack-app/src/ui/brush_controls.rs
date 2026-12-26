@@ -29,7 +29,7 @@ const TOOLS: [(BrushTool, &str, &str, &str); 2] = [
         BrushTool::Erase,
         icons::ERASER,
         "Erase",
-        "Bring the stacked result back (E)",
+        "Bring the stacked result back, where outlined (E)",
     ),
 ];
 

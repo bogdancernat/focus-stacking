@@ -2,10 +2,12 @@
 //! pinching, and panned by dragging. While retouching, dragging paints instead.
 
 use eframe::egui;
-use egui::{CursorIcon, Key, Sense, TextureHandle};
+use egui::{Color32, CursorIcon, Key, Painter, Pos2, Rect, Sense, TextureHandle, TextureId};
 use stack_core::Brush;
 
+use crate::retouch_overlays::Overlay;
 use crate::ui::brush_canvas::{self, BrushState, CanvasGesture};
+use crate::ui::brush_preview;
 use crate::ui::glass::PlacedImage;
 use crate::ui::theme;
 use crate::ui::viewer_toolbar::ZoomPreset;
@@ -21,8 +23,9 @@ const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
 pub enum CanvasTool {
     /// Moves the image.
     Pan,
-    /// Paints with this brush, or moves the image while Space is held.
-    Brush(Brush, BrushState),
+    /// Paints with this brush, or moves the image while Space is held. Shows the frame
+    /// it copies from, if any, inside the brush.
+    Brush(Brush, BrushState, Option<TextureId>),
 }
 
 /// Where images are drawn, a zoom preset picked this frame, still to apply, and the
@@ -32,6 +35,8 @@ pub struct ViewerCanvas<'a> {
     pub preset: Option<ZoomPreset>,
     pub look: ViewerLook,
     pub tool: CanvasTool,
+    /// Drawn over the image, from the bottom up.
+    pub overlays: [Option<Overlay>; 2],
     /// What the user did with the tool this frame.
     pub gesture: Option<CanvasGesture>,
 }
@@ -79,15 +84,26 @@ impl ViewerCanvas<'_> {
             }
         }
         let brush = match self.tool {
-            CanvasTool::Brush(brush, state) if !ui.input(|input| input.key_down(Key::Space)) => {
-                Some((brush, state))
+            CanvasTool::Brush(brush, state, preview)
+                if !ui.input(|input| input.key_down(Key::Space)) =>
+            {
+                Some((brush, state, preview))
             }
             CanvasTool::Brush(..) | CanvasTool::Pan => None,
         };
-        if let Some((brush, state)) = brush {
+        if let Some((brush, state, preview)) = brush {
             let rect = self.viewport.image_rect(image_size, slot);
             self.gesture = brush_canvas::gesture(ui, &response, rect, state);
-            brush_canvas::show_cursor(ui, &response, brush, rect.width() / image_size.x, state);
+            self.paint_overlays(&ui.painter_at(area), rect);
+            let scale = rect.width() / image_size.x;
+            // Under a stroke, the frame is there already.
+            if let Some(texture) = preview
+                && !response.dragged()
+                && let Some(pointer) = brush_canvas::resting_place(ui, &response, state)
+            {
+                brush_preview::paint(&ui.painter_at(area), texture, rect, pointer, brush, scale);
+            }
+            brush_canvas::show_cursor(ui, &response, brush, scale, state);
         } else if response.dragged() {
             *self.viewport = self
                 .viewport
@@ -103,10 +119,22 @@ impl ViewerCanvas<'_> {
         }
 
         let rect = self.viewport.image_rect(image_size, slot);
+        if brush.is_none() {
+            self.paint_overlays(&ui.painter_at(area), rect);
+        }
         PlacedImage {
             texture: texture.id(),
             rect,
             backdrop: backdrop.map(|backdrop| backdrop.placed(rect)),
+        }
+    }
+
+    /// Draws the overlays over the image at `rect`.
+    fn paint_overlays(&self, painter: &Painter, rect: Rect) {
+        let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        for overlay in self.overlays.iter().flatten() {
+            let tint = Color32::WHITE.gamma_multiply(overlay.opacity);
+            painter.image(overlay.texture, rect, whole, tint);
         }
     }
 }

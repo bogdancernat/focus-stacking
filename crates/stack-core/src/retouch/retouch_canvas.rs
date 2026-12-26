@@ -5,6 +5,7 @@ use std::fmt;
 
 use super::active_stroke::ActiveStroke;
 use super::brush::Brush;
+use super::changed_cells::ChangedCells;
 use super::history::History;
 use super::retouched_tiles::{RetouchedTiles, copied_area};
 use super::stroke::StrokePoint;
@@ -70,6 +71,11 @@ impl RetouchCanvas {
     /// What is retouched so far.
     pub fn retouched(&self) -> &RetouchedTiles {
         &self.retouched
+    }
+
+    /// Where the image visibly differs from the untouched result.
+    pub fn changed_cells(&self) -> ChangedCells {
+        ChangedCells::find(&self.result, &self.retouched)
     }
 
     /// Whether a stroke is being painted.

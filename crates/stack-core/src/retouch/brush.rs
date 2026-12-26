@@ -14,14 +14,18 @@ pub struct Brush {
 }
 
 impl Brush {
+    /// How far inside its radius the brush starts to fade, in pixels.
+    pub fn edge_width(&self) -> f32 {
+        (self.radius * self.softness.clamp(0.0, 1.0)).max(MIN_EDGE_WIDTH)
+    }
+
     /// How much the brush covers a point `distance` pixels from its centre, from 0, not
     /// at all, to 1, fully.
-    pub(super) fn coverage(&self, distance: f32) -> f32 {
+    pub fn coverage(&self, distance: f32) -> f32 {
         if distance >= self.radius {
             return 0.0;
         }
-        let edge_width = (self.radius * self.softness.clamp(0.0, 1.0)).max(MIN_EDGE_WIDTH);
-        let inside = ((self.radius - distance) / edge_width).min(1.0);
+        let inside = ((self.radius - distance) / self.edge_width()).min(1.0);
         // Smoothstep: starts and ends level, so neither end of the fade shows as a ring.
         inside * inside * (3.0 - 2.0 * inside)
     }

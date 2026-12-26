@@ -115,7 +115,10 @@ pub fn show(
                 viewport,
                 preset: picks.zoom,
                 look: choice.look,
-                tool: retouch.map_or(CanvasTool::Pan, |retouch| canvas_tool(&retouch)),
+                tool: retouch.map_or(CanvasTool::Pan, |retouch| {
+                    canvas_tool(&retouch, choice.look)
+                }),
+                overlays: retouch.map_or([None; 2], |retouch| [retouch.areas, retouch.retouched]),
                 gesture: None,
             };
             let image = match (shown, result, folder) {
@@ -151,20 +154,23 @@ pub fn show(
         .inner
 }
 
-/// What dragging on the image does while retouching.
-fn canvas_tool(retouch: &RetouchView<'_>) -> CanvasTool {
+/// What dragging on the image does while retouching, with images shown in `look`.
+fn canvas_tool(retouch: &RetouchView<'_>, look: ViewerLook) -> CanvasTool {
     // The frame itself is shown, not what painting would change.
     if retouch.peek == Peek::Source {
         return CanvasTool::Pan;
     }
-    let ready = match retouch.settings.tool {
-        BrushTool::Paint => retouch.source.is_some(),
-        BrushTool::Erase => retouch.source_number.is_some(),
+    let (ready, preview) = match retouch.settings.tool {
+        BrushTool::Paint => {
+            let texture = retouch.source.map(|source| source.shown(look).image.id());
+            (texture.is_some(), texture)
+        }
+        BrushTool::Erase => (retouch.source_number.is_some(), None),
     };
     let state = if ready {
         BrushState::Ready
     } else {
         BrushState::Waiting
     };
-    CanvasTool::Brush(retouch.settings.brush, state)
+    CanvasTool::Brush(retouch.settings.brush, state, preview)
 }
