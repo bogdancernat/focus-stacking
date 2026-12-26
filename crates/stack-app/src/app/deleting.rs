@@ -6,12 +6,14 @@ use std::time::Instant;
 
 use anyhow::Context as _;
 use eframe::egui;
+use egui::{Key, Modifiers};
 
 use super::StackerApp;
 use crate::confirmation::{Confirmation, confirm};
 use crate::display_text::display_name;
-use crate::selection::index_after_removal;
+use crate::selection::{Selection, index_after_removal};
 use crate::stack_result::StoredResult;
+use crate::view_mode::ViewerLayout;
 
 /// Label of the confirmation dialog's button that deletes.
 const CONFIRM_BUTTON: &str = "Move to Trash";
@@ -89,6 +91,27 @@ impl StackerApp {
             "Moved Stack {number} ({} frames) to the Trash",
             paths.len()
         ));
+    }
+
+    /// Deletes the single image in the viewer on <kbd>Delete</kbd>, once the user
+    /// confirms. Does nothing while a stack is shown.
+    pub(super) fn delete_single_on_key(&mut self, ui: &egui::Ui) {
+        // While a stack is being renamed, Delete edits its name. The grid shows no image.
+        if ui.ctx().text_edit_focused() || self.layout == ViewerLayout::Grid {
+            return;
+        }
+        let selection = self.folder.as_ref().and_then(|folder| folder.selection);
+        let Some(Selection::Single(index)) = selection else {
+            return;
+        };
+        // egui calls a Mac's Delete key Backspace, and Fn+Delete Delete.
+        let pressed = ui.input_mut(|input| {
+            input.consume_key(Modifiers::NONE, Key::Backspace)
+                || input.consume_key(Modifiers::NONE, Key::Delete)
+        });
+        if pressed {
+            self.delete_single(index, ui.ctx());
+        }
     }
 
     /// Asks the user to confirm, then moves the single image at `index` to the Trash

@@ -244,6 +244,7 @@ panel draws a small, pre-blurred copy of the image lined up with it, under a tra
 | Arrows / <kbd>Return</kbd> | In the grid: move through the stacks in reading order / open the shown one |
 | <kbd>F</kbd> / <kbd>1</kbd> | Fit to window / 100% |
 | <kbd>Cmd</kbd>+<kbd>Enter</kbd> | Stack |
+| <kbd>Delete</kbd> | Move the shown single image to the Trash, once confirmed |
 | <kbd>Esc</kbd> | Cancel |
 | <kbd>Cmd</kbd>+<kbd>E</kbd> | Export |
 
