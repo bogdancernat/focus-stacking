@@ -15,7 +15,7 @@ pub(crate) fn pyramid_level_sizes(size: ImageSize) -> Vec<ImageSize> {
     let mut sizes = vec![size];
     let mut level = size;
     loop {
-        level = ImageSize::new(level.width.div_ceil(2), level.height.div_ceil(2));
+        level = level.halved();
         sizes.push(level);
         if level.width.min(level.height) < MIN_REDUCED_EDGE {
             return sizes;

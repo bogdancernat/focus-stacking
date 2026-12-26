@@ -3,10 +3,12 @@
 mod accumulator;
 mod decode_queue;
 mod depth_map;
+mod focus_guide;
 mod focus_measure;
 mod frame_shares;
 mod gaussian_blur;
 mod pipeline;
+mod scalar_map;
 mod smoothing;
 mod stack_settings;
 
@@ -14,6 +16,7 @@ pub(crate) use accumulator::WEIGHT_FLOOR;
 pub use accumulator::{AccumulateError, Accumulator, StackOutput};
 pub(crate) use decode_queue::{DecodeQueue, DecodedFrame};
 pub use depth_map::DepthMap;
+pub(crate) use focus_guide::{FocusGuide, FocusSample};
 pub use focus_measure::{FocusMeasure, FocusSettings};
 pub use frame_shares::FrameShares;
 pub(crate) use gaussian_blur::GaussianKernel;

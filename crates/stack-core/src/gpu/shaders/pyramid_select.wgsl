@@ -12,6 +12,9 @@
 // area's own sharp texture, and would win, as a halo. Relative to the brightness each
 // frame has there, the sharp texture wins.
 //
+// Only frames focused near the pixel compete. In others, objects in front may be blurred
+// so far that their light covers the pixel.
+//
 // The frame's colour is first scaled by its gain, which evens out its brightness with
 // the reference frame's (see `frame_gain.wgsl`). Alpha stays as it is.
 
@@ -21,6 +24,10 @@ struct Params {
     height: u32,
     coarse_width: u32,
     coarse_height: u32,
+    frame_index: f32,
+    _padding0: u32,
+    _padding1: u32,
+    _padding2: u32,
 }
 
 // ITU-R BT.709 luminance weights for linear RGB with sRGB primaries.
@@ -32,13 +39,25 @@ const LUMINANCE_WEIGHTS = vec3<f32>(0.2126, 0.7152, 0.0722);
 // strong contrast. Matches `pyramid_blend.wgsl`.
 const BRIGHTNESS_FLOOR = 0.01;
 
+// A frame counts fully up to this many frames from the one in focus, then fades out over
+// this many more. Beyond that, blur from objects in front could spill in. Wide enough
+// for things at different depths side by side, like a chain's links. Tuned on real stacks.
+const FULL_DISTANCE = 3.0;
+const FADE_DISTANCE = 2.0;
+
+// What a frame outside that range still counts: enough to fill the live result until a
+// nearer frame arrives, and too little to matter after that.
+const MIN_NEARNESS = 1e-6;
+
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var<storage, read> frame_level: array<vec4<f32>>;
 // The frame's next coarser Gaussian level, which this detail level was taken from.
 @group(0) @binding(2) var<storage, read> frame_coarse: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read> gain: array<f32>;
-@group(0) @binding(4) var<storage, read_write> fused_level: array<vec4<f32>>;
-@group(0) @binding(5) var<storage, read_write> strongest: array<f32>;
+// The index of the frame in focus at each pixel, which may lie between two frames.
+@group(0) @binding(4) var<storage, read> guide: array<f32>;
+@group(0) @binding(5) var<storage, read_write> fused_level: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read_write> strongest: array<f32>;
 
 fn detail(x: i32, y: i32) -> f32 {
     let column = u32(clamp(x, 0, i32(params.width) - 1));
@@ -77,6 +96,12 @@ fn local_brightness(x: i32, y: i32) -> f32 {
     return sum;
 }
 
+// How much the frame counts at pixel `index`, by how near it is focused to it.
+fn nearness(index: u32) -> f32 {
+    let distance = abs(params.frame_index - guide[index]);
+    return clamp(1.0 - (distance - FULL_DISTANCE) / FADE_DISTANCE, MIN_NEARNESS, 1.0);
+}
+
 // Matches `WORKGROUP_SIDE` in `workgroups.rs`.
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -93,8 +118,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let frame_gain = gain[0];
     let brightness = max(frame_gain * local_brightness(x, y), BRIGHTNESS_FLOOR);
-    let strength = frame_gain * detail_sum / brightness;
     let index = id.y * params.width + id.x;
+    let strength = nearness(index) * frame_gain * detail_sum / brightness;
     if strength > strongest[index] {
         strongest[index] = strength;
         let detail = frame_level[index];

@@ -1,9 +1,10 @@
 //! The shaders that fuse one frame's pyramid into the stack's: picking the strongest
-//! detail, or blending it as a soft maximum, per detail level, and averaging the tops.
-//! Each scales the frame by its gain, so its brightness matches the reference's.
+//! detail, or blending it as a soft maximum, per detail level.
+//! Each scales the frame by its gain, so its brightness matches the reference's, and
+//! counts it only where it is focused near the pixel.
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::CommandEncoder;
+use wgpu::{Buffer, CommandEncoder};
 
 use super::gpu_context::GpuContext;
 use super::gpu_image::GpuImage;
@@ -19,10 +20,7 @@ const BLEND_SHADER: &str = include_str!("shaders/pyramid_blend.wgsl");
 /// Turns blended sums into detail.
 const DIVIDE_SHADER: &str = include_str!("shaders/divide_by_weight.wgsl");
 
-/// Averages the frames' top levels.
-const MEAN_SHADER: &str = include_str!("shaders/running_mean.wgsl");
-
-/// Matches `Params` in `pyramid_select.wgsl`: 16 bytes, already uniform-aligned.
+/// Matches `Params` in `pyramid_select.wgsl`, padded to 32 bytes for the uniform buffer.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct SelectParams {
@@ -30,6 +28,8 @@ struct SelectParams {
     height: u32,
     coarse_width: u32,
     coarse_height: u32,
+    frame_index: f32,
+    _padding: [u32; 3],
 }
 
 /// Matches `Params` in `pyramid_blend.wgsl`, padded to 32 bytes for the uniform buffer.
@@ -41,7 +41,8 @@ struct BlendParams {
     coarse_width: u32,
     coarse_height: u32,
     power: f32,
-    _padding: [u32; 3],
+    frame_index: f32,
+    _padding: [u32; 2],
 }
 
 /// Matches `Params` in `divide_by_weight.wgsl`, padded to 16 bytes for the uniform buffer.
@@ -53,16 +54,6 @@ struct DivideParams {
     _padding: [u32; 2],
 }
 
-/// Matches `Params` in `running_mean.wgsl`, padded to 16 bytes for the uniform buffer.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-struct MeanParams {
-    width: u32,
-    height: u32,
-    frame_count: u32,
-    _padding: u32,
-}
-
 /// One detail level of a frame's pyramid, with what fusing it needs alongside.
 pub(crate) struct FrameLevel<'a> {
     /// The frame's detail at this level.
@@ -72,6 +63,10 @@ pub(crate) struct FrameLevel<'a> {
     pub(crate) coarse: &'a GpuImage,
     /// The frame's gain, a single value.
     pub(crate) gain: &'a GpuScalarImage,
+    /// The frame in focus at each pixel, at this level's size.
+    pub(crate) guide: &'a Buffer,
+    /// The frame's index in the stack.
+    pub(crate) index: u16,
 }
 
 /// The running sums of a detail level fused as a soft maximum.
@@ -89,7 +84,6 @@ pub(crate) struct FusionPass {
     select: ImageShader,
     blend: ImageShader,
     divide: ImageShader,
-    mean: ImageShader,
 }
 
 impl FusionPass {
@@ -98,7 +92,6 @@ impl FusionPass {
             select: ImageShader::new(gpu, "pyramid select", SELECT_SHADER),
             blend: ImageShader::new(gpu, "pyramid blend", BLEND_SHADER),
             divide: ImageShader::new(gpu, "divide by weight", DIVIDE_SHADER),
-            mean: ImageShader::new(gpu, "running mean", MEAN_SHADER),
         }
     }
 
@@ -119,11 +112,14 @@ impl FusionPass {
             height: size.height,
             coarse_width: coarse.width,
             coarse_height: coarse.height,
+            frame_index: f32::from(frame.index),
+            _padding: [0; 3],
         };
         let buffers = [
             frame.detail.buffer(),
             frame.coarse.buffer(),
             frame.gain.buffer(),
+            frame.guide,
             fused_level.buffer(),
             strongest.buffer(),
         ];
@@ -148,12 +144,14 @@ impl FusionPass {
             coarse_width: coarse.width,
             coarse_height: coarse.height,
             power,
-            _padding: [0; 3],
+            frame_index: f32::from(frame.index),
+            _padding: [0; 2],
         };
         let buffers = [
             frame.detail.buffer(),
             frame.coarse.buffer(),
             frame.gain.buffer(),
+            frame.guide,
             sums.weighted_sum.buffer(),
             sums.total_weight.buffer(),
             sums.strongest.buffer(),
@@ -177,27 +175,5 @@ impl FusionPass {
         };
         let buffers = [weighted_sum.buffer(), total_weight.buffer()];
         self.divide.encode(gpu, encoder, size, &params, &buffers);
-    }
-
-    /// Records folding `frame_top`, scaled by `gain`, into `mean`, the mean of the
-    /// frames' tops, which counts `frame_count` frames with this one.
-    pub(crate) fn encode_mean(
-        &self,
-        gpu: &GpuContext,
-        encoder: &mut CommandEncoder,
-        frame_top: &GpuImage,
-        gain: &GpuScalarImage,
-        mean: &GpuImage,
-        frame_count: u32,
-    ) {
-        let size = mean.size();
-        let params = MeanParams {
-            width: size.width,
-            height: size.height,
-            frame_count,
-            _padding: 0,
-        };
-        let buffers = [frame_top.buffer(), gain.buffer(), mean.buffer()];
-        self.mean.encode(gpu, encoder, size, &params, &buffers);
     }
 }

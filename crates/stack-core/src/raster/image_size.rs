@@ -22,6 +22,11 @@ impl ImageSize {
         to_usize(self.width) * to_usize(self.height)
     }
 
+    /// Half this size, rounded up: the size of the next pyramid level.
+    pub(crate) fn halved(self) -> Self {
+        Self::new(self.width.div_ceil(2), self.height.div_ceil(2))
+    }
+
     /// Number of pixels per row, for indexing into pixel buffers.
     pub(crate) fn row_len(&self) -> usize {
         to_usize(self.width)

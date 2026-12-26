@@ -4,9 +4,12 @@
 //! Each frame is split into a Laplacian pyramid: bands of detail from fine to coarse,
 //! plus a small blurred top. In every band, each pixel keeps the detail of whichever
 //! frame has the most around it, and the tops are averaged. Collapsing the fused pyramid
-//! gives the stacked image (Burt and Kolczynski, 1993). A blurred frame's soft edge only
-//! carries coarse detail, where the sharp frame's edge is as strong, so unlike in a
-//! weighted average it cannot spread around the edge as a halo.
+//! gives the stacked image (Burt and Kolczynski, 1993).
+//!
+//! Only frames focused near a pixel compete for it, as the [`FocusGuide`] says. Far out
+//! of focus, a bright object spreads over its surroundings as a large disc, whose edge
+//! and noise can be stronger than the detail of a dark surface beneath. Picked, they
+//! would leave a glow or a dark veil around the object.
 //!
 //! The finest levels are fused as a soft maximum instead of a hard pick. Picking the
 //! strongest detail where every frame holds only noise would pick the noisiest frame;
@@ -20,7 +23,8 @@
 
 use std::iter;
 
-use wgpu::CommandEncoder;
+use wgpu::util::{BufferInitDescriptor, DeviceExt};
+use wgpu::{Buffer, BufferUsages, CommandEncoder};
 
 use super::frame_gain::FrameGain;
 use super::frame_pyramid::FramePyramid;
@@ -31,8 +35,9 @@ use super::gpu_error::GpuError;
 use super::gpu_image::GpuImage;
 use super::pyramid_levels::pyramid_level_sizes;
 use super::pyramid_pass::{Combine, PyramidPass};
+use super::top_mean::{FrameTop, TopMean};
 use crate::raster::{ImageSize, LinearImage};
-use crate::stack::Smoothing;
+use crate::stack::{FocusGuide, Smoothing};
 
 /// Fuses frames one at a time into a Laplacian pyramid on the GPU.
 pub(crate) struct PyramidFusion {
@@ -40,6 +45,9 @@ pub(crate) struct PyramidFusion {
     fusion: FusionPass,
     frame_pyramid: FramePyramid,
     gain: FrameGain,
+    top_mean: TopMean,
+    /// Per level, the frame in focus at each pixel.
+    guides: Vec<Buffer>,
     /// Detail strength is raised to this power to weight the soft maximum.
     soft_power: f32,
     fused: FusedPyramid,
@@ -50,8 +58,8 @@ pub(crate) struct PyramidFusion {
 
 impl PyramidFusion {
     /// Compiles the shaders and allocates the pyramids for frames of `size`: about
-    /// 2.3 times a frame's size, 740 MB for 20 MP. The finest levels are averaged as
-    /// much as `smoothing` says.
+    /// 2.7 times a frame's size, 850 MB for 20 MP. The finest levels are averaged as
+    /// much as `smoothing` says, and `guide` tells which frames count where.
     ///
     /// # Errors
     ///
@@ -60,14 +68,28 @@ impl PyramidFusion {
         gpu: &GpuContext,
         size: ImageSize,
         smoothing: Smoothing,
+        guide: &FocusGuide,
     ) -> Result<Self, GpuError> {
         let sizes = pyramid_level_sizes(size);
         let top_size = *sizes.last().expect("a pyramid always has a top level");
+        let guides = guide
+            .at_sizes(&sizes)
+            .iter()
+            .map(|frames| {
+                gpu.device().create_buffer_init(&BufferInitDescriptor {
+                    label: Some("focus guide"),
+                    contents: bytemuck::cast_slice(frames.values()),
+                    usage: BufferUsages::STORAGE,
+                })
+            })
+            .collect();
         Ok(Self {
             pass: PyramidPass::new(gpu),
             fusion: FusionPass::new(gpu),
             frame_pyramid: FramePyramid::new(gpu, &sizes)?,
             gain: FrameGain::new(gpu, top_size)?,
+            top_mean: TopMean::new(gpu, top_size)?,
+            guides,
             soft_power: smoothing.soft_power(),
             fused: FusedPyramid::new(gpu, &sizes)?,
             size,
@@ -75,7 +97,8 @@ impl PyramidFusion {
         })
     }
 
-    /// Records fusing `frame` in. `frame` is overwritten with its finest detail.
+    /// Records fusing `frame`, the stack's frame `index`, in. `frame` is overwritten
+    /// with its finest detail.
     ///
     /// # Panics
     ///
@@ -84,6 +107,7 @@ impl PyramidFusion {
         &mut self,
         gpu: &GpuContext,
         encoder: &mut CommandEncoder,
+        index: u16,
         frame: &GpuImage,
     ) {
         assert_eq!(
@@ -107,8 +131,11 @@ impl PyramidFusion {
 
         // From the bottom up: each level turns into detail while the Gaussian level
         // above it, its local brightness, is still intact, and is fused right away.
-        let levels = frame_levels.windows(2).zip(self.fused.detail_levels());
-        for (pair, fused_level) in levels {
+        let levels = frame_levels
+            .windows(2)
+            .zip(self.fused.detail_levels())
+            .zip(&self.guides);
+        for ((pair, fused_level), guide) in levels {
             let (fine, coarse) = (pair[0], pair[1]);
             self.pass
                 .encode_expand(gpu, encoder, coarse, fine, Combine::Subtract);
@@ -116,6 +143,8 @@ impl PyramidFusion {
                 detail: fine,
                 coarse,
                 gain: self.gain.value(),
+                guide,
+                index,
             };
             match fused_level {
                 FusedLevel::Soft(sums) => {
@@ -128,9 +157,17 @@ impl PyramidFusion {
                 }
             }
         }
-        let (gain, fused_top) = (self.gain.value(), self.fused.top());
-        self.fusion
-            .encode_mean(gpu, encoder, frame_top, gain, fused_top, self.frame_count);
+        let frame_top = FrameTop {
+            top: frame_top,
+            gain: self.gain.value(),
+            guide: self
+                .guides
+                .last()
+                .expect("a pyramid always has a top level"),
+            index,
+        };
+        self.top_mean
+            .encode_add(gpu, encoder, frame_top, self.fused.top());
     }
 
     /// Reads the latest frame's gain back, for the log. Blocks until the GPU is done.

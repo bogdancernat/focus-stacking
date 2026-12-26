@@ -56,6 +56,25 @@ impl<'a> DecodeQueue<'a> {
         }
     }
 
+    fn start(&mut self, index: usize) {
+        let (sender, receiver) = mpsc::channel();
+        let path = self.frames[index].path.clone();
+        let job = self.job.clone();
+        rayon::spawn(move || {
+            // A cancelled stack's queued decodes are skipped; the receiver is gone anyway.
+            if job.check_cancelled().is_err() {
+                return;
+            }
+            // A send error means stacking stopped early, so nobody needs this frame.
+            let _ = sender.send(decode_timed(index, &path));
+        });
+        self.pending.push_back((index, receiver));
+    }
+}
+
+impl Iterator for DecodeQueue<'_> {
+    type Item = Result<DecodedFrame, StackError>;
+
     /// Waits for the next frame's decode, after starting decodes of the frames after it.
     ///
     /// Returns `None` once every frame was handed out.
@@ -64,7 +83,7 @@ impl<'a> DecodeQueue<'a> {
     ///
     /// Returns [`StackError::Decode`] when the frame cannot be decoded, and
     /// [`StackError::Cancelled`] when the job was cancelled before it was.
-    pub(crate) fn next(&mut self) -> Option<Result<DecodedFrame, StackError>> {
+    fn next(&mut self) -> Option<Self::Item> {
         while self.pending.len() <= DECODE_AHEAD
             && let Some(&index) = self.order.get(self.next_to_start)
         {
@@ -81,21 +100,6 @@ impl<'a> DecodeQueue<'a> {
             path: self.frames[index].path.clone(),
             source: Box::new(source),
         }))
-    }
-
-    fn start(&mut self, index: usize) {
-        let (sender, receiver) = mpsc::channel();
-        let path = self.frames[index].path.clone();
-        let job = self.job.clone();
-        rayon::spawn(move || {
-            // A cancelled stack's queued decodes are skipped; the receiver is gone anyway.
-            if job.check_cancelled().is_err() {
-                return;
-            }
-            // A send error means stacking stopped early, so nobody needs this frame.
-            let _ = sender.send(decode_timed(index, &path));
-        });
-        self.pending.push_back((index, receiver));
     }
 }
 

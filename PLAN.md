@@ -83,24 +83,31 @@ A 20 MP frame (5184 × 3888) is about **320 MB** as RGBA f32, so 50 frames held 
 To avoid that, the pipeline **streams one frame at a time** and only keeps accumulators in memory.
 
 ```
-for each frame (decode of frame N+1 overlaps GPU work on frame N):
+survey, for each frame (decode of frame N+1 overlaps work on frame N):
     1. decode ORF → linear RGB f32          (CPU, rawler)
     2. estimate transform to reference      (CPU, downscaled grayscale)
     3. warp frame                           (GPU)
-    4. focus measure: Laplacian energy,
-       then Gaussian smoothing               (GPU)
-    5. depth: argmax of sharpness            (GPU)
-    6. pyramid fusion                        (GPU)
+    4. sharpness: Laplacian, then Gaussian
+       smoothing; its argmax is the depth map (GPU)
+    5. focus score at 1/4 size: squared contrast against local brightness, so blurred
+       highlights don't pass for detail; keep the best frame per pixel (GPU)
+then the focus guide: drop outliers and unclear pixels, fill them from around (CPU)
+fuse, for each frame, decoded again:
+    6. warp with the transform from step 2  (GPU)
+    7. pyramid fusion                        (GPU)
        build the frame's Laplacian pyramid in place, scaled by a gain that matches its
        brightness to the reference's; per detail level and pixel keep the frame with
        the strongest 3×3 contrast against local brightness (the two finest levels: a
-       soft maximum, so noise averages out); average the top
+       soft maximum, so noise averages out); average the top.
+       Only frames within about 3 to 5 of the guide's compete at a pixel, so far
+       defocused highlights can't leave a glow around bright objects
 finish:
     collapse the pyramid → scale to the frames' average brightness → crop to valid area
     → preview texture → read back for export
 ```
 
-GPU memory stays around 1 GB however many frames are in the stack.
+The second decode adds about 15% to the time: aligning takes most of it.
+GPU memory stays around 1.5 GB however many frames are in the stack.
 wgpu's default 256 MB buffer limit is raised to the adapter's real limits, or textures are used instead.
 
 ### Large stacks (100+ frames)

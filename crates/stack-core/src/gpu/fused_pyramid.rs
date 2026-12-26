@@ -17,8 +17,8 @@ use crate::raster::{ImageSize, LinearImage};
 const LIVE_RESULT_MAX_EDGE: u32 = 2048;
 
 /// How many of the finest detail levels are fused as a soft maximum. They hold nearly
-/// all of a sensor's pixel-level noise. Coarser levels keep the hard pick, which is
-/// what stops halos.
+/// all of a sensor's pixel-level noise. Coarser levels keep the hard pick, so blurred
+/// frames don't soften them.
 const SOFT_LEVELS: usize = 2;
 
 /// One detail level of the fused pyramid, as it takes in a frame's detail.

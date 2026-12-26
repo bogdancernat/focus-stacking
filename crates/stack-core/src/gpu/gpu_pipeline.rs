@@ -1,100 +1,41 @@
-//! The GPU stacking loop: decode and align each frame on the CPU, then warp, measure
-//! and blend it on the GPU.
+//! The GPU stacking loop, in two passes over the frames: a survey that aligns them and
+//! finds where each is in focus, then fusing them with that knowledge.
+//!
+//! Which frames belong at a pixel is only known once all have been seen, and a 20 MP
+//! frame is too large to keep, so the second pass decodes every frame again.
 
 use std::time::{Duration, Instant};
 
-use nalgebra::{Point2, Vector2};
-use wgpu::PollType;
+use wgpu::{CommandEncoderDescriptor, PollType};
 
 use super::frame_gain::average_tone;
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
-use super::gpu_stacker::GpuStacker;
-use crate::align::{Alignment, Motion, StackAligner, middle_out_order};
+use super::pyramid_fusion::PyramidFusion;
+use super::survey::{Survey, survey_frames};
+use crate::align::middle_out_order;
 use crate::grouping::FocusStack;
 use crate::job::{JobContext, Progress, Stage};
-use crate::raster::{ImageSize, LinearImage};
-use crate::stack::{DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings};
+use crate::raster::LinearImage;
+use crate::stack::{
+    AccumulateError, DecodeQueue, DecodedFrame, StackError, StackOutput, StackSettings,
+};
 
 /// Live results are sent at most this often: about twice a second, often enough to
 /// watch sharpness spread without slowing stacking down.
 const LIVE_RESULT_INTERVAL: Duration = Duration::from_millis(500);
 
-/// What stacking keeps from the first frame on.
-struct Stacking {
-    stacker: GpuStacker,
-    /// `None` when frames are stacked as shot.
-    aligner: Option<StackAligner>,
-    /// Each fused frame's gain, which matched its brightness to the reference's.
-    gains: Vec<f32>,
-}
-
-impl Stacking {
-    /// Sets up for frames like `image`, frame `index`, which becomes the reference.
-    fn new(
-        gpu: &GpuContext,
-        index: usize,
-        image: &LinearImage,
-        settings: &StackSettings,
-    ) -> Result<Self, GpuError> {
-        let aligner = match settings.alignment {
-            Alignment::Off => None,
-            Alignment::Auto => Some(StackAligner::new(index, image)),
-        };
-        Ok(Self {
-            stacker: GpuStacker::new(gpu, image.size(), settings)?,
-            aligner,
-            gains: Vec::new(),
-        })
-    }
-
-    /// Reads the latest frame's gain back and keeps it. Returns the part of the
-    /// frame's log line about it.
-    fn note_gain(&mut self, gpu: &GpuContext) -> String {
-        match self.stacker.last_gain(gpu) {
-            Ok(gain) => {
-                self.gains.push(gain);
-                format!(", brightness ×{gain:.3}")
-            }
-            Err(error) => {
-                tracing::warn!("cannot read the frame's gain back: {error}");
-                String::new()
-            }
-        }
-    }
-
-    /// Reads the result back, at the frames' average brightness, and cropped to the
-    /// area every frame covers when aligning.
-    fn finish(self, gpu: &GpuContext) -> Result<StackOutput, StackError> {
-        let mut output = self.stacker.finish(gpu)?;
-        if let Some(tone) = average_tone(&self.gains) {
-            tracing::info!("scaled the result ×{tone:.3} to the frames' average brightness");
-            output.image.scale_color(tone);
-        }
-        let Some(aligner) = self.aligner else {
-            return Ok(output);
-        };
-        let Some(crop) = aligner.common_pixels() else {
-            return Err(StackError::NoCommonArea);
-        };
-        tracing::info!("cropped to the area every frame covers: {crop}");
-        Ok(StackOutput {
-            image: output.image.cropped(crop),
-            depth: output.depth.cropped(crop),
-        })
-    }
-}
-
 /// Stacks the frames of `stack` on the GPU, one at a time, aligning them first
-/// unless the settings' alignment is [`Alignment::Off`].
+/// unless the settings' alignment is [`Alignment::Off`](crate::Alignment::Off).
 ///
 /// The middle frame is the reference; frames are processed from it outward, so each
 /// one's neighbour toward the reference was aligned before it. When aligning, the
 /// result is cropped to the area every frame covers. Frames are decoded on the CPU,
-/// the next two in the background. Progress is reported once per frame, as
-/// [`Stage::Stacking`]. Frames are fused with pyramid fusion. Without alignment, the
-/// depth map matches that of the CPU reference [`stack_frames`](crate::stack_frames)
-/// up to float rounding.
+/// the next two in the background, once per pass. Progress is reported once per frame:
+/// as [`Stage::Aligning`] in the first pass, which aligns frames and finds where each
+/// is in focus, then as [`Stage::Stacking`] in the second, which fuses them with
+/// pyramid fusion. Without alignment, the depth map matches that of the CPU reference
+/// [`stack_frames`](crate::stack_frames) up to float rounding.
 ///
 /// When `on_live_result` is given, it receives a downscaled copy of the fusion so far,
 /// in linear light, after a frame, at most every half second, on the calling thread.
@@ -113,54 +54,81 @@ pub fn stack_frames_on_gpu(
     on_live_result: Option<&dyn Fn(&LinearImage)>,
 ) -> Result<StackOutput, StackError> {
     let started = Instant::now();
-    let mut last_live_result: Option<Instant> = None;
+    let mut survey = survey_frames(gpu, stack, settings, job)?;
+    let surveyed = started.elapsed();
+    let image = fuse_frames(gpu, stack, settings, &mut survey, job, on_live_result)?;
+    tracing::info!(
+        "stacked {} frames on {} in {:.1?}, of which the survey took {surveyed:.1?}",
+        stack.frames.len(),
+        gpu.name(),
+        started.elapsed()
+    );
+    let Some(crop) = survey.crop else {
+        return Ok(StackOutput {
+            image,
+            depth: survey.depth,
+        });
+    };
+    tracing::info!("cropped to the area every frame covers: {crop}");
+    Ok(StackOutput {
+        image: image.cropped(crop),
+        depth: survey.depth.cropped(crop),
+    })
+}
+
+/// The second pass: decodes the frames again and fuses them as `survey` says, scaled
+/// to their average brightness.
+fn fuse_frames(
+    gpu: &GpuContext,
+    stack: &FocusStack,
+    settings: &StackSettings,
+    survey: &mut Survey,
+    job: &JobContext,
+    on_live_result: Option<&dyn Fn(&LinearImage)>,
+) -> Result<LinearImage, StackError> {
     let total = stack.frames.len();
-    let mut stacking: Option<Stacking> = None;
+    let size = survey.placer.size();
+    let mut fusion = PyramidFusion::new(gpu, size, settings.smoothing, &survey.guide)?;
+    let mut gains = Vec::with_capacity(total);
+    let mut last_live_result: Option<Instant> = None;
     job.report(Progress::new(Stage::Stacking, 0, total));
 
-    let mut decoded_frames = DecodeQueue::new(&stack.frames, middle_out_order(total), job);
-    for done in 1..=total {
+    // The same order as the survey, so the reference comes first and sets the brightness.
+    let decoded_frames = DecodeQueue::new(&stack.frames, middle_out_order(total), job);
+    for (decoded, done) in decoded_frames.zip(1..) {
         job.check_cancelled()?;
-        let frame_started = Instant::now();
-        let Some(decoded) = decoded_frames.next() else {
-            break;
-        };
-        let DecodedFrame {
-            index,
-            image,
-            decode_time,
-        } = decoded?;
-        let waited = frame_started.elapsed();
+        let DecodedFrame { index, image, .. } = decoded?;
         let frame = &stack.frames[index];
-
-        let stacking = match &mut stacking {
-            Some(stacking) => stacking,
-            None => stacking.insert(Stacking::new(gpu, index, &image, settings)?),
-        };
-        let align_started = Instant::now();
-        let reference_to_frame = stacking
-            .aligner
-            .as_mut()
-            .map(|aligner| aligner.align(index, &image));
-        let aligned = describe_alignment(reference_to_frame, image.size(), align_started);
+        let frame_index = u16::try_from(index).map_err(|_| StackError::Accumulate {
+            path: frame.path.clone(),
+            source: AccumulateError::TooManyFrames {
+                max: usize::from(u16::MAX),
+            },
+        })?;
 
         let gpu_started = Instant::now();
-        let warp = reference_to_frame.map(|transform| transform.to_homography());
-        stacking
-            .stacker
-            .add_frame(gpu, frame, index, &image, warp.as_ref())?;
+        let mut encoder = gpu
+            .device()
+            .create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("fuse frame"),
+            });
+        let transform = survey.reference_to_frame[index].as_ref();
+        let placed = survey
+            .placer
+            .encode_place(gpu, &mut encoder, frame, &image, transform)?;
+        fusion.encode_add(gpu, &mut encoder, frame_index, placed);
+        gpu.queue().submit([encoder.finish()]);
         // Free the decoded frame now, rather than holding 320 MB while the GPU works.
         drop(image);
         gpu.device()
             .poll(PollType::wait_indefinitely())
             .map_err(GpuError::Poll)?;
-        let gpu_time = gpu_started.elapsed();
-        let gain = stacking.note_gain(gpu);
-
+        let gain = fusion.last_gain(gpu)?;
+        gains.push(gain);
         tracing::info!(
-            "frame {}/{total} {}: decoded in {decode_time:.0?} (waited {waited:.0?}){aligned}{gain}, GPU in {gpu_time:.0?}",
+            "fused frame {}/{total}: brightness ×{gain:.3}, GPU in {:.0?}",
             index + 1,
-            frame.path.display(),
+            gpu_started.elapsed()
         );
         job.report(Progress::new(Stage::Stacking, done, total));
 
@@ -170,7 +138,7 @@ pub fn stack_frames_on_gpu(
             && due
             && done < total
         {
-            match stacking.stacker.live_result(gpu) {
+            match fusion.live_result(gpu) {
                 Ok(linear) => send(&linear),
                 Err(error) => tracing::warn!("cannot show the live result: {error}"),
             }
@@ -178,42 +146,10 @@ pub fn stack_frames_on_gpu(
         }
     }
 
-    let Some(stacking) = stacking else {
-        return Err(StackError::NoFrames);
-    };
-    let output = stacking.finish(gpu)?;
-    tracing::info!(
-        "stacked {total} frames on {} in {:.1?}",
-        gpu.name(),
-        started.elapsed()
-    );
-    Ok(output)
-}
-
-/// The alignment part of a frame's log line: how long it took, and how the frame
-/// sits relative to the reference. Empty when not aligning.
-fn describe_alignment(motion: Option<Motion>, size: ImageSize, started: Instant) -> String {
-    let Some(motion) = motion else {
-        return String::new();
-    };
-    let took = started.elapsed();
-    // Reported at the image centre: the shift there doesn't depend on the scale.
-    let centre = Point2::new(f64::from(size.width) / 2.0, f64::from(size.height) / 2.0);
-    let moved = motion
-        .to_homography()
-        .apply(centre)
-        // A centre mapped to infinity shows as NaN; the warp then shows black.
-        .map_or(Vector2::repeat(f64::NAN), |point| point - centre);
-    let shape = match motion {
-        Motion::Similarity(similarity) => format!(
-            "scale {:.4}, rotation {:.3}°",
-            similarity.scale(),
-            similarity.angle().to_degrees()
-        ),
-        Motion::Homography(_) => "tilted, homography".to_owned(),
-    };
-    format!(
-        ", aligned in {took:.0?} ({shape}, centre shift {:.1}, {:.1} px)",
-        moved.x, moved.y
-    )
+    let mut image = fusion.finish(gpu)?;
+    if let Some(tone) = average_tone(&gains) {
+        tracing::info!("scaled the result ×{tone:.3} to the frames' average brightness");
+        image.scale_color(tone);
+    }
+    Ok(image)
 }

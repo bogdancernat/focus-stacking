@@ -9,9 +9,9 @@ pub enum Stage {
     Scanning,
     /// Decoding RAW files into linear images.
     Decoding,
-    /// Estimating and applying frame alignment.
+    /// Aligning frames and finding where each is in focus.
     Aligning,
-    /// Measuring focus and blending frames together.
+    /// Blending frames together.
     Stacking,
     /// Saving the result to the result cache.
     Saving,

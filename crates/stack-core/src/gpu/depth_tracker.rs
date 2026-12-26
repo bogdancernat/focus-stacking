@@ -68,6 +68,7 @@ impl DepthTracker {
 
     /// Records comparing frame `frame_index`'s `sharpness` with the sharpest so far.
     /// Where two frames are equally sharp, the lower index stays, as on the CPU.
+    /// Returns the index as the depth map stores it.
     ///
     /// # Errors
     ///
@@ -83,7 +84,7 @@ impl DepthTracker {
         encoder: &mut CommandEncoder,
         frame_index: usize,
         sharpness: &GpuScalarImage,
-    ) -> Result<(), AccumulateError> {
+    ) -> Result<u16, AccumulateError> {
         let size = self.max_weight.size();
         assert_eq!(
             sharpness.size(),
@@ -110,7 +111,7 @@ impl DepthTracker {
         let buffers = [sharpness.buffer(), self.max_weight.buffer(), &self.sharpest];
         self.shader.encode(gpu, encoder, size, &params, &buffers);
         self.frame_count = self.frame_count.max(index + 1);
-        Ok(())
+        Ok(index)
     }
 
     /// Copies the depth map back to the CPU, after all work submitted so far. Blocks until done.

@@ -16,9 +16,9 @@ struct Params {
     coarse_width: u32,
     coarse_height: u32,
     power: f32,
+    frame_index: f32,
     _padding0: u32,
     _padding1: u32,
-    _padding2: u32,
 }
 
 // ITU-R BT.709 luminance weights for linear RGB with sRGB primaries.
@@ -28,14 +28,21 @@ const LUMINANCE_WEIGHTS = vec3<f32>(0.2126, 0.7152, 0.0722);
 // Matches `pyramid_select.wgsl`.
 const BRIGHTNESS_FLOOR = 0.01;
 
+// Matches `pyramid_select.wgsl`.
+const FULL_DISTANCE = 3.0;
+const FADE_DISTANCE = 2.0;
+const MIN_NEARNESS = 1e-6;
+
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var<storage, read> frame_level: array<vec4<f32>>;
 // The frame's next coarser Gaussian level, which this detail level was taken from.
 @group(0) @binding(2) var<storage, read> frame_coarse: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read> gain: array<f32>;
-@group(0) @binding(4) var<storage, read_write> weighted_sum: array<vec4<f32>>;
-@group(0) @binding(5) var<storage, read_write> total_weight: array<f32>;
-@group(0) @binding(6) var<storage, read_write> strongest: array<f32>;
+// The index of the frame in focus at each pixel, which may lie between two frames.
+@group(0) @binding(4) var<storage, read> guide: array<f32>;
+@group(0) @binding(5) var<storage, read_write> weighted_sum: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read_write> total_weight: array<f32>;
+@group(0) @binding(7) var<storage, read_write> strongest: array<f32>;
 
 // Detail strength as in `pyramid_select.wgsl`.
 fn detail(x: i32, y: i32) -> f32 {
@@ -73,6 +80,12 @@ fn local_brightness(x: i32, y: i32) -> f32 {
     return sum;
 }
 
+// Matches `pyramid_select.wgsl`.
+fn nearness(index: u32) -> f32 {
+    let distance = abs(params.frame_index - guide[index]);
+    return clamp(1.0 - (distance - FULL_DISTANCE) / FADE_DISTANCE, MIN_NEARNESS, 1.0);
+}
+
 // Matches `WORKGROUP_SIDE` in `workgroups.rs`.
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -89,12 +102,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let frame_gain = gain[0];
     let brightness = max(frame_gain * local_brightness(x, y), BRIGHTNESS_FLOOR);
-    let strength = frame_gain * detail_sum / brightness;
+    let index = id.y * params.width + id.x;
+    let strength = nearness(index) * frame_gain * detail_sum / brightness;
     // False for NaN too, so a broken frame never counts.
     if !(strength >= 0.0) {
         return;
     }
-    let index = id.y * params.width + id.x;
     // Colour scaled by the gain, as in `pyramid_select.wgsl`; alpha stays as it is.
     let detail = frame_level[index];
     let value = vec4<f32>(frame_gain * detail.rgb, detail.a);

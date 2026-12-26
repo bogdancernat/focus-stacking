@@ -3,7 +3,9 @@
 
 mod blur_pass;
 mod depth_tracker;
+mod focus_survey;
 mod frame_gain;
+mod frame_placer;
 mod frame_pyramid;
 mod fused_pyramid;
 mod fusion_pass;
@@ -12,13 +14,14 @@ mod gpu_error;
 mod gpu_image;
 mod gpu_pipeline;
 mod gpu_scalar_image;
-mod gpu_stacker;
 mod image_shader;
 mod laplacian_pass;
 mod pyramid_fusion;
 mod pyramid_levels;
 mod pyramid_pass;
 mod read_back;
+mod survey;
+mod top_mean;
 mod warp_pass;
 mod workgroups;
 
