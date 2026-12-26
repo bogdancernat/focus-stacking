@@ -5,6 +5,7 @@ use eframe::egui;
 use egui::{Align2, Color32, CornerRadius, FontFamily, FontId, Rect, Sense, Vec2};
 
 use crate::ui::theme;
+use crate::ui::widgets;
 
 /// Height of the control.
 pub const HEIGHT: f32 = 26.0;
@@ -22,6 +23,8 @@ pub enum SegmentState {
 
 /// One option of a segmented control.
 pub struct Segment<'a> {
+    /// An icon before the label.
+    pub glyph: Option<&'a str>,
     pub label: &'a str,
     /// What choosing it does, shown on hover.
     pub hint: &'a str,
@@ -72,13 +75,14 @@ fn show_segment(
     };
     let painter = ui.painter();
     painter.rect_filled(rect, SEGMENT_CORNER_RADIUS, fill);
-    let font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        segment.label,
-        font,
-        text,
-    );
+    let galley = match segment.glyph {
+        Some(glyph) => painter.layout_job(widgets::icon_and_text(glyph, segment.label, text)),
+        None => {
+            let font = FontId::new(theme::BODY_SIZE, FontFamily::Proportional);
+            painter.layout_no_wrap(segment.label.to_owned(), font, text)
+        }
+    };
+    let place = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
+    painter.galley(place.min, galley, text);
     response.on_hover_text(segment.hint).clicked()
 }

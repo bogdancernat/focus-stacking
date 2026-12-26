@@ -6,6 +6,7 @@
 mod about_icon;
 pub mod action_row;
 pub mod brush_canvas;
+mod brush_controls;
 mod canvas;
 pub mod drop_overlay;
 mod entry_thumbnails;

@@ -68,6 +68,7 @@ fn smoothing_switch(ui: &mut egui::Ui, smoothing: &mut Smoothing) {
     let text_weak = theme::palette(ui.ctx()).text_weak;
     ui.label(RichText::new("Smoothing").color(text_weak));
     let segments = SMOOTHING_LEVELS.map(|(level, hint)| Segment {
+        glyph: None,
         label: smoothing_label(level),
         hint,
         state: if *smoothing == level {

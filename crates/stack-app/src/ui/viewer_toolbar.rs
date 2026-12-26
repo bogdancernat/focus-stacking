@@ -18,7 +18,7 @@ use crate::ui::retouch_toggle::{self, RetouchToggle};
 use crate::ui::segmented;
 use crate::ui::theme;
 use crate::ui::theme_menu;
-use crate::ui::widgets;
+use crate::ui::widgets::{self, ToggleState};
 use crate::view_mode::{ViewChoice, ViewMode, ViewerLayout};
 use crate::viewer_look::ViewerLook;
 
@@ -153,8 +153,11 @@ fn layout_button(ui: &mut egui::Ui, layout: ViewerLayout) -> Option<ViewerLayout
         ViewerLayout::Image => "Show the folder's stacks side by side (G)",
         ViewerLayout::Grid => "Back to the image (G)",
     };
-    let button = widgets::toolbar_button(widgets::icon(icons::SQUARES_FOUR))
-        .selected(layout == ViewerLayout::Grid);
+    let state = match layout {
+        ViewerLayout::Grid => ToggleState::On,
+        ViewerLayout::Image => ToggleState::Off,
+    };
+    let button = widgets::toggle_button(ui, icons::SQUARES_FOUR, None, state);
     let clicked = ui.add(button).on_hover_text(hint).clicked();
     // While a stack is being renamed, G is typed into its name.
     let typing = ui.ctx().text_edit_focused();

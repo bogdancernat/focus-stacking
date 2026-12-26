@@ -7,7 +7,7 @@ use egui_phosphor::regular as icons;
 
 use crate::result_view::ResultView;
 use crate::ui::retouch_bar::RetouchAction;
-use crate::ui::widgets;
+use crate::ui::widgets::{self, ToggleState};
 use crate::view_mode::ViewMode;
 
 /// Whether the shown result is being retouched.
@@ -32,8 +32,11 @@ impl RetouchToggle {
 
 /// The button that starts and stops retouching, lit meanwhile, and its key.
 pub fn show(ui: &mut egui::Ui, toggle: RetouchToggle) -> Option<RetouchAction> {
-    let label = (widgets::icon(icons::PAINT_BRUSH), "Retouch");
-    let button = widgets::toolbar_button(label).selected(toggle == RetouchToggle::On);
+    let state = match toggle {
+        RetouchToggle::On => ToggleState::On,
+        RetouchToggle::Off => ToggleState::Off,
+    };
+    let button = widgets::toggle_button(ui, icons::PAINT_BRUSH, Some("Retouch"), state);
     let clicked = ui
         .add(button)
         .on_hover_text("Copy spots from single frames onto the result (R)")

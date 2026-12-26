@@ -113,6 +113,41 @@ pub fn toolbar_button<'a>(contents: impl IntoAtoms<'a>) -> Button<'a> {
         .min_size(Vec2::new(0.0, segmented::HEIGHT))
 }
 
+/// Whether a toolbar button that stays on is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToggleState {
+    On,
+    Off,
+}
+
+/// A [`toolbar_button`] that stays lit while it is on: a wash of the accent under dark
+/// or light text as the theme has it, as in the segmented controls.
+pub fn toggle_button(
+    ui: &egui::Ui,
+    glyph: &str,
+    label: Option<&str>,
+    state: ToggleState,
+) -> Button<'static> {
+    let palette = theme::palette(ui.ctx());
+    // egui's own selected look is made for a solid accent, which it leaves out here.
+    let color = match state {
+        ToggleState::On => palette.text_strong,
+        ToggleState::Off => palette.text,
+    };
+    let glyph = icon(glyph).color(color);
+    let button = match label {
+        Some(label) => toolbar_button((glyph, RichText::new(label).color(color))),
+        None => toolbar_button(glyph),
+    };
+    match state {
+        ToggleState::On => button
+            .selected(true)
+            .frame_when_inactive(true)
+            .fill(palette.selection_fill),
+        ToggleState::Off => button.selected(false),
+    }
+}
+
 /// A large faint icon over a title and a hint, for panels with nothing to show.
 ///
 /// Built as one multi-line label so it can be centered in the available space.

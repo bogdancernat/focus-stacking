@@ -67,6 +67,7 @@ pub fn show(ui: &mut egui::Ui, output: &mut OutputSettings) -> Option<OutputActi
 /// A segmented control with one segment per Save To choice.
 fn save_to_switch(ui: &mut egui::Ui, output: &mut OutputSettings) -> Option<OutputAction> {
     let segments = SAVE_TO_CHOICES.map(|(save_to, label, hint)| Segment {
+        glyph: None,
         label,
         hint,
         state: if output.save_to == save_to {
