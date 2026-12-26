@@ -5,6 +5,7 @@
 
 mod about_icon;
 pub mod action_row;
+pub mod brush_canvas;
 mod canvas;
 pub mod drop_overlay;
 mod entry_thumbnails;
@@ -52,7 +53,7 @@ pub mod toast;
 mod toggle;
 mod two_line_text;
 pub mod viewer;
-pub mod viewer_canvas;
+mod viewer_canvas;
 mod viewer_image;
 mod viewer_toolbar;
 pub mod viewport;

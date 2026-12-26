@@ -13,7 +13,7 @@ use stack_core::FocusStack;
 
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::frame_contributions::Contributions;
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
 use crate::thumbnails::Thumbnails;
 use crate::ui::frame_thumbnail::{self, FrameMarks};
 use crate::ui::glass::{self, Glass};

@@ -1,9 +1,11 @@
 //! Where the viewer draws its image: placed by the viewport, zoomed by scrolling or
-//! pinching, and panned by dragging.
+//! pinching, and panned by dragging. While retouching, dragging paints instead.
 
 use eframe::egui;
-use egui::{CursorIcon, Pos2, Sense, TextureHandle};
+use egui::{CursorIcon, Key, Sense, TextureHandle};
+use stack_core::Brush;
 
+use crate::ui::brush_canvas::{self, BrushState, CanvasGesture};
 use crate::ui::glass::PlacedImage;
 use crate::ui::theme;
 use crate::ui::viewer_toolbar::ZoomPreset;
@@ -15,20 +17,12 @@ use crate::viewer_texture::{Backdrop, ViewerTexture};
 const ZOOM_PER_SCROLL_POINT: f32 = 0.005;
 
 /// What dragging on the image does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CanvasTool {
     /// Moves the image.
     Pan,
-    /// Moves the image, and Option-click picks a source frame.
-    Retouch,
-}
-
-/// What the user did on the image while retouching, at a point in its texture
-/// coordinates.
-#[derive(Debug, Clone, PartialEq)]
-pub enum CanvasGesture {
-    /// Copy from the frame sharpest there.
-    PickSource(Pos2),
+    /// Paints with this brush, or moves the image while Space is held.
+    Brush(Brush, BrushState),
 }
 
 /// Where images are drawn, a zoom preset picked this frame, still to apply, and the
@@ -84,14 +78,22 @@ impl ViewerCanvas<'_> {
                         .zoomed(factor, anchor, image_size, slot, pixels_per_point);
             }
         }
-        let started = response.drag_started();
-        let pointer = response.interact_pointer_pos();
-        if response.dragged() {
+        let brush = match self.tool {
+            CanvasTool::Brush(brush, state) if !ui.input(|input| input.key_down(Key::Space)) => {
+                Some((brush, state))
+            }
+            CanvasTool::Brush(..) | CanvasTool::Pan => None,
+        };
+        if let Some((brush, state)) = brush {
+            let rect = self.viewport.image_rect(image_size, slot);
+            self.gesture = brush_canvas::gesture(ui, &response, rect, state);
+            brush_canvas::show_cursor(ui, &response, brush, rect.width() / image_size.x, state);
+        } else if response.dragged() {
             *self.viewport = self
                 .viewport
                 .panned(response.drag_delta(), image_size, slot);
         }
-        if matches!(self.viewport, Viewport::Zoomed { .. }) {
+        if brush.is_none() && matches!(self.viewport, Viewport::Zoomed { .. }) {
             let cursor = if response.dragged() {
                 CursorIcon::Grabbing
             } else {
@@ -101,14 +103,6 @@ impl ViewerCanvas<'_> {
         }
 
         let rect = self.viewport.image_rect(image_size, slot);
-        if self.tool == CanvasTool::Retouch
-            && started
-            && ui.input(|input| input.modifiers.alt)
-            && let Some(pointer) = pointer
-        {
-            let point = ((pointer - rect.min) / rect.size()).to_pos2();
-            self.gesture = Some(CanvasGesture::PickSource(point));
-        }
         PlacedImage {
             texture: texture.id(),
             rect,

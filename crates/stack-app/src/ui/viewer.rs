@@ -11,15 +11,18 @@ use eframe::egui;
 use egui::{Frame, Rect};
 use egui_phosphor::regular as icons;
 
-use crate::stack_result::ResultView;
+use crate::brush_settings::BrushTool;
+use crate::result_view::ResultView;
+use crate::retouch_view::{Peek, RetouchView};
 use crate::tile_size::TileSize;
+use crate::ui::brush_canvas::{BrushState, CanvasGesture};
 use crate::ui::glass::{Glass, PlacedImage};
 use crate::ui::library::{Library, LibraryAction};
 use crate::ui::look_toggle::{self, LookToggle};
 use crate::ui::retouch_bar::{self, RetouchAction};
 use crate::ui::retouch_toggle::RetouchToggle;
 use crate::ui::stack_grid;
-use crate::ui::viewer_canvas::{CanvasGesture, CanvasTool, ViewerCanvas};
+use crate::ui::viewer_canvas::{CanvasTool, ViewerCanvas};
 use crate::ui::viewer_image;
 use crate::ui::viewer_toolbar::{self, ToolbarSubject};
 use crate::ui::viewport::Viewport;
@@ -112,10 +115,7 @@ pub fn show(
                 viewport,
                 preset: picks.zoom,
                 look: choice.look,
-                tool: match retouch {
-                    Some(_) => CanvasTool::Retouch,
-                    None => CanvasTool::Pan,
-                },
+                tool: retouch.map_or(CanvasTool::Pan, |retouch| canvas_tool(&retouch)),
                 gesture: None,
             };
             let image = match (shown, result, folder) {
@@ -149,4 +149,22 @@ pub fn show(
             }
         })
         .inner
+}
+
+/// What dragging on the image does while retouching.
+fn canvas_tool(retouch: &RetouchView<'_>) -> CanvasTool {
+    // The frame itself is shown, not what painting would change.
+    if retouch.peek == Peek::Source {
+        return CanvasTool::Pan;
+    }
+    let ready = match retouch.settings.tool {
+        BrushTool::Paint => retouch.source.is_some(),
+        BrushTool::Erase => retouch.source_number.is_some(),
+    };
+    let state = if ready {
+        BrushState::Ready
+    } else {
+        BrushState::Waiting
+    };
+    CanvasTool::Brush(retouch.settings.brush, state)
 }

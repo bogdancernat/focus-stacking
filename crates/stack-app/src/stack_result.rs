@@ -10,10 +10,8 @@ use stack_core::{
 };
 
 use crate::result_display::ResultDisplay;
-use crate::retouch_session::RetouchView;
 use crate::selection::index_after_removal;
 use crate::shown_result::{ResultLoad, ResultPreviews, ShownResult};
-use crate::texture_with_thumbnail::TextureWithThumbnail;
 
 /// A stack that finished.
 pub struct StackResult {
@@ -82,6 +80,11 @@ impl StackResults {
     /// The uploaded result of the stack at index `stack`, if it is ready to show.
     pub fn shown(&self, stack: usize) -> Option<&ShownResult> {
         self.shown.as_ref().filter(|shown| shown.stack == stack)
+    }
+
+    /// The uploaded result of the stack at index `stack`, to change what it shows.
+    pub fn shown_mut(&mut self, stack: usize) -> Option<&mut ShownResult> {
+        self.shown.as_mut().filter(|shown| shown.stack == stack)
     }
 
     /// Keeps `result`, in place of any earlier result of the same stack.
@@ -194,20 +197,4 @@ impl StackResults {
         self.results.retain(|result| result.stack != stack);
         error.context(format!("cannot show the result of Stack {}", stack + 1))
     }
-}
-
-/// What the viewer's Result mode can show for the selected stack.
-#[derive(Clone, Copy)]
-pub enum ResultView<'a> {
-    /// The stack is running: its latest live result, once one has arrived.
-    Live(Option<&'a TextureWithThumbnail>),
-    /// The stack finished, and its result is being loaded from the cache.
-    Loading,
-    /// The stack finished: its image and its depth map.
-    Final {
-        image: &'a TextureWithThumbnail,
-        depth: &'a TextureWithThumbnail,
-        /// Set while the result is being retouched.
-        retouch: Option<RetouchView<'a>>,
-    },
 }

@@ -5,16 +5,17 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use eframe::egui;
-use egui::{Key, Modifiers};
+use egui::{InputState, Key, Modifiers};
 
 use super::StackerApp;
+use crate::brush_settings::{BrushSettings, BrushTool};
 use crate::excluded_frames;
 use crate::result_display::ResultDisplay;
-use crate::retouch_session::{Peek, RetouchSession};
+use crate::retouch_session::RetouchSession;
 use crate::retouch_source::SourceFrames;
+use crate::retouch_view::Peek;
 use crate::stack_result::StoredResult;
 use crate::ui::retouch_bar::RetouchAction;
-use crate::ui::viewer_canvas::CanvasGesture;
 use crate::view_mode::{ViewMode, ViewerLayout};
 
 impl StackerApp {
@@ -31,16 +32,7 @@ impl StackerApp {
                 }
             }
             RetouchAction::Done => self.leave_retouch(),
-        }
-    }
-
-    /// Does what the user did on the image while retouching.
-    pub(super) fn handle_canvas_gesture(&mut self, gesture: CanvasGesture) {
-        let Some(session) = &mut self.retouch else {
-            return;
-        };
-        match gesture {
-            CanvasGesture::PickSource(point) => session.pick_sharpest_at(point),
+            RetouchAction::SetBrush(settings) => self.brush = settings,
         }
     }
 
@@ -72,6 +64,10 @@ impl StackerApp {
         let (escape, source_held) = ui.input_mut(|input| {
             // Space is held to pan, so it must not click a focused button.
             input.consume_key(Modifiers::NONE, Key::Space);
+            // The brush stays as it is during a stroke.
+            if !session.is_painting() {
+                change_brush_on_keys(input, &mut self.brush);
+            }
             (
                 input.consume_key(Modifiers::NONE, Key::Escape),
                 input.key_down(Key::S),
@@ -121,11 +117,20 @@ impl StackerApp {
             );
             return Ok(());
         };
+        let orientation = ResultDisplay::of(frames).orientation;
+        // Painting updates the texture in place, so it must not be a shrunken copy.
+        let upright = orientation.upright_size(result.size);
+        if shown.image.texture.size() != [upright.width as usize, upright.height as usize] {
+            anyhow::bail!(
+                "this result is too large for the GPU to show in full, so it can't be retouched"
+            );
+        }
         let source_frames = SourceFrames {
             gpu,
+            size: result.size,
             frames: excluded_frames::subset(frames, &result.stacked_frames).frames,
             placements: Arc::new(placements),
-            orientation: ResultDisplay::of(frames).orientation,
+            orientation,
             // Three small curves.
             curves: shown.curves.clone(),
         };
@@ -159,5 +164,21 @@ impl StackerApp {
             && self.results.shown(stack).is_some()
             && self.view == ViewMode::Result
             && self.layout == ViewerLayout::Image
+    }
+}
+
+/// Changes `brush` as the keys pressed ask: its size, or painting and erasing.
+fn change_brush_on_keys(input: &mut InputState, brush: &mut BrushSettings) {
+    if input.consume_key(Modifiers::NONE, Key::OpenBracket) {
+        brush.shrink();
+    }
+    if input.consume_key(Modifiers::NONE, Key::CloseBracket) {
+        brush.grow();
+    }
+    if input.consume_key(Modifiers::NONE, Key::B) {
+        brush.tool = BrushTool::Paint;
+    }
+    if input.consume_key(Modifiers::NONE, Key::E) {
+        brush.tool = BrushTool::Erase;
     }
 }

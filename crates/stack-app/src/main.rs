@@ -3,6 +3,7 @@
 mod app;
 mod background_job;
 mod blurred_copy;
+mod brush_settings;
 mod cache_folder;
 mod camera_look;
 mod display_text;
@@ -26,8 +27,10 @@ mod preview_source;
 mod result_display;
 mod result_freshness;
 mod result_thumbnails;
+mod result_view;
 mod retouch_session;
 mod retouch_source;
+mod retouch_view;
 mod scanned_folder;
 mod selected_stacks;
 mod selection;

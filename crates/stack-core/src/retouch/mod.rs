@@ -1,8 +1,12 @@
-//! Retouching a stacked result: brush strokes that copy pixels from another image
-//! lined up with it.
+//! Retouching a stacked result: brush strokes that copy pixels from a frame lined up
+//! with it, kept apart from the result.
 
 mod brush;
+mod retouch_canvas;
+mod retouched_tiles;
 mod stroke;
+mod tile;
 
 pub use brush::Brush;
-pub use stroke::{Stroke, StrokePoint, StrokeSource};
+pub use retouch_canvas::{ChangedArea, RetouchCanvas, StrokeSource};
+pub use stroke::StrokePoint;

@@ -6,8 +6,8 @@ use egui_phosphor::regular as icons;
 
 use crate::frame_preview::PreviewState;
 use crate::opened_folder::OpenedFolder;
-use crate::retouch_session::{Peek, RetouchView};
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
+use crate::retouch_view::{Peek, RetouchView};
 use crate::thumbnails::Thumbnail;
 use crate::ui::glass::PlacedImage;
 use crate::ui::viewer_canvas::ViewerCanvas;

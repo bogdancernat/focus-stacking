@@ -113,10 +113,14 @@ impl Drop for Thumbnails {
 
 /// Uploads `preview` to the GPU as a texture named `name`.
 pub fn upload(egui_ctx: &egui::Context, name: &str, preview: &PreviewImage) -> TextureHandle {
+    egui_ctx.load_texture(name, color_image(preview), TextureOptions::LINEAR)
+}
+
+/// `preview` in egui's own image format, ready to upload.
+pub fn color_image(preview: &PreviewImage) -> ColorImage {
     let size = preview.size();
     let pixel_size = [to_usize(size.width), to_usize(size.height)];
-    let image = ColorImage::from_rgba_unmultiplied(pixel_size, preview.pixels());
-    egui_ctx.load_texture(name, image, TextureOptions::LINEAR)
+    ColorImage::from_rgba_unmultiplied(pixel_size, preview.pixels())
 }
 
 fn to_usize(value: u32) -> usize {

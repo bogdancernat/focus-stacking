@@ -47,6 +47,26 @@ impl ViewerTexture {
         }
     }
 
+    /// Width and height of the uploaded image, in pixels.
+    pub fn size(&self) -> [usize; 2] {
+        self.base.image.size()
+    }
+
+    /// Replaces the part of the image whose top-left pixel is at `position` with
+    /// `previews`. The blurred copy stays: it is too coarse to show a retouch.
+    pub fn update(&mut self, position: [usize; 2], previews: &LookPreviews) {
+        let set = |layer: &mut TextureLayer, preview: &PreviewImage| {
+            let image = thumbnails::color_image(preview);
+            layer
+                .image
+                .set_partial(position, image, TextureOptions::LINEAR);
+        };
+        set(&mut self.base, &previews.base);
+        if let (Some(layer), Some(preview)) = (&mut self.camera, &previews.camera) {
+            set(layer, preview);
+        }
+    }
+
     /// Whether the image has a camera look besides its base one.
     pub fn has_camera_look(&self) -> bool {
         self.camera.is_some()

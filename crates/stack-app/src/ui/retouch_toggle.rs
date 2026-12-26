@@ -5,7 +5,7 @@ use eframe::egui;
 use egui::{Key, Modifiers};
 use egui_phosphor::regular as icons;
 
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
 use crate::ui::retouch_bar::RetouchAction;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;

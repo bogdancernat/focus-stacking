@@ -678,8 +678,9 @@ The brush only copies from frames. Where no single frame is clean, it can't help
     pick others.
   - Holding <kbd>S</kbd> shows the source frame in place of the result, at the same zoom and position.
   - ✔ Check: flip between result and source at 100%. Nothing shifts, and tones match.
-- [ ] **13.5 Paint and erase** (M)
-  - Dragging paints with a round cursor showing size and softness. <kbd>[</kbd> and <kbd>]</kbd> change the size.
+- [x] **13.5 Paint and erase** (M)
+  - Dragging paints with a round cursor showing size and softness. <kbd>[</kbd> and <kbd>]</kbd> change the size,
+    <kbd>B</kbd> paints and <kbd>E</kbd> erases.
   - Only the touched part of the texture is updated, so painting stays smooth on 20 MP.
   - ✔ Check: paint away a speck on a chain link, then erase half of it again.
 - [ ] **13.6 Undo and redo** (S)

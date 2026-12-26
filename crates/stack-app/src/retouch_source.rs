@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use eframe::egui;
-use stack_core::{Cancelled, Frame, FramePlacements, GpuContext, Orientation, ToneCurves};
+use stack_core::{
+    Cancelled, Frame, FramePlacements, GpuContext, ImageSize, LinearImage, Orientation, ToneCurves,
+};
 
 use crate::background_job::BackgroundJob;
 use crate::display_text::display_name;
@@ -20,6 +22,8 @@ pub struct SourceFrames {
     pub frames: Vec<Frame>,
     /// Shared with the loading thread.
     pub placements: Arc<FramePlacements>,
+    /// Width and height of the result.
+    pub size: ImageSize,
     pub orientation: Orientation,
     /// The result's own camera look, so a frame shows in the same tones.
     pub curves: Option<ToneCurves>,
@@ -29,13 +33,14 @@ pub struct SourceFrames {
 struct PlacedSource {
     /// Its position among the stacked frames.
     index: usize,
+    image: LinearImage,
     texture: ViewerTexture,
 }
 
 /// A frame being loaded.
 struct SourceLoad {
     index: usize,
-    job: BackgroundJob<LookPreviews>,
+    job: BackgroundJob<(LinearImage, LookPreviews)>,
 }
 
 /// The frame picked to copy from, by position among the stacked frames.
@@ -67,6 +72,11 @@ impl RetouchSource {
         self.picked_source().map(|source| &source.texture)
     }
 
+    /// The picked frame's pixels, once it has loaded.
+    pub fn image(&self) -> Option<&LinearImage> {
+        self.picked_source().map(|source| &source.image)
+    }
+
     /// Picks up a loaded frame, and starts loading the picked one if needed. Call once
     /// per frame.
     ///
@@ -79,9 +89,13 @@ impl RetouchSource {
             let index = load.index;
             self.loading = None;
             match outcome {
-                Ok(previews) => {
+                Ok((image, previews)) => {
                     let texture = ViewerTexture::upload(egui_ctx, "retouch source", &previews);
-                    self.placed = Some(PlacedSource { index, texture });
+                    self.placed = Some(PlacedSource {
+                        index,
+                        image,
+                        texture,
+                    });
                 }
                 // Another frame was picked meanwhile, and loads next.
                 Err(error) if error.is::<Cancelled>() => {}
@@ -113,7 +127,7 @@ fn start_load(
     egui_ctx: &egui::Context,
 ) -> anyhow::Result<SourceLoad> {
     let max_edge = max_texture_edge(egui_ctx);
-    let orientation = frames.orientation;
+    let (size, orientation) = (frames.size, frames.orientation);
     // All cheap to clone: GPU handles, one path with its capture info, a shared list
     // and three small curves.
     let gpu = frames.gpu.clone();
@@ -135,13 +149,14 @@ fn start_load(
                 return Err(anyhow::Error::new(error).context(format!("cannot copy from {name}")));
             }
         };
+        anyhow::ensure!(
+            image.size() == size,
+            "frame {} doesn't line up with the result; restack to retouch",
+            index + 1
+        );
         job.check_cancelled()?;
-        Ok(LookPreviews::render(
-            &image,
-            curves.as_ref(),
-            max_edge,
-            orientation,
-        ))
+        let previews = LookPreviews::render(&image, curves.as_ref(), max_edge, orientation);
+        Ok((image, previews))
     })?;
     Ok(SourceLoad { index, job })
 }

@@ -3,7 +3,10 @@
 use std::time::Instant;
 
 use eframe::egui;
-use stack_core::{CacheKey, DepthMap, FrameShares, LinearImage, ResultCache, ToneCurves};
+use stack_core::{
+    CacheKey, ChangedArea, DepthMap, FrameShares, ImageSize, LinearImage, Orientation, ResultCache,
+    ToneCurves,
+};
 
 use crate::background_job::BackgroundJob;
 use crate::camera_look;
@@ -89,6 +92,33 @@ impl ShownResult {
             depth: TextureWithThumbnail::upload(egui_ctx, "depth map", &previews.depth),
             shares: previews.shares,
             curves: previews.curves,
+        }
+    }
+
+    /// Shows `changes`, parts of the stored image of size `stored`, which shows upright
+    /// by `orientation`.
+    pub fn show_changes(
+        &mut self,
+        changes: &[ChangedArea],
+        stored: ImageSize,
+        orientation: Orientation,
+    ) {
+        for change in changes {
+            let size = change.image.size();
+            let (left, top) = (change.x as f32, change.y as f32);
+            let (right, bottom) = (left + size.width as f32, top + size.height as f32);
+            // Turning the image moves which corner is the top-left one.
+            let one = orientation.upright_point(left, top, stored);
+            let other = orientation.upright_point(right, bottom, stored);
+            let position = [one.0.min(other.0) as usize, one.1.min(other.1) as usize];
+            let previews = LookPreviews::render(
+                &change.image,
+                self.curves.as_ref(),
+                // Never shrunk: the parts must keep the uploaded image's scale.
+                u32::MAX,
+                orientation,
+            );
+            self.image.texture.update(position, &previews);
         }
     }
 }

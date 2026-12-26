@@ -92,6 +92,18 @@ impl Orientation {
         }
     }
 
+    /// The point of the upright image that shows the point (`x`, `y`) of the `stored` one:
+    /// the inverse of [`Orientation::stored_point`].
+    pub fn upright_point(self, x: f32, y: f32, stored: ImageSize) -> (f32, f32) {
+        // Undoing a quarter turn is turning the other way; the rest undo themselves.
+        let inverse = match self {
+            Self::TurnedLeft => Self::TurnedRight,
+            Self::TurnedRight => Self::TurnedLeft,
+            other => other,
+        };
+        inverse.stored_point(x, y, self.upright_size(stored))
+    }
+
     /// The stored pixel that shows at column `x`, row `y` of the upright image, for
     /// an image stored `stored` pixels large.
     pub(crate) fn stored_pixel(self, x: u32, y: u32, stored: ImageSize) -> (u32, u32) {
@@ -171,6 +183,11 @@ mod tests {
                     orientation.stored_point(centre(x), centre(y), STORED),
                     (centre(pixel.0), centre(pixel.1)),
                     "{orientation:?} at ({x}, {y})"
+                );
+                assert_eq!(
+                    orientation.upright_point(centre(pixel.0), centre(pixel.1), STORED),
+                    (centre(x), centre(y)),
+                    "{orientation:?} back to ({x}, {y})"
                 );
             }
         }

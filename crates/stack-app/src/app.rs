@@ -14,6 +14,7 @@ mod library_thumbnails;
 mod messages;
 mod naming;
 mod output;
+mod painting;
 mod panels;
 mod persistence;
 mod result_badges;
@@ -26,6 +27,7 @@ use eframe::egui;
 use egui::UiBuilder;
 use stack_core::{GpuContext, ResultCache, StackSettings};
 
+use crate::brush_settings::BrushSettings;
 use crate::cache_folder;
 use crate::export::Export;
 use crate::exported_files::ExportedFiles;
@@ -94,6 +96,8 @@ pub struct StackerApp {
     viewport: Viewport,
     /// The shown result being retouched, if it is.
     retouch: Option<RetouchSession>,
+    /// The retouching brush, kept from one result to the next.
+    brush: BrushSettings,
 }
 
 impl StackerApp {
@@ -126,6 +130,7 @@ impl StackerApp {
             tile_size: TileSize::default(),
             viewport: Viewport::default(),
             retouch: None,
+            brush: BrushSettings::default(),
         };
         app.restore(creation_context.storage, &creation_context.egui_ctx);
         app

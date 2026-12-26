@@ -6,7 +6,7 @@ use egui::{Align2, FontId, Id, Pos2, Rect, Sense, Spinner, TextureHandle, Vec2};
 use egui_phosphor::regular as icons;
 use stack_core::FocusStack;
 
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
 use crate::ui::filmstrip::FilmstripAction;
 use crate::ui::fonts;
 use crate::ui::frame_thumbnail;

@@ -1,7 +1,7 @@
 //! What the viewer shows: a source frame, the stack's result, or its depth map, or
 //! the shown folder's stacks side by side.
 
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
 use crate::tile_size::TileSize;
 use crate::viewer_look::ViewerLook;
 

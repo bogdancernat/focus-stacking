@@ -7,7 +7,7 @@ use egui_phosphor::regular as icons;
 
 use crate::frame_preview::{PreviewState, RawDecode};
 use crate::opened_folder::OpenedFolder;
-use crate::stack_result::ResultView;
+use crate::result_view::ResultView;
 use crate::ui::theme;
 use crate::ui::widgets;
 use crate::view_mode::ViewMode;

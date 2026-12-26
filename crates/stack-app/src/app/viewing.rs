@@ -6,9 +6,9 @@ use egui::{Key, Modifiers};
 
 use super::StackerApp;
 use crate::result_display::ResultDisplay;
-use crate::retouch_session::RetouchSession;
+use crate::result_view::ResultView;
 use crate::selection::Selection;
-use crate::stack_result::{ResultView, StackResult};
+use crate::stack_result::StackResult;
 use crate::view_mode::{ViewMode, ViewerLayout};
 
 impl StackerApp {
@@ -25,7 +25,10 @@ impl StackerApp {
         Some(ResultView::Final {
             image: &shown.image,
             depth: &shown.depth,
-            retouch: self.retouch.as_ref().map(RetouchSession::view),
+            retouch: self
+                .retouch
+                .as_ref()
+                .map(|session| session.view(self.brush)),
         })
     }
 
