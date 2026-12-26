@@ -23,7 +23,7 @@ pub use align::{AlignError, Alignment, Homography, Similarity};
 pub use byte_size::ByteSize;
 pub use cache::{CacheError, CacheKey, CachedResult, ResultCache, ResultHeader};
 pub use export::{DepthExportError, TiffExportError, write_depth_png, write_tiff};
-pub use gpu::{GpuContext, GpuError, GpuImage, stack_frames_on_gpu};
+pub use gpu::{GpuContext, GpuError, GpuImage, place_frame_on_gpu, stack_frames_on_gpu};
 pub use grouping::{
     CaptureInfo, CaptureInfoError, CaptureTime, DriveMode, FocusStack, Frame, FrameGroups,
     FrameScan, ShotNumber, UnreadableFile, group_frames, read_capture_info, scan_frames,

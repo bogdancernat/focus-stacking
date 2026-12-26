@@ -37,6 +37,12 @@ pub enum StackError {
     /// After alignment, no pixel is covered by every frame, so there's nothing to crop to.
     #[error("the aligned frames share no common area")]
     NoCommonArea,
+    /// A frame isn't one the result was stacked from.
+    #[error("the result wasn't stacked from {path}")]
+    NotStacked {
+        /// The frame's RAW file.
+        path: PathBuf,
+    },
     /// The GPU failed, or the frames don't fit in its memory.
     #[error("GPU stacking failed")]
     Gpu(#[from] GpuError),

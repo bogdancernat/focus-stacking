@@ -663,7 +663,7 @@ The brush only copies from frames. Where no single frame is clean, it can't help
   - The result cache keeps them in a small file beside the result, which goes when the result goes.
   - Unit tests: the file reads back as written, and damaged ones are rejected.
   - ✔ Check: restack a stack. The log says "Kept how its 30 frames line up with it".
-- [ ] **13.2 Place one frame** (S)
+- [x] **13.2 Place one frame** (S)
   - A core function decodes one frame and places it on the result: same size, same crop, same brightness.
   - `stack-cli` can save it as a TIFF, next to the stacked one.
   - ✔ Check: flip between the two TIFFs. Sharp areas of the frame lie exactly on the result.
