@@ -19,13 +19,15 @@
 //! Detail strength is measured as contrast against the frame's local brightness, so a
 //! blurred highlight spreading into a dark area can't outweigh that area's own sharp
 //! detail. And each frame is scaled to the reference frame's overall brightness first,
-//! so detail taken from different frames matches in tone.
+//! so detail taken from different frames matches in tone. The finished image is clamped
+//! to the colours those frames show (see `color_range.rs`).
 
 use std::iter;
 
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 use wgpu::{Buffer, BufferUsages, CommandEncoder};
 
+use super::color_range::ColorRange;
 use super::frame_gain::FrameGain;
 use super::frame_pyramid::FramePyramid;
 use super::fused_pyramid::{FusedLevel, FusedPyramid};
@@ -46,6 +48,7 @@ pub(crate) struct PyramidFusion {
     frame_pyramid: FramePyramid,
     gain: FrameGain,
     top_mean: TopMean,
+    range: ColorRange,
     /// Per level, the frame in focus at each pixel.
     guides: Vec<Buffer>,
     /// Detail strength is raised to this power to weight the soft maximum.
@@ -58,7 +61,7 @@ pub(crate) struct PyramidFusion {
 
 impl PyramidFusion {
     /// Compiles the shaders and allocates the pyramids for frames of `size`: about
-    /// 2.7 times a frame's size, 850 MB for 20 MP. The finest levels are averaged as
+    /// 3.7 times a frame's size, 1.2 GB for 20 MP. The finest levels are averaged as
     /// much as `smoothing` says, and `guide` tells which frames count where.
     ///
     /// # Errors
@@ -89,6 +92,7 @@ impl PyramidFusion {
             frame_pyramid: FramePyramid::new(gpu, &sizes)?,
             gain: FrameGain::new(gpu, top_size)?,
             top_mean: TopMean::new(gpu, top_size)?,
+            range: ColorRange::new(gpu, size)?,
             guides,
             soft_power: smoothing.soft_power(),
             fused: FusedPyramid::new(gpu, &sizes)?,
@@ -128,6 +132,15 @@ impl PyramidFusion {
             self.gain.encode_set_reference(encoder, frame_top);
         }
         self.gain.encode(gpu, encoder, frame_top);
+        // Before the frame turns into detail below. Level 1 is half size, like the range.
+        self.range.encode_add(
+            gpu,
+            encoder,
+            index,
+            frame,
+            self.gain.value(),
+            &self.guides[1],
+        );
 
         // From the bottom up: each level turns into detail while the Gaussian level
         // above it, its local brightness, is still intact, and is fused right away.
@@ -199,6 +212,7 @@ impl PyramidFusion {
     ///
     /// Returns [`GpuError`] when the GPU fails while collapsing or reading back.
     pub(crate) fn finish(self, gpu: &GpuContext) -> Result<LinearImage, GpuError> {
-        self.fused.finish(gpu, &self.pass, &self.fusion)
+        self.fused
+            .finish(gpu, &self.pass, &self.fusion, &self.range)
     }
 }

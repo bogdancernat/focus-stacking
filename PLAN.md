@@ -102,12 +102,13 @@ fuse, for each frame, decoded again:
        Only frames within about 3 to 5 of the guide's compete at a pixel, so far
        defocused highlights can't leave a glow around bright objects
 finish:
-    collapse the pyramid → scale to the frames' average brightness → crop to valid area
+    collapse the pyramid → clamp to the colours the frames in focus show, since bands
+    from different frames can add up to less than black → scale to the frames' average brightness → crop to valid area
     → preview texture → read back for export
 ```
 
 The second decode adds about 15% to the time: aligning takes most of it.
-GPU memory stays around 1.5 GB however many frames are in the stack.
+GPU memory stays around 1.8 GB however many frames are in the stack.
 wgpu's default 256 MB buffer limit is raised to the adapter's real limits, or textures are used instead.
 
 ### Large stacks (100+ frames)
@@ -299,6 +300,8 @@ These files are used by the user for manual end-to-end testing (see the testing 
 ### Stacking quality
 - **Edge-aware depth-map smoothing** (guided filter): removes speckle and halos around high-contrast edges.
 - **Retouch brush**: paint pixels from a chosen source frame onto the result. This is the killer feature of Zerene and Helicon; it fixes the halos and overlap areas that algorithms miss.
+- **Last green traces on shiny edges**: clamping to the frames' colours removes most of the tint fusion adds beside
+  highlights. A faint green line can remain along bright metal rims, such as the pendant's in stack 18.
 - **Motion and ghost handling**: detect pixels that move between frames (leaves, insects) and take each one from a single frame.
 - **Brightness and flicker normalization**: correct per-frame exposure differences from flash or changing light.
 - **Local or mesh warping**: fixes handheld parallax.

@@ -3,6 +3,7 @@
 
 use wgpu::CommandEncoderDescriptor;
 
+use super::color_range::ColorRange;
 use super::fusion_pass::{BlendSums, FusionPass};
 use super::gpu_context::GpuContext;
 use super::gpu_error::GpuError;
@@ -130,7 +131,8 @@ impl FusedPyramid {
         scratch[self.live_level - 1].read_back(gpu)
     }
 
-    /// Collapses the pyramid into the stacked image and copies it back to the CPU.
+    /// Collapses the pyramid into the stacked image, clamps it to `range` and copies it
+    /// back to the CPU.
     /// Blocks until done.
     ///
     /// # Errors
@@ -141,6 +143,7 @@ impl FusedPyramid {
         gpu: &GpuContext,
         pass: &PyramidPass,
         fusion: &FusionPass,
+        range: &ColorRange,
     ) -> Result<LinearImage, GpuError> {
         let mut encoder = gpu
             .device()
@@ -154,6 +157,7 @@ impl FusedPyramid {
         for pair in self.levels.windows(2).rev() {
             pass.encode_expand(gpu, &mut encoder, &pair[1], &pair[0], Combine::Add);
         }
+        range.encode_clamp(gpu, &mut encoder, &self.levels[0]);
         gpu.queue().submit([encoder.finish()]);
         self.levels[0].read_back(gpu)
     }

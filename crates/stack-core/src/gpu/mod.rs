@@ -2,6 +2,7 @@
 //! shaders and the GPU stacking loop.
 
 mod blur_pass;
+mod color_range;
 mod depth_tracker;
 mod focus_survey;
 mod frame_gain;
