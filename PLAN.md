@@ -132,7 +132,8 @@ A folder or card dump can hold many stacks, plus unrelated single shots.
 The app splits the files into groups automatically.
 
 **MVP rule: metadata only.** Only files whose maker notes say "focus bracketing" can be stacked.
-There is no guessing from timestamps or image content, so a group is never wrong, only missing.
+There is no guessing from image content. Timestamps only decide whether a gap in the shot numbers is one of
+missing frames or the start of another stack.
 
 | File kind | What the app shows | Can stack? |
 |---|---|---|
@@ -148,15 +149,17 @@ There is no guessing from timestamps or image content, so a group is never wrong
 - A frame counts as focus-bracketed only when value 0 is `5` **and** bit 6 (`64`) of value 2 is set.
   Value 5 most likely means "bracketing" in general, so the `64` flag is what separates focus bracketing from exposure bracketing.
   **To verify** with an exposure-bracketing sample.
-- Rule: files are first sorted by capture time, then file name. A new group starts when N == 1 or N != previous N + 1.
+- Rule: files are first sorted by capture time, then file name. A new group starts when N doesn't rise,
+  or when it skips numbers and more time passed than the missing shots take (2 s each, plus their exposure).
 - `StackedImage` (`0x0804`) is `[0, 0]` when in-camera stacking is off.
 - The stack size is not stored in the tags. It is known once the next group starts or the files run out.
 - `SubSecTimeOriginal` is empty, so timestamps only have 1-second resolution.
 
 **Edge cases:**
 
-- **Missing frame** (e.g. one deleted on the camera): the shot counter jumps, so the stack splits into two.
-  Accepted for the MVP. The UI shows a warning when a stack doesn't start at shot 1.
+- **Missing frame** (e.g. one deleted on the camera): the shot counter jumps, but the stack stays whole.
+  Two stacks could only join if the second lost its first frames, goes on counting above the first's last shot and
+  was taken seconds after it. The UI shows a warning when a stack doesn't start at shot 1.
 - **In-camera stacked JPEG** (from the Focus Stacking mode): it is not an ORF, so it isn't grouped. Using it as a before/after comparison is post-MVP.
 - Sorting by capture time before file name handles the camera's file counter wrapping around (e.g. `9999` → `0001`).
 

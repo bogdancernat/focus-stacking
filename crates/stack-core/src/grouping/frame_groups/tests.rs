@@ -78,28 +78,49 @@ fn splits_back_to_back_stacks_and_a_single_shot() {
 }
 
 #[test]
-fn gap_in_shot_counter_splits_the_stack() {
+fn gap_left_by_deleted_frames_keeps_the_stack_together() {
     let frames = vec![
         bracketed("P0001", 0, 1),
         bracketed("P0002", 0, 2),
-        bracketed("P0003", 1, 4),
-        bracketed("P0004", 1, 5),
+        bracketed("P0005", 2, 5),
+        bracketed("P0006", 2, 6),
     ];
     let groups = group_frames(frames);
     assert_eq!(
         stack_names(&groups),
-        [vec!["P0001", "P0002"], vec!["P0003", "P0004"]]
+        [vec!["P0001", "P0002", "P0005", "P0006"]]
     );
+    assert!(groups.singles.is_empty());
+}
 
-    // A split that leaves one frame alone makes it a single image.
+#[test]
+fn gap_too_long_for_the_missing_shots_splits_the_stack() {
+    // The second sequence lost its first three frames.
     let frames = vec![
         bracketed("P0001", 0, 1),
         bracketed("P0002", 0, 2),
-        bracketed("P0003", 1, 4),
+        bracketed("P0006", 30, 4),
+        bracketed("P0007", 30, 5),
     ];
     let groups = group_frames(frames);
-    assert_eq!(stack_names(&groups), [vec!["P0001", "P0002"]]);
-    assert_eq!(names(&groups.singles), ["P0003"]);
+    assert_eq!(
+        stack_names(&groups),
+        [vec!["P0001", "P0002"], vec!["P0006", "P0007"]]
+    );
+}
+
+#[test]
+fn long_exposures_allow_a_longer_gap() {
+    let mut frames = vec![
+        bracketed("P0001", 0, 1),
+        bracketed("P0002", 10, 2),
+        bracketed("P0004", 30, 4),
+    ];
+    for frame in &mut frames {
+        frame.info.exposure_time = Some(Duration::from_secs(9));
+    }
+    let groups = group_frames(frames);
+    assert_eq!(stack_names(&groups), [vec!["P0001", "P0002", "P0004"]]);
 }
 
 #[test]

@@ -1,6 +1,10 @@
 //! When a frame was taken, as the camera clock recorded it.
 
 use std::fmt;
+use std::time::Duration;
+
+/// Years after which the pattern of leap years repeats.
+const YEARS_PER_CYCLE: u64 = 400;
 
 /// The time a frame was taken, to the second, in the camera's local time.
 ///
@@ -73,6 +77,37 @@ impl CaptureTime {
         format!("{year:04}:{month:02}:{day:02} {hour:02}:{minute:02}:{second:02}")
     }
 
+    /// The time from `earlier` to this one, or zero if it isn't earlier.
+    pub(crate) fn since(self, earlier: Self) -> Duration {
+        Duration::from_secs(self.seconds().saturating_sub(earlier.seconds()))
+    }
+
+    /// Seconds since a fixed day long before any photo.
+    fn seconds(self) -> u64 {
+        let hours = self.days() * 24 + u64::from(self.hour);
+        let minutes = hours * 60 + u64::from(self.minute);
+        minutes * 60 + u64::from(self.second)
+    }
+
+    /// Days since a fixed day long before any photo.
+    ///
+    /// Counts years from March, so the leap day comes last and the lengths of the
+    /// months before any month follow one formula.
+    fn days(self) -> u64 {
+        let month = u64::from(self.month);
+        let (years_back, months_since_march) = if month < 3 {
+            (1, month + 9)
+        } else {
+            (0, month - 3)
+        };
+        // A whole cycle more, so that year 0 can't go below zero.
+        let year = u64::from(self.year) + YEARS_PER_CYCLE - years_back;
+        let leap_days = year / 4 - year / 100 + year / 400;
+        // 153 days in every five months from March on.
+        let days_before_month = (153 * months_since_march + 2) / 5;
+        year * 365 + leap_days + days_before_month + u64::from(self.day)
+    }
+
     fn is_valid(&self) -> bool {
         (1..=12).contains(&self.month)
             && (1..=31).contains(&self.day)
@@ -106,6 +141,32 @@ mod tests {
         };
         assert_eq!(parsed, Some(expected));
         assert_eq!(expected.to_exif(), "2026:11:15 09:41:07");
+    }
+
+    #[test]
+    fn measures_time_across_days_months_and_leap_years() {
+        let seconds_between = |earlier: &str, later: &str| {
+            let parse = |text| CaptureTime::parse_exif(text).expect("test times are valid");
+            parse(later).since(parse(earlier)).as_secs()
+        };
+        let day = 24 * 60 * 60;
+        let cases = [
+            ("2026:11:15 09:41:07", "2026:11:15 09:42:10", 63),
+            ("2026:12:31 23:59:59", "2027:01:01 00:00:01", 2),
+            ("2026:02:28 12:00:00", "2026:03:01 12:00:00", day),
+            ("2028:02:28 12:00:00", "2028:03:01 12:00:00", 2 * day),
+            ("2026:04:30 12:00:00", "2026:05:01 12:00:00", day),
+            ("2026:07:31 12:00:00", "2026:08:01 12:00:00", day),
+            ("2026:01:01 00:00:00", "2027:01:01 00:00:00", 365 * day),
+            ("2026:11:15 09:41:07", "2026:11:15 09:41:00", 0),
+        ];
+        for (earlier, later, expected) in cases {
+            assert_eq!(
+                seconds_between(earlier, later),
+                expected,
+                "{earlier} to {later}"
+            );
+        }
     }
 
     #[test]

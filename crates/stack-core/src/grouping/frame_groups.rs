@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 use std::mem;
+use std::time::Duration;
 
 use super::drive_mode::{DriveMode, ShotNumber};
 use super::frame::Frame;
@@ -11,10 +12,19 @@ use crate::raster::Orientation;
 /// Fewest frames that make a focus stack. A lone bracketed frame cannot be stacked.
 const MIN_STACK_FRAMES: usize = 2;
 
-/// Consecutive frames of one in-camera focus-bracketing sequence, in shot order.
+/// Time a camera may take per bracketed shot besides its exposure: moving the focus and
+/// saving the file. An estimate. Longer could join two sequences shot in quick
+/// succession; shorter would split one shot slowly, e.g. on flash.
+const TIME_AROUND_EXPOSURE: Duration = Duration::from_secs(2);
+
+/// How much longer than it was the time between two frames may seem, since capture times
+/// are cut to whole seconds.
+const CAPTURE_TIME_RESOLUTION: Duration = Duration::from_secs(1);
+
+/// Frames of one in-camera focus-bracketing sequence, in shot order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FocusStack {
-    /// The frames, at least two, with consecutive shot numbers.
+    /// The frames, at least two, with rising shot numbers. A deleted frame leaves a gap in them.
     pub frames: Vec<Frame>,
 }
 
@@ -55,26 +65,28 @@ pub struct FrameGroups {
 ///
 /// Frames are sorted by capture time, then file name, so the camera's file
 /// counter wrapping around (`9999` to `0001`) does not break a stack.
-/// A stack starts at shot 1 or wherever the shot counter jumps, so a deleted
-/// frame splits its stack in two. A non-bracketed frame ends the current stack.
+/// A stack goes on while the shot counter rises. Over a gap, as deleted frames leave,
+/// it goes on only if the missing shots account for the time that passed: else the
+/// frames after it are the rest of another sequence, whose first frames are missing.
+/// A non-bracketed frame ends the current stack.
 pub fn group_frames(mut frames: Vec<Frame>) -> FrameGroups {
     frames.sort_by(capture_order);
 
     let mut groups = FrameGroups::default();
     let mut run: Vec<Frame> = Vec::new();
-    let mut previous_shot: Option<ShotNumber> = None;
     for frame in frames {
         let DriveMode::FocusBracket { shot } = frame.info.drive_mode else {
             groups.close_run(mem::take(&mut run));
-            previous_shot = None;
             groups.singles.push(frame);
             continue;
         };
-        if !continues_run(previous_shot, shot) {
+        if !run
+            .last()
+            .is_some_and(|last| continues_run(last, &frame, shot))
+        {
             groups.close_run(mem::take(&mut run));
         }
         run.push(frame);
-        previous_shot = Some(shot);
     }
     groups.close_run(run);
     groups
@@ -99,12 +111,29 @@ fn capture_order(a: &Frame, b: &Frame) -> Ordering {
         .then_with(|| a.path.cmp(&b.path))
 }
 
-/// Whether `shot` directly follows `previous` in the same bracketing sequence.
-fn continues_run(previous: Option<ShotNumber>, shot: ShotNumber) -> bool {
-    let Some(ShotNumber(previous)) = previous else {
+/// Whether `frame`, shot number `shot`, belongs to the same bracketing sequence as
+/// `last`, the bracketed frame before it.
+fn continues_run(last: &Frame, frame: &Frame, shot: ShotNumber) -> bool {
+    let DriveMode::FocusBracket { shot: last_shot } = last.info.drive_mode else {
         return false;
     };
-    shot.0 != 1 && previous.checked_add(1) == Some(shot.0)
+    match shot.0.checked_sub(last_shot.0) {
+        // The counter started over, so this is a new sequence.
+        None | Some(0) => false,
+        Some(1) => true,
+        Some(steps) => {
+            let elapsed = frame.info.capture_time.since(last.info.capture_time);
+            elapsed <= longest_time_for(steps, last.info.exposure_time)
+        }
+    }
+}
+
+/// The longest `steps` shots of one sequence with this exposure may take.
+fn longest_time_for(steps: u16, exposure: Option<Duration>) -> Duration {
+    let per_shot = TIME_AROUND_EXPOSURE.saturating_add(exposure.unwrap_or_default());
+    per_shot
+        .saturating_mul(u32::from(steps))
+        .saturating_add(CAPTURE_TIME_RESOLUTION)
 }
 
 #[cfg(test)]

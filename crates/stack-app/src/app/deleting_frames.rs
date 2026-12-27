@@ -133,13 +133,13 @@ impl StackerApp {
 }
 
 /// What the confirmation says about the frames `left`, if they no longer make one
-/// stack: the camera numbers a stack's shots, and a gap ends it.
+/// stack: a gap in its shots that took too long ends it.
 fn regrouping(left: &FrameGroups) -> Option<String> {
     match (left.stacks.len(), left.singles.len()) {
         (1, 0) => None,
         (0, 1) => Some("The one frame left becomes a single image.".to_owned()),
         (stacks, singles) => Some(format!(
-            "This leaves gaps in the stack, which split it into {}. To keep it whole, \
+            "This leaves too long a gap in the stack, which splits it into {}. To keep it whole, \
              exclude the frames instead.",
             parts(stacks, singles)
         )),
