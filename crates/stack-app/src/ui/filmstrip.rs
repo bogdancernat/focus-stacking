@@ -2,21 +2,26 @@
 //! arrow and its result and depth map once it has them.
 //!
 //! Clicking a thumbnail, or pressing <kbd>←</kbd> / <kbd>→</kbd>, picks the frame
-//! shown in the viewer. Right-clicking one, or pressing <kbd>X</kbd> for the shown
-//! frame, leaves it out of stacking or puts it back. Clicking the result or the depth
-//! map shows it instead.
+//! shown in the viewer. <kbd>Cmd</kbd>- and <kbd>Shift</kbd>-clicks select several.
+//! Right-clicking a frame, or pressing <kbd>X</kbd> for the selected ones, leaves them
+//! out of stacking or puts them back. The menu, or
+//! <kbd>Delete</kbd> for several, moves them to the Trash. Clicking the result or the depth map shows it
+//! instead.
 
 use eframe::egui;
-use egui::{Button, Key, Modifiers, ScrollArea};
+use egui::{Key, Modifiers, ScrollArea};
 use egui_phosphor::regular as icons;
 use stack_core::FocusStack;
 
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::frame_contributions::Contributions;
 use crate::result_view::ResultView;
+use crate::selected_entries::{EntryClick, SelectedEntries};
 use crate::thumbnails::Thumbnails;
+use crate::ui::frame_menu;
 use crate::ui::frame_thumbnail::{self, FrameMarks};
 use crate::ui::glass::{self, Glass};
+use crate::ui::library_groups;
 use crate::ui::result_tiles::{self, TileScroll};
 use crate::ui::theme;
 use crate::ui::thumbnail_view;
@@ -28,6 +33,8 @@ pub struct Strip<'a> {
     pub stack: &'a FocusStack,
     /// Index of the selected frame, outlined while the viewer shows frames.
     pub shown_frame: usize,
+    /// The selected frames, the one at `shown_frame` among them.
+    pub selected: SelectedEntries,
     /// What the viewer shows: a frame, the result or the depth map.
     pub shown: ViewMode,
     /// The stack's result, if it has one or is being stacked.
@@ -40,16 +47,18 @@ pub struct Strip<'a> {
 }
 
 /// What the user asked for in the filmstrip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FilmstripAction {
-    /// Show the frame at this index in the viewer.
-    Show(usize),
+    /// Change the selected frames as this click on the frame at this index asks.
+    Click(usize, EntryClick),
     /// Show the stack's result in the viewer.
     ShowResult,
     /// Show the stack's depth map in the viewer.
     ShowDepth,
-    /// Leave the frame at this index out of stacking, or put it back.
-    ToggleExcluded(usize),
+    /// Leave these frames out of stacking, or put them back.
+    SetUse(SelectedEntries, FrameUse),
+    /// Move these frames to the Trash, once the user confirms.
+    Delete(SelectedEntries),
 }
 
 /// A move through the stack's frames with the arrow keys.
@@ -86,12 +95,16 @@ pub fn show(
         // While a stack is being renamed, its keys are typed into the name.
         let typing = ui.ctx().text_edit_focused();
         let x_pressed = !typing && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::X));
-        let toggled = x_pressed.then_some(FilmstripAction::ToggleExcluded(strip.shown_frame));
+        let switched = x_pressed.then(|| {
+            let new_use = strip.excluded.switched_use(&strip.selected);
+            FilmstripAction::SetUse(strip.selected.clone(), new_use)
+        });
         let step = if typing { None } else { pressed_step(ui) };
         let stepped_to =
             step.and_then(|step| step.apply(strip.shown_frame, strip.stack.frames.len()));
         let picked = frame_strip(ui, strip, stepped_to);
-        picked.or(stepped_to.map(FilmstripAction::Show)).or(toggled)
+        let stepped = stepped_to.map(|frame| FilmstripAction::Click(frame, EntryClick::Only));
+        picked.or(stepped).or(switched)
     })
 }
 
@@ -107,7 +120,8 @@ fn pressed_step(ui: &egui::Ui) -> Option<Step> {
     })
 }
 
-/// Draws the thumbnails, outlining the one shown in the viewer. Returns what the user
+/// Draws the thumbnails, outlining the one shown in the viewer, and more faintly the
+/// others when several are selected. Returns what the user
 /// asked for on one, by click or context menu.
 ///
 /// `stepped_to` is a frame just picked with the arrow keys: it is outlined and scrolled into view.
@@ -126,6 +140,8 @@ fn frame_strip(
         (None, ViewMode::Frame) => Some(strip.shown_frame),
         (None, ViewMode::Result | ViewMode::Depth) => None,
     };
+    // A step selects only the frame it leads to.
+    let several_selected = stepped_to.is_none() && strip.selected.is_several();
     let mut picked = None;
     ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -143,47 +159,40 @@ fn frame_strip(
                 let response = frame_thumbnail::show(ui, thumbnail, size, &marks);
                 if outlined == Some(index) {
                     thumbnail_view::outline(ui, frame_thumbnail::image_rect(response.rect));
+                } else if several_selected && strip.selected.contains(index) {
+                    let image = frame_thumbnail::image_rect(response.rect);
+                    thumbnail_view::outline_selected(ui, image);
                 }
                 if stepped_to == Some(index) {
                     response.scroll_to_me(None);
                 }
-                if let Some(action) = context_menu(&response, index, marks.frame_use) {
+                if let Some(action) = frame_menu::show(&response, index, strip) {
                     picked = Some(action);
                 }
                 let hint = frame_thumbnail::hint(index, frame, &marks);
                 if response.on_hover_text(hint).clicked() {
-                    picked = Some(FilmstripAction::Show(index));
+                    picked = Some(FilmstripAction::Click(index, frame_click(ui, strip)));
                 }
             }
             if let Some(result) = strip.result {
                 let tiles = result_tiles::show(ui, result, strip.shown, size, scroll);
-                picked = picked.or(tiles);
+                if tiles.is_some() {
+                    picked = tiles;
+                }
             }
         });
     });
     picked
 }
 
-/// The right-click menu of the frame at `index`: exclude it, or include it again.
-fn context_menu(
-    response: &egui::Response,
-    index: usize,
-    frame_use: FrameUse,
-) -> Option<FilmstripAction> {
-    let (glyph, label) = match frame_use {
-        FrameUse::Included => (icons::PROHIBIT, "Exclude from Stack"),
-        FrameUse::Excluded => (icons::PLUS_CIRCLE, "Include in Stack"),
-    };
-    let mut picked = None;
-    widgets::context_menu(response, |ui| {
-        let text = theme::palette(ui.ctx()).text;
-        let button = Button::new(widgets::icon_and_text(glyph, label, text)).shortcut_text("X");
-        if ui.add(button).clicked() {
-            picked = Some(FilmstripAction::ToggleExcluded(index));
-            ui.close();
-        }
-    });
-    picked
+/// What a click on a frame does to the selected frames, as in Finder.
+fn frame_click(ui: &egui::Ui, strip: &Strip<'_>) -> EntryClick {
+    // While the result is shown, a single selected frame isn't outlined. Adding to it
+    // or starting a range from it would select a frame the user can't see is selected.
+    if strip.shown != ViewMode::Frame && !strip.selected.is_several() {
+        return EntryClick::Only;
+    }
+    library_groups::entry_click(ui.input(|input| input.modifiers))
 }
 
 fn no_stack_hint(ui: &mut egui::Ui) {

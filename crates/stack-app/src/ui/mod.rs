@@ -15,6 +15,7 @@ pub mod filmstrip;
 mod folder_list;
 mod folder_switcher;
 mod fonts;
+mod frame_menu;
 mod frame_thumbnail;
 pub mod glass;
 mod grid_keys;

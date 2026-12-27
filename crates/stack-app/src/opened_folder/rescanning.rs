@@ -1,10 +1,13 @@
 //! Keeping the opened folder in step with its files on disk.
 
+use std::collections::HashMap;
 use std::mem;
+use std::path::Path;
 
 use eframe::egui;
 
 use super::{FolderContents, OpenedFolder};
+use crate::background_job::BackgroundJob;
 use crate::folder_watch;
 use crate::frame_preview::FramePreview;
 use crate::scanned_folder::ScannedFolder;
@@ -22,6 +25,20 @@ impl OpenedFolder {
         // In the same frame, since nothing may cause another one for a while.
         self.keep_watching(egui_ctx);
         moves
+    }
+
+    /// Scans the folder again without waiting for a change to be noticed, e.g. after some
+    /// of its files were moved to the Trash. [`Self::poll_changes`] picks up the scan.
+    pub fn rescan_now(&mut self, egui_ctx: &egui::Context) -> anyhow::Result<()> {
+        // A rescan under way may still list the files, and would bring them back.
+        self.watch = None;
+        let folder = self.path.clone();
+        let cache = self.cache.clone();
+        let rescan = BackgroundJob::spawn("folder-rescan", egui_ctx, move |job| {
+            ScannedFolder::scan(&folder, &cache, job)
+        })?;
+        self.watch = Some(rescan);
+        Ok(())
     }
 
     /// The new scan, once the folder has changed and been scanned again.
@@ -130,6 +147,7 @@ impl OpenedFolder {
             self.preview = FramePreview::new();
             return;
         };
+        let selected_frames = self.frames_now(earlier, shown, &places);
         match shown {
             Selection::StackFrame { stack, .. } => {
                 selected.insert(stack);
@@ -143,6 +161,40 @@ impl OpenedFolder {
         self.selected_stacks = selected;
         self.selected_singles = selected_singles;
         self.show(shown, egui_ctx);
+        // Showing the frame selected only that one.
+        if let Selection::StackFrame { frame, .. } = shown
+            && selected_frames.contains(frame)
+        {
+            self.selected_frames = selected_frames;
+        }
+    }
+
+    /// Where the frames that were selected in `earlier` are now in the stack of `shown`,
+    /// given the `places` of all files.
+    fn frames_now(
+        &self,
+        earlier: &ScannedFolder,
+        shown: Selection,
+        places: &HashMap<&Path, Selection>,
+    ) -> SelectedEntries {
+        let (Some(stack_before), Selection::StackFrame { stack: now, .. }) =
+            (self.shown_stack(), shown)
+        else {
+            return SelectedEntries::default();
+        };
+        self.selected_frames
+            .iter()
+            .filter_map(|frame| {
+                earlier.frame(Selection::StackFrame {
+                    stack: stack_before,
+                    frame,
+                })
+            })
+            .filter_map(|file| match places.get(file.path.as_path())? {
+                Selection::StackFrame { stack, frame } if *stack == now => Some(*frame),
+                _ => None,
+            })
+            .collect()
     }
 }
 

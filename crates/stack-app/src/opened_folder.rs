@@ -4,6 +4,7 @@ mod piling;
 mod removing;
 mod rescanning;
 mod selecting;
+mod selecting_frames;
 mod selecting_singles;
 
 use std::path::PathBuf;
@@ -41,6 +42,9 @@ pub struct OpenedFolder {
     /// The single images selected in the library. Always holds the shown image, if a
     /// single image is shown, and nothing while a stack is.
     pub selected_singles: SelectedEntries,
+    /// The frames of the shown stack selected in the filmstrip. Always holds the shown
+    /// frame, if a stack is shown.
+    pub selected_frames: SelectedEntries,
     pub thumbnails: Thumbnails,
     /// The prints the viewer shows while several entries are selected.
     pub pile: ImagePile,
@@ -85,6 +89,7 @@ impl OpenedFolder {
             selection: None,
             selected_stacks: SelectedEntries::default(),
             selected_singles: SelectedEntries::default(),
+            selected_frames: SelectedEntries::default(),
             thumbnails: Thumbnails::new(THUMBNAIL_EDGE),
             pile: ImagePile::default(),
             pile_images: Thumbnails::new(LARGE_THUMBNAIL_EDGE),

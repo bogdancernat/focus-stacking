@@ -1,9 +1,9 @@
-//! The entries selected in one of the library's lists, its stacks or its single images:
-//! one by default, more with Cmd- and Shift-clicks.
+//! The entries selected in one list, such as the library's stacks or single images, or
+//! the filmstrip's frames: one by default, more with Cmd- and Shift-clicks.
 
 use std::collections::BTreeSet;
 
-/// How a click on a library entry changes which entries of its list are selected.
+/// How a click on an entry changes which entries of its list are selected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryClick {
     /// A plain click: select only this entry.
@@ -45,7 +45,7 @@ impl SelectedEntries {
         self.0.len() > 1
     }
 
-    /// The selected entries, in library order.
+    /// The selected entries, in list order.
     pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
         self.0.iter().copied()
     }

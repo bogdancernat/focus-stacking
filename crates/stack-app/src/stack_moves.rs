@@ -37,6 +37,13 @@ impl StackMoves {
         )
     }
 
+    /// The `count` stacks of a folder stay where they are, but the one at `changed` lost
+    /// some of its frames.
+    pub fn after_change(count: usize, changed: usize) -> Self {
+        let unchanged = (0..count).filter(|&index| index != changed);
+        Self(unchanged.map(|index| (index, index)).collect())
+    }
+
     /// The index now of the stack that was at `earlier`, or `None` if it is gone.
     pub fn new_index(&self, earlier: usize) -> Option<usize> {
         self.0.get(&earlier).copied()

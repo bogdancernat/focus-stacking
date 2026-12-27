@@ -3,6 +3,7 @@
 mod actions;
 mod batch;
 mod deleting;
+mod deleting_frames;
 mod deleting_singles;
 mod details;
 mod export_record;

@@ -56,7 +56,7 @@ impl ScannedFolder {
             *excluded = ExcludedFrames::default();
             for (index, frame_use) in uses.into_iter().enumerate() {
                 if frame_use == Some(&FrameUse::Excluded) {
-                    excluded.exclude(index);
+                    excluded.set_use(index, FrameUse::Excluded);
                 }
             }
         }

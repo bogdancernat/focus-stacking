@@ -25,14 +25,12 @@ impl StackerApp {
             .iter()
             .filter_map(|index| folder.single_path(index))
             .collect();
-        let (what, description) = match paths.as_slice() {
+        let what = match paths.as_slice() {
             [] => return,
-            [path] => (
-                display_name(path).into_owned(),
-                "You can put it back from the Trash in Finder.".to_owned(),
-            ),
-            _ => (format!("{} images", paths.len()), several_images(&paths)),
+            [path] => display_name(path).into_owned(),
+            _ => format!("{} images", paths.len()),
         };
+        let description = files_description(&paths);
         let title = format!("Move {what} to the Trash?");
         if trash_files::confirm_trash(&title, &description, &paths) == Confirmation::Cancelled {
             return;
@@ -51,8 +49,12 @@ impl StackerApp {
     }
 }
 
-/// What the confirmation dialog says about the images at `paths`: the first few names.
-fn several_images(paths: &[PathBuf]) -> String {
+/// What the confirmation dialog says about the files at `paths`: the first few names if
+/// there are several. A single one is named in the title.
+pub(super) fn files_description(paths: &[PathBuf]) -> String {
+    if paths.len() == 1 {
+        return "You can put it back from the Trash in Finder.".to_owned();
+    }
     let names: Vec<_> = paths
         .iter()
         .take(MAX_LISTED_NAMES)

@@ -63,9 +63,9 @@ impl StackerApp {
         }
     }
 
-    /// Deletes the selected single images, or the selected stacks if there are several,
-    /// once the user confirms. A single stack is deleted only from its menu: its frames
-    /// are what the viewer shows, so it would be unclear what goes.
+    /// Deletes the selected single images, or the selected stacks or frames if there are
+    /// several, once the user confirms. A single stack or frame is deleted only from its
+    /// menu: with both selected, it would be unclear which one goes.
     pub(super) fn delete_selected(&mut self, egui_ctx: &egui::Context) {
         let Some(folder) = &self.folder else {
             return;
@@ -76,6 +76,13 @@ impl StackerApp {
         } else if folder.selected_stacks.is_several() {
             let selected = folder.selected_stacks.clone();
             self.delete_stacks(&selected, egui_ctx);
+        } else if self.retouch.is_none()
+            && folder.selected_frames.is_several()
+            && let Some(stack) = self.selected_stack()
+        {
+            // While retouching, the filmstrip doesn't show which frames are selected.
+            let selected = folder.selected_frames.clone();
+            self.delete_frames(stack, &selected, egui_ctx);
         }
     }
 

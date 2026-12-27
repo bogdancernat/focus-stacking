@@ -10,6 +10,7 @@ use stack_core::{
 use crate::excluded_frames::{ExcludedFrames, FrameUse};
 use crate::folder_snapshot::FolderSnapshot;
 use crate::found_result::{self, FoundResult};
+use crate::selected_entries::SelectedEntries;
 use crate::selection::Selection;
 use crate::stack_request::StackRequest;
 
@@ -91,40 +92,22 @@ impl ScannedFolder {
         self.excluded.get(stack)
     }
 
-    /// Leaves the frame at `frame` of the stack at `stack` out of stacking, or puts it
-    /// back. Returns how the frame is used now, or `None` if there is no such frame.
-    pub fn toggle_excluded(&mut self, stack: usize, frame: usize) -> Option<FrameUse> {
-        let frame_count = self.groups.stacks.get(stack)?.frames.len();
-        if frame >= frame_count {
-            return None;
-        }
-        let excluded = self.excluded.get_mut(stack)?;
-        let frame_use = excluded.toggle(frame);
-        tracing::info!(
-            "Stack {}: frame {} {frame_use:?}, {} of {frame_count} frames included",
-            stack + 1,
-            frame + 1,
-            excluded.included_count(frame_count)
-        );
-        Some(frame_use)
-    }
-
-    /// Leaves `frames` of the stack at `stack` out of stacking. Frames past its end
-    /// are skipped.
-    pub fn exclude_frames(&mut self, stack: usize, frames: &[usize]) {
+    /// Leaves `frames` of the stack at `stack` out of stacking, or puts them back, as
+    /// `frame_use` says. Frames past its end are skipped.
+    pub fn set_frame_use(&mut self, stack: usize, frames: &SelectedEntries, frame_use: FrameUse) {
         let (Some(frames_of_stack), Some(excluded)) =
             (self.groups.stacks.get(stack), self.excluded.get_mut(stack))
         else {
             return;
         };
         let frame_count = frames_of_stack.frames.len();
-        for &frame in frames.iter().filter(|&&frame| frame < frame_count) {
-            excluded.exclude(frame);
+        for frame in frames.iter().filter(|&frame| frame < frame_count) {
+            excluded.set_use(frame, frame_use);
         }
+        let numbers: Vec<usize> = frames.iter().map(|frame| frame + 1).collect();
         tracing::info!(
-            "Stack {}: excluded {} frames, {} of {frame_count} frames included",
+            "Stack {}: frames {numbers:?} {frame_use:?}, {} of {frame_count} frames included",
             stack + 1,
-            frames.len(),
             excluded.included_count(frame_count)
         );
     }

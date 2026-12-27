@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 
 use stack_core::FocusStack;
 
+use crate::selected_entries::SelectedEntries;
+
 /// Fewest frames a stack can be stacked from.
 pub const MIN_STACKED_FRAMES: usize = 2;
 
@@ -35,20 +37,25 @@ impl ExcludedFrames {
         }
     }
 
-    /// Leaves the frame at `frame` out if it was in, and puts it back if it was out.
-    /// Returns how the frame is used now.
-    pub fn toggle(&mut self, frame: usize) -> FrameUse {
-        if self.0.remove(&frame) {
-            FrameUse::Included
-        } else {
-            self.0.insert(frame);
-            FrameUse::Excluded
-        }
+    /// Leaves the frame at `frame` out, or puts it back, as `frame_use` says.
+    pub fn set_use(&mut self, frame: usize, frame_use: FrameUse) {
+        match frame_use {
+            FrameUse::Included => self.0.remove(&frame),
+            FrameUse::Excluded => self.0.insert(frame),
+        };
     }
 
-    /// Leaves the frame at `frame` out.
-    pub fn exclude(&mut self, frame: usize) {
-        self.0.insert(frame);
+    /// The use that switches `frames` together: leaves them all out if any is in, else
+    /// puts them all back.
+    pub fn switched_use(&self, frames: &SelectedEntries) -> FrameUse {
+        if frames
+            .iter()
+            .any(|frame| self.frame_use(frame) == FrameUse::Included)
+        {
+            FrameUse::Excluded
+        } else {
+            FrameUse::Included
+        }
     }
 
     /// The frames of a `frame_count`-frame stack that are left in, by index, in shot order.

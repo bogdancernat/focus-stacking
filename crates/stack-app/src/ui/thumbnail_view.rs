@@ -26,6 +26,10 @@ const TAG_PADDING: Vec2 = Vec2::new(4.0, 1.0);
 /// Roundness of a tag, in points.
 const TAG_CORNER_RADIUS: f32 = 2.0;
 
+/// Opacity of the ring around selected thumbnails the viewer doesn't show: clearly
+/// selected, yet fainter than the shown one's.
+const SELECTED_RING_OPACITY: f32 = 0.5;
+
 /// Draws `thumbnail` fitted into `slot`, on a canvas-colored background, with a
 /// `painter` clipped to the slot.
 pub fn paint(painter: &Painter, thumbnail: Option<&Thumbnail>, slot: Rect) {
@@ -73,8 +77,18 @@ pub fn paint_tag(painter: &Painter, image: Rect, text: &str, color: Color32) {
 /// Rings the thumbnail in `image` in the accent color, as the one the viewer shows.
 /// Takes [`theme::SELECTION_MARGIN`] around it.
 pub fn outline(ui: &egui::Ui, image: Rect) {
+    paint_ring(ui, image, theme::palette(ui.ctx()).accent);
+}
+
+/// Rings the thumbnail in `image` more faintly than [`outline`], as one selected along
+/// with the one the viewer shows.
+pub fn outline_selected(ui: &egui::Ui, image: Rect) {
     let accent = theme::palette(ui.ctx()).accent;
-    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, accent);
+    paint_ring(ui, image, accent.gamma_multiply(SELECTED_RING_OPACITY));
+}
+
+fn paint_ring(ui: &egui::Ui, image: Rect, color: Color32) {
+    let stroke = Stroke::new(theme::SELECTION_STROKE_WIDTH, color);
     let ring = image.expand(theme::SELECTION_MARGIN);
     let radius = theme::SELECTION_CORNER_RADIUS;
     ui.painter()

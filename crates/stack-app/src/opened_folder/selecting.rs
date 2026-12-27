@@ -1,4 +1,4 @@
-//! Selecting stacks and frames in the opened folder.
+//! Selecting stacks in the opened folder.
 
 use eframe::egui;
 use stack_core::FocusStack;
@@ -37,14 +37,6 @@ impl OpenedFolder {
             self.select_stack(first, egui_ctx);
         }
         self.selected_stacks = stacks.iter().copied().collect();
-    }
-
-    /// Shows the frame at `frame` of the shown stack.
-    pub fn select_frame(&mut self, frame: usize, egui_ctx: &egui::Context) {
-        let Some(Selection::StackFrame { stack, .. }) = self.selection else {
-            return;
-        };
-        self.select(Selection::StackFrame { stack, frame }, egui_ctx);
     }
 
     /// The shown stack and the index of its frame in the viewer, if a stack is shown.
@@ -121,8 +113,9 @@ impl OpenedFolder {
         }
     }
 
-    /// Selects `selection` and starts loading its preview, if it points at a frame.
-    fn select(&mut self, selection: Selection, egui_ctx: &egui::Context) {
+    /// Selects `selection` and starts loading its preview, if it points at a frame. In
+    /// a stack, that frame becomes the only selected one.
+    pub(super) fn select(&mut self, selection: Selection, egui_ctx: &egui::Context) {
         let FolderContents::Scanned(scanned) = &self.contents else {
             return;
         };
@@ -132,5 +125,9 @@ impl OpenedFolder {
         self.preview
             .show(&frame.path, frame.info.orientation, egui_ctx);
         self.selection = Some(selection);
+        self.selected_frames = match selection {
+            Selection::StackFrame { frame, .. } => SelectedEntries::only(frame),
+            Selection::Single(_) => SelectedEntries::default(),
+        };
     }
 }

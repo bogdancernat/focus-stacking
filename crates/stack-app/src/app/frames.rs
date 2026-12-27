@@ -6,6 +6,7 @@ use super::StackerApp;
 use crate::excluded_frames::FrameUse;
 use crate::frame_contributions::Contributions;
 use crate::retouch_session::RetouchSession;
+use crate::selected_entries::SelectedEntries;
 use crate::ui::filmstrip::{FilmstripAction, Strip};
 use crate::view_mode::ViewMode;
 
@@ -26,8 +27,14 @@ impl StackerApp {
             Some(source) => (source, ViewMode::Frame),
             None => (shown_frame, self.view.shown_with(result)),
         };
+        let selected = match source {
+            Some(source) => SelectedEntries::only(source),
+            // A few indices, so cloning them each frame is cheap.
+            None => folder.selected_frames.clone(),
+        };
         Some(Strip {
             stack,
+            selected,
             shown_frame,
             shown,
             result,
@@ -83,7 +90,8 @@ impl StackerApp {
             return;
         };
         if let Some(scanned) = folder.scanned_mut() {
-            scanned.exclude_frames(stack, &unused);
+            let frames = unused.iter().copied().collect();
+            scanned.set_frame_use(stack, &frames, FrameUse::Excluded);
         }
         self.show_notice(format!("Excluded {} unused frames", unused.len()));
     }
@@ -98,21 +106,23 @@ impl StackerApp {
             return;
         };
         match action {
-            FilmstripAction::Show(frame) if self.retouch.is_some() => {
+            // While retouching, a frame is picked to copy from, one at a time.
+            FilmstripAction::Click(frame, _) if self.retouch.is_some() => {
                 if let Some(session) = &mut self.retouch {
                     session.pick_frame(frame);
                 }
             }
-            FilmstripAction::Show(frame) => {
-                folder.select_frame(frame, egui_ctx);
+            FilmstripAction::Click(frame, click) => {
+                folder.click_frame(frame, click, egui_ctx);
                 // Picking a frame means looking at frames.
                 self.view = ViewMode::Frame;
             }
             FilmstripAction::ShowResult => self.view = ViewMode::Result,
             FilmstripAction::ShowDepth => self.view = ViewMode::Depth,
-            FilmstripAction::ToggleExcluded(frame) => {
+            FilmstripAction::Delete(frames) => self.delete_frames(stack, &frames, egui_ctx),
+            FilmstripAction::SetUse(frames, frame_use) => {
                 if let Some(scanned) = folder.scanned_mut() {
-                    scanned.toggle_excluded(stack, frame);
+                    scanned.set_frame_use(stack, &frames, frame_use);
                 }
             }
         }
